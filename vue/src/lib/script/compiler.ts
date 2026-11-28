@@ -712,6 +712,10 @@ export class BytecodeCompiler {
       return;
     }
     if (target.kind === 'data') {
+      const spec = this.dataVar(target.name);
+      if (spec && spec.writable === false) {
+        throw new ScriptError('E_DATA_READONLY', `'${target.name}' is read-only`, target.pos);
+      }
       this.genExpr(value, this.dataVarKind(target.name, KIND_INT));
       this.emitOp('STORE_DATA', this.constants.addName(target.name));
       return;

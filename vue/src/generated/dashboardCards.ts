@@ -1,5 +1,5 @@
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 import { CardButton, CardDate, CardDimmer, CardInfo, CardInput, CardList } from 'vuesp-components/components';
 import CardChart from '@/components/dashboard/CardChart.vue';

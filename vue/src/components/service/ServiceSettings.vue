@@ -193,8 +193,8 @@ const onUpdate = (name: string, files: FormData) => {
   if (!files) return;
   onDialog({
     value: true,
-    message: $t('dialog.doUpdate', { name }),
-    callback: name === 'firmware' ? onFlash.bind(null, files) : onFlash.bind(null, files),
+    message: `${$t('dialog.doUpdate', { name })}<br/><br/>${$t('dialog.saveScripts')}`,
+    callback: onFlash.bind(null, files),
   });
 };
 </script>

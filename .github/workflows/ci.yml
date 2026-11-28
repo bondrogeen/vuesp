@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Data schema check
+        run: npm run data-schema:check
+
       - name: Type check
         run: npm run typecheck
 
@@ -172,6 +175,16 @@ jobs:
         working-directory: src/tests
         run: ./test_bytecode_pack
 
+      - name: Build data registry tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: >-
+          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
+          -o test_data test_data.cpp ../data/DataRegistry.cpp
+
+      - name: Run data registry tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: ./test_data
+
   script-compiler:
     name: Script Compiler - TS Tests
     runs-on: ubuntu-latest
@@ -195,9 +208,12 @@ jobs:
         working-directory: vue
         run: npm run test:script
 
+      - name: Check default scripts
+        run: npm --prefix vue run default-scripts:check
+
       - name: Check bytecode fixtures are up to date
         run: |
-          node scripts/generate-bytecode-vectors.mjs
+          node scripts/generators/bytecode-vectors.mjs
           git diff --exit-code src/tests/fixtures/bytecode_vectors.h
 
   release:

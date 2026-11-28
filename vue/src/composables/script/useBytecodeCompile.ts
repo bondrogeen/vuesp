@@ -19,7 +19,8 @@ export const useBytecodeCompile = () => {
     try {
       const capabilities = await api.getCapabilities();
       isVmAvailable.value = capabilities !== null;
-      manifest.value = capabilities ?? DEFAULT_MANIFEST;
+      const base = capabilities ?? DEFAULT_MANIFEST;
+      manifest.value = { ...base, dataVars: base.dataVars ?? DEFAULT_MANIFEST.dataVars };
     } catch {
       isVmAvailable.value = false;
       manifest.value = DEFAULT_MANIFEST;

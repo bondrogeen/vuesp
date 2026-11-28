@@ -535,6 +535,28 @@ vue/json/locales/*.json      # тексты локалей
 - Компоненты студии скриптов (`ScriptStudio*`, диалоги) и Modbus
   (`Modbus*`) лежат в `vuesp-components@6`; приложение содержит только
   состояние, WebSocket и бизнес-логику.
+- Перед обновлением прошивки или файловой системы студия предупреждает:
+  сохраните скрипты через **Download**, иначе при обновлении LittleFS они
+  могут быть потеряны.
+
+
+### 15.1. Скрипты по умолчанию
+
+Исходники лежат в `scripts/defaults/*.js`. Сборка пака:
+
+```bash
+cd vue
+npm run default-scripts
+```
+
+Генератор компилирует скрипты и пишет `src/generated/defaultScripts.h`.
+Прошивка записывает встроенный пак в `/www/scripts.bc` только если пака
+и резервной копии `.bak` ещё нет. Поэтому обновление прошивки не затирает
+пользовательские скрипты, а после форматирования LittleFS дефолты
+восстанавливаются. `boot` запускается автоматически; он загружает
+`gpio_events` с обработчиками `btn_c/btn_l/btn_r`, а `gpio_demo` можно
+запустить вручную из студии. В примерах используется GPIO13; замените его
+на выходной GPIO своей платы.
 
 ### 16. Границы текущей версии
 
@@ -898,7 +920,7 @@ config/modules/*.yaml
 config/components/*.yaml
         │
         ▼
-scripts/config/generate.mjs
+scripts/generators/config.mjs
         │
         ├── src/generated/vuespConfig.h
         ├── src/generated/scriptManifest.h
@@ -1172,7 +1194,7 @@ Prune — отдельный режим, не часть `build`.
 ### Фаза 1. Каркас
 
 - `vuesp.config.yaml`;
-- `scripts/config/generate.mjs` с режимом `--check`;
+- `scripts/generators/config.mjs` с режимом `--check`;
 - `src/generated/vuespConfig.h`;
 - `vue/src/generated/vuespConfig.ts`, `modules.ts`;
 - перенос `define.h`, `features.h`, событий, функций и лимитов VM;

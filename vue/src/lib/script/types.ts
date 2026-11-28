@@ -8,6 +8,7 @@ import {
   SCRIPT_FUNCTIONS,
   SCRIPT_LIMITS,
 } from '../../generated/scriptManifest.ts';
+import { SCRIPT_DATA } from '../../generated/scriptData.ts';
 
 export interface SourcePos {
   readonly line: number;
@@ -316,6 +317,12 @@ export interface EventSpec {
 export interface DataVarSpec {
   readonly name: string;
   readonly kind: 'int' | 'uint' | 'float' | 'string';
+  readonly writable?: boolean;
+}
+
+function scriptDataKind(kind: string): DataVarSpec['kind'] {
+  if (kind === 'uint' || kind === 'int' || kind === 'float') return kind;
+  return 'string';
 }
 
 export interface VarCounts {
@@ -359,7 +366,14 @@ export const DEFAULT_MANIFEST: CapabilityManifest = {
   maxArrayLen: SCRIPT_LIMITS.maxArrayLen,
   functions: SCRIPT_FUNCTIONS.map(({ id, name, min, max, ret }) => ({ id, name, min, max, ret })),
   events: SCRIPT_EVENTS.map(({ id, name, params }) => ({ id, name, params })),
-  dataVars: [{ name: '$display', kind: 'string' }],
+  dataVars: [
+    { name: '$display', kind: 'string', writable: true },
+    ...SCRIPT_DATA.map((item) => ({
+      name: `$${item.struct}.${item.name}`,
+      kind: scriptDataKind(item.kind),
+      writable: item.writable,
+    })),
+  ],
   limits: {
     instrPerTick: SCRIPT_LIMITS.instrPerTick,
     usPerTick: SCRIPT_LIMITS.usPerTick,

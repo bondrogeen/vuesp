@@ -6,8 +6,8 @@
 // the header, prints it as JSON, and converts it to TypeScript.
 //
 // Usage:
-//   node scripts/generate-script-manifest.mjs
-//   node scripts/generate-script-manifest.mjs --check
+//   node scripts/generators/script-manifest.mjs
+//   node scripts/generators/script-manifest.mjs --check
 //
 // The web UI is a superset of all firmware builds, so Modbus entries are always
 // included here. At runtime /vm/capabilities remains authoritative for a device.
@@ -17,8 +17,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const generator = join(root, 'scripts/script_manifest_gen.cpp');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const generator = join(root, 'scripts/generators/script_manifest_gen.cpp');
 const output = join(root, 'vue/src/generated/scriptManifest.ts');
 const check = process.argv.includes('--check');
 const tempDir = mkdtempSync(join(tmpdir(), 'vuesp-manifest-'));
@@ -61,7 +61,7 @@ try {
 
   const lines = [
     '// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.',
-    '// Run: node scripts/generate-script-manifest.mjs',
+    '// Run: node scripts/generators/script-manifest.mjs',
     '',
     'export const SCRIPT_EVENTS = [',
   ];
@@ -101,7 +101,7 @@ try {
   if (check) {
     if (!existsSync(output) || readFileSync(output, 'utf8') !== content) {
       console.error(
-        '[script-manifest] generated file is stale; run: node scripts/generate-script-manifest.mjs',
+        '[script-manifest] generated file is stale; run: node scripts/generators/script-manifest.mjs',
       );
       process.exit(1);
     }

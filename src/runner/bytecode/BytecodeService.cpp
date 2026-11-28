@@ -10,6 +10,7 @@
 #include "./BytecodeVerifier.h"
 
 #include "../../const/features.h"
+#include "../../generated/defaultScripts.h"
 
 using namespace vuesp::bytecode;
 
@@ -118,6 +119,20 @@ void BytecodeService::begin() {
 
   _vm.setCapabilities(kCaps);
   _vm.setScriptResolver(&BytecodeService::resolveThunk, this);
+
+  // Seed factory scripts only when there is no pack and no recoverable backup.
+  // A firmware update keeps the user's /www/scripts.bc untouched.
+  const String path = kPackPath;
+  const String bak = path + ".bak";
+  if (kDefaultScriptPackSize > 0 && !LittleFS.exists(path) &&
+      !LittleFS.exists(bak)) {
+    File out = LittleFS.open(path, "w");
+    if (out) {
+      writeFull(out, kDefaultScriptPack, kDefaultScriptPackSize);
+      out.close();
+    }
+  }
+
   loadToc();
   if (_packValid) runScript("boot");
 }

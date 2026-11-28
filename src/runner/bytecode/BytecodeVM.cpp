@@ -153,6 +153,12 @@ BytecodeVM::BytecodeVM()
   reset();
 }
 
+void BytecodeVM::clearError() {
+  _lastError = VmError::NONE;
+  _lastErrorScript = 0;
+  _lastErrorPc = 0;
+}
+
 void BytecodeVM::reset() {
   memset(_scripts, 0, sizeof(_scripts));
   memset(_externals, 0, sizeof(_externals));
@@ -616,6 +622,7 @@ bool BytecodeVM::removeScript(uint8_t id) {
 }
 
 int8_t BytecodeVM::runScript(uint8_t id) {
+  clearError();
   const int8_t index = findScriptIndex(id);
   if (index < 0) {
     setError(VmError::NO_SCRIPT, id, 0);

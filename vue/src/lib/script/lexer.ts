@@ -197,9 +197,18 @@ export function lex(source: string): Token[] {
       }
       name += first;
       advance();
-      while (isIdentPart(peek())) {
-        name += peek();
-        advance();
+      for (;;) {
+        if (isIdentPart(peek())) {
+          name += peek();
+          advance();
+          continue;
+        }
+        if (peek() === '.' && isIdentPart(peek(1))) {
+          name += '.';
+          advance();
+          continue;
+        }
+        break;
       }
       push('identifier', `$${name}`, start);
       continue;

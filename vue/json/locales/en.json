@@ -108,7 +108,8 @@
     "doDis": "You are about to disable Wi-Fi. Are you sure?",
     "allDel": "All files will be deleted. Are you sure?",
     "wwwDir": "The file belongs to the 'www' directory. <br/> Are you sure you want to delete it?",
-    "doUpdate": "Are you sure you want to update the {name}?"
+    "doUpdate": "Are you sure you want to update the {name}?",
+    "saveScripts": "Before updating, save your scripts or they may be lost."
   },
   "error": {
     "syntax": "Syntax error",

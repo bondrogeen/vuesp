@@ -18,6 +18,9 @@ export interface CompletionItem {
   readonly kind: CompletionKind;
   readonly insert: string;
   readonly caret?: number;
+  readonly signature?: string;
+  readonly description?: string;
+  readonly params?: readonly string[];
 }
 
 export interface ISuggestionInsert {
@@ -28,6 +31,27 @@ export interface ISuggestionInsert {
 export interface CompletionResult {
   readonly items: readonly CompletionItem[];
   readonly start: number;
+  readonly end: number;
+}
+
+function rangeAt(
+  source: string,
+  caret: number,
+  isPart: (char: string) => boolean,
+): { start: number; end: number; text: string } {
+  let start = caret;
+  let end = caret;
+  while (start > 0 && isPart(source[start - 1])) start--;
+  while (end < source.length && isPart(source[end])) end++;
+  return { start, end, text: source.slice(start, end) };
+}
+
+function wordRangeAt(source: string, caret: number): { start: number; end: number; text: string } {
+  return rangeAt(source, caret, (char) => /[A-Za-z0-9_$.]/.test(char));
+}
+
+function stringNameRangeAt(source: string, caret: number): { start: number; end: number; text: string } {
+  return rangeAt(source, caret, (char) => /[A-Za-z0-9_-]/.test(char));
 }
 
 export interface ErrorRange {
@@ -115,19 +139,27 @@ export function computeErrorRanges(
 
 const KEYWORDS = ['if', 'else', 'while', 'break', 'continue', 'return', 'on', 'true', 'false'];
 
-const BUILTINS: ReadonlyArray<{ name: string; insert: string; caret?: number; detail: string }> = [
-  { name: 'log', insert: 'log()', caret: 4, detail: 'builtin' },
-  { name: 'wait', insert: 'wait()', caret: 5, detail: 'builtin' },
-  { name: 'call', insert: "call('')", caret: 6, detail: 'builtin' },
-  { name: 'set', insert: 'set()', caret: 4, detail: 'builtin' },
-  { name: 'get', insert: 'get()', caret: 4, detail: 'builtin' },
-  { name: 'len', insert: 'len()', caret: 4, detail: 'builtin' },
-  { name: 'chr', insert: 'chr()', caret: 4, detail: 'builtin' },
-  { name: 'ord', insert: 'ord()', caret: 4, detail: 'builtin' },
+const BUILTINS: ReadonlyArray<{
+  name: string;
+  insert: string;
+  caret?: number;
+  detail: string;
+  signature: string;
+  description: string;
+  params?: readonly string[];
+}> = [
+  { name: 'log', insert: 'log()', caret: 4, detail: 'log(value, ...)', signature: 'log(value, ...)', description: 'Write values to the log.', params: ['value', '...'] },
+  { name: 'wait', insert: 'wait()', caret: 5, detail: 'wait(10ms | 1s)', signature: 'wait(10ms | 1s)', description: 'Pause this script; other scripts keep running.', params: ['time'] },
+  { name: 'call', insert: "call('')", caret: 6, detail: "call('script', ...)", signature: "call('script', ...)", description: 'Run another saved script.', params: ['name', '...'] },
+  { name: 'set', insert: 'set()', caret: 4, detail: 'set(array, index, value)', signature: 'set(array, index, value)', description: 'Write a byte to an array.', params: ['array', 'index', 'value'] },
+  { name: 'get', insert: 'get()', caret: 4, detail: 'get(array, index)', signature: 'get(array, index)', description: 'Read a byte from an array.', params: ['array', 'index'] },
+  { name: 'len', insert: 'len()', caret: 4, detail: 'len(value)', signature: 'len(value)', description: 'Return the string or array length.', params: ['value'] },
+  { name: 'chr', insert: 'chr()', caret: 4, detail: 'chr(value)', signature: 'chr(value)', description: 'Convert a byte to a one-character string.', params: ['value'] },
+  { name: 'ord', insert: 'ord()', caret: 4, detail: 'ord(value)', signature: 'ord(value)', description: 'Return the first character code.', params: ['value'] },
 ];
 
 const TOKEN_RE =
-  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b\d+(?:\.\d+)?\b|\$[A-Za-z_][A-Za-z0-9_]*|\b[A-Za-z_][A-Za-z0-9_]*\b|[{}()[\];:,]|[+\-*/%<>=!&|?:.]+/g;
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b\d+(?:\.\d+)?\b|\$[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*|\b[A-Za-z_][A-Za-z0-9_]*\b|[{}()[\];:,]|[+\-*/%<>=!&|?:.]+/g;
 
 const TOKEN_CLASS: Record<string, string> = {
   comment: 'text-gray-dark-25 dark:text-gray-main',
@@ -255,7 +287,7 @@ function slotItems(manifest: CapabilityManifest): CompletionItem[] {
   const add = (type: string, count: number, detail: string) => {
     for (let i = 0; i < count; i++) {
       const label = `$${type}${i}`;
-      items.push({ label, detail, kind: 'slot', insert: label });
+      items.push({ label, detail, signature: label, description: detail, kind: 'slot', insert: label });
     }
   };
   add('u', manifest.vars.u, 'uint');
@@ -333,7 +365,7 @@ function sortAndLimit(items: CompletionItem[], prefix: string): CompletionItem[]
     if (aStarts !== bStarts) return aStarts - bStarts;
     return a.label.localeCompare(b.label);
   });
-  return unique.slice(0, 20);
+  return unique.slice(0, 40);
 }
 
 function mergeSuggestionItems(items: CompletionItem[], suggestions: readonly ISuggestion[]): void {
@@ -342,22 +374,51 @@ function mergeSuggestionItems(items: CompletionItem[], suggestions: readonly ISu
     if (suggestion.type === 'func') {
       const index = items.findIndex((item) => item.label === suggestion.label);
       if (index >= 0) {
-        items[index] = { ...items[index], detail };
+        items[index] = {
+          ...items[index],
+          detail,
+          signature: suggestion.detail || items[index].signature,
+          description: suggestion.description || items[index].description,
+        };
         continue;
       }
       const { insert, caret } = normalizeSuggestionInsert(suggestion);
-      items.push({ label: suggestion.label, detail, kind: 'function', insert, caret });
+      items.push({
+        label: suggestion.label,
+        detail,
+        signature: suggestion.detail,
+        description: suggestion.description,
+        kind: 'function',
+        insert,
+        caret,
+      });
       continue;
     }
     if (suggestion.type === 'event') {
       const label = `on('${suggestion.label}')`;
+      const params = getEventArgNames(suggestion.label);
       const index = items.findIndex((item) => item.label === label);
       if (index >= 0) {
-        items[index] = { ...items[index], detail };
+        items[index] = {
+          ...items[index],
+          detail,
+          signature: label,
+          description: suggestion.description || items[index].description,
+          params,
+        };
         continue;
       }
-      const snippet = eventSnippet(suggestion.label, getEventArgNames(suggestion.label));
-      items.push({ label, detail, kind: 'event', insert: snippet.insert, caret: snippet.caret });
+      const snippet = eventSnippet(suggestion.label, params);
+      items.push({
+        label,
+        detail,
+        signature: label,
+        description: suggestion.description,
+        params,
+        kind: 'event',
+        insert: snippet.insert,
+        caret: snippet.caret,
+      });
       continue;
     }
     if (items.some((item) => item.label === suggestion.label)) continue;
@@ -365,6 +426,8 @@ function mergeSuggestionItems(items: CompletionItem[], suggestions: readonly ISu
     items.push({
       label: suggestion.label,
       detail,
+      signature: suggestion.label,
+      description: suggestion.description,
       kind: suggestion.type === 'var' ? 'slot' : 'keyword',
       insert,
       caret,
@@ -401,8 +464,9 @@ export function getCompletions(
 
   const callMatch = before.match(/call\(\s*(['"])([a-zA-Z0-9_-]*)$/);
   if (callMatch) {
-    const prefix = callMatch[2];
-    const start = caret - prefix.length;
+    const range = stringNameRangeAt(source, caret);
+    const prefix = range.text;
+    const start = range.start;
     const items = scriptNames
       .filter((name) => name.toLowerCase().startsWith(prefix.toLowerCase()))
       .map<CompletionItem>((name) => ({
@@ -412,21 +476,27 @@ export function getCompletions(
         insert: name,
       }));
     const sorted = sortAndLimit(items, prefix);
-    return sorted.length > 0 ? { items: sorted, start } : null;
+    return sorted.length > 0 ? { items: sorted, start, end: range.end } : null;
   }
 
   const onMatch = before.match(/on\(\s*(['"])([a-zA-Z0-9_]*)$/);
   if (onMatch) {
-    const prefix = onMatch[2];
-    const start = caret - prefix.length;
+    const range = stringNameRangeAt(source, caret);
+    const prefix = range.text;
+    const start = range.start;
     const items = manifest.events
       .filter((event) => event.name.toLowerCase().startsWith(prefix.toLowerCase()))
-      .map<CompletionItem>((event) => ({
-        label: event.name,
-        detail: `${event.params} params`,
-        kind: 'event',
-        insert: event.name,
-      }));
+      .map<CompletionItem>((event) => {
+        const params = getEventArgNames(event.name);
+        return {
+          label: event.name,
+          detail: params.length ? params.join(', ') : 'no arguments',
+          signature: `on('${event.name}')`,
+          params,
+          kind: 'event' as const,
+          insert: event.name,
+        };
+      });
     for (const suggestion of suggestions) {
       if (suggestion.type !== 'event') continue;
       const detail = suggestion.detail || suggestion.description || 'event';
@@ -438,25 +508,23 @@ export function getCompletions(
       items.push({
         label: suggestion.label,
         detail,
+        signature: `on('${suggestion.label}')`,
+        description: suggestion.description,
+        params: getEventArgNames(suggestion.label),
         kind: 'event',
         insert: suggestion.label,
       });
     }
     const sorted = sortAndLimit(items, prefix);
-    return sorted.length > 0 ? { items: sorted, start } : null;
+    return sorted.length > 0 ? { items: sorted, start, end: range.end } : null;
   }
 
-  let prefix = '';
-  const dollarMatch = before.match(/(\$[A-Za-z0-9_]*)$/);
-  if (dollarMatch) {
-    prefix = dollarMatch[1];
-  } else {
-    const wordMatch = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/);
-    if (wordMatch) prefix = wordMatch[1];
-  }
+  const range = wordRangeAt(source, caret);
+  const prefix = range.text;
   if (!prefix && !force) return null;
 
-  const start = caret - prefix.length;
+  const start = range.start;
+  const end = range.end;
   const items: CompletionItem[] = [];
 
   if (prefix.startsWith('$')) {
@@ -464,7 +532,7 @@ export function getCompletions(
     for (const dataVar of manifest.dataVars ?? []) {
       items.push({
         label: dataVar.name,
-        detail: dataVar.kind,
+        detail: `${dataVar.kind}${dataVar.writable === false ? ' · read-only' : ' · read/write'}`,
         kind: 'data',
         insert: dataVar.name,
       });
@@ -483,6 +551,7 @@ export function getCompletions(
       items.push({
         label: keyword,
         detail: 'keyword',
+        signature: keyword,
         kind: 'keyword',
         insert: snippet.insert,
         caret: snippet.caret,
@@ -492,15 +561,20 @@ export function getCompletions(
       items.push({
         label: builtin.name,
         detail: builtin.detail,
+        signature: builtin.signature,
+        description: builtin.description,
+        params: builtin.params,
         kind: 'builtin',
         insert: builtin.insert,
         caret: builtin.caret,
       });
     }
     for (const fn of manifest.functions) {
+      const args = fn.min === fn.max ? `${fn.min} args` : `${fn.min}..${fn.max} args`;
       items.push({
         label: fn.name,
-        detail: `${fn.min === fn.max ? fn.min : `${fn.min}..${fn.max}`} args -> ${fn.ret}`,
+        detail: `${fn.name}(${args}) -> ${fn.ret}`,
+        signature: `${fn.name}(${args})`,
         kind: 'function',
         insert: `${fn.name}()`,
         caret: fn.name.length + 1,
@@ -508,9 +582,12 @@ export function getCompletions(
     }
     for (const event of manifest.events) {
       const snippet = eventSnippet(event.name, getEventArgNames(event.name));
+      const params = getEventArgNames(event.name);
       items.push({
         label: `on('${event.name}')`,
-        detail: `${event.params} params`,
+        detail: params.length ? params.join(', ') : 'no arguments',
+        signature: `on('${event.name}')`,
+        params,
         kind: 'event',
         insert: snippet.insert,
         caret: snippet.caret,
@@ -522,11 +599,16 @@ export function getCompletions(
 
   const filtered = items.filter((item) => {
     if (!prefix) return true;
-    return item.label.toLowerCase().startsWith(prefix.toLowerCase()) ||
-      item.label.toLowerCase().includes(prefix.toLowerCase());
+    const label = item.label.toLowerCase();
+    if (label.startsWith(prefix.toLowerCase())) return true;
+    if (item.kind === 'event') {
+      const match = /^on\('([^']+)'\)$/.exec(item.label);
+      return Boolean(match?.[1].toLowerCase().startsWith(prefix.toLowerCase()));
+    }
+    return false;
   });
   const sorted = sortAndLimit(filtered, prefix);
-  return sorted.length > 0 ? { items: sorted, start } : null;
+  return sorted.length > 0 ? { items: sorted, start, end } : null;
 }
 
 // Kept for potential future use in tests or docs.

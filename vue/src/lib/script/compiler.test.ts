@@ -47,6 +47,24 @@ test('decompile keeps one line per top-level statement', () => {
   assert.equal(decoded.source, '$u0 = 1;\n$u1 = 2;\n');
 });
 
+test('device data fields read and write', () => {
+  const result = roundTrip("$device.message = 'ok';\n$u0 = $device.analog;");
+  assert.match(result.source, /\$device\.message = 'ok';/);
+  assert.match(result.source, /\$u0 = \$device\.analog;/);
+});
+
+test('read-only info field is rejected on write', () => {
+  const result = compile('$info.freeHeap = 1;');
+  assert.equal(result.ok, false);
+  assert.equal(result.errors[0]?.code, 'E_DATA_READONLY');
+});
+
+test('read-only device field is rejected on write', () => {
+  const result = compile('$device.now = 1;');
+  assert.equal(result.ok, false);
+  assert.equal(result.errors[0]?.code, 'E_DATA_READONLY');
+});
+
 test('operator precedence round-trips', () => {
   const result = roundTrip('$u0 = 1 + 2 * 3;');
   assert.equal(result.source, '$u0 = 1 + 2 * 3;\n');

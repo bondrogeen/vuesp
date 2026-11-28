@@ -1,5 +1,5 @@
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/generate-script-manifest.mjs
+// Run: node scripts/generators/script-manifest.mjs
 
 export const SCRIPT_EVENTS = [
   { id: 1, name: 'btn', params: 2, args: ['gpio', 'value'], description: 'button edge: press or release' },

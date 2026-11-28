@@ -18,7 +18,7 @@ then
     echo 'Building...'
 
     echo 'Generating project config...'
-    node ./scripts/config/generate.mjs
+    node ./scripts/generators/config.mjs
 
     # Run PlatformIO build and filesystem build
     ~/.platformio/penv/bin/pio run && \

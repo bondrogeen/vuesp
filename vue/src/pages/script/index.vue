@@ -6,12 +6,13 @@ import {
   ScriptDetailsDialog,
   ScriptDiscardDialog,
   ScriptRenameDialog,
-  ScriptStudioActionBar,
   ScriptStudioLogs,
   ScriptStudioMetrics,
   ScriptStudioTabs,
   ScriptStudioToolbar,
+  VButton,
   VCard,
+  VIcon,
 } from 'vuesp-components/components';
 
 import BytecodeEditor from '@/components/BytecodeEditor.vue';
@@ -35,13 +36,6 @@ import {
   SCRIPT_NAME_MAX_LENGTH,
 } from '@/utils/scriptStudio';
 
-const DEFAULT_SOURCE = `$u0 = 5;
-log('hello', $u0);
-$display = 'BC-OK';
-$p13 = 128;
-wait(100ms);
-$p13 = 0;
-`;
 
 const { $t } = useLocale();
 const { suggestions, message: wsMessage } = useStore();
@@ -52,12 +46,11 @@ const { manifest, result, isVmAvailable, diagnostics, hex, stackMax, byteCount, 
 
 const { scripts, runtime, isBusy, onRefresh, onSave, onRemove, onRun, onStop, onStopAll, onLoad } = useBytecodeScripts(manifest);
 
-const source = ref(DEFAULT_SOURCE);
-const name = ref('boot');
+const source = ref('');
+const name = ref('');
 const savedSource = ref('');
 const savedName = ref('');
 const message = ref('');
-const logsCount = ref(0);
 const isSettingsOpen = ref(false);
 const isRenameOpen = ref(false);
 const isDetailsOpen = ref(false);
@@ -71,7 +64,6 @@ type TDiscardAction =
   | { type: 'new' }
   | { type: 'import'; fileName: string; source: string };
 
-const logsRef = useTemplateRef<InstanceType<typeof ScriptStudioLogs>>('logsRef');
 const importInput = useTemplateRef<HTMLInputElement>('importInput');
 const editorRef = useTemplateRef<InstanceType<typeof BytecodeEditor>>('editor');
 
@@ -262,7 +254,7 @@ const createNewScript = () => {
   let index = 1;
   while (scripts.value.some((script) => script.name === `script${index}`)) index += 1;
   name.value = `script${index}`;
-  source.value = DEFAULT_SOURCE;
+  source.value = '';
   savedSource.value = '';
   savedName.value = '';
   resetResult();
@@ -393,14 +385,6 @@ const onRenameSave = (nextName: string) => {
   message.value = $t('scriptStudio.newScript');
 };
 
-const onShowLogs = () => {
-  logsRef.value?.open();
-};
-
-const onUpdateLogsCount = (count: number) => {
-  logsCount.value = count;
-};
-
 const onClearLogs = () => {
   logs.value = [];
 };
@@ -418,13 +402,11 @@ onMounted(async () => {
   const isAvailable = await loadCapabilities();
   if (!isAvailable) {
     message.value = $t('scriptStudio.vmUnavailableHint');
-    onCompile(true);
     return;
   }
   await onRefreshList();
-  const initial = scripts.value.find((script) => script.name === name.value) ?? scripts.value[0];
+  const initial = scripts.value[0];
   if (initial) await onLoadScript(initial.name);
-  else onCompile(true);
 });
 </script>
 
@@ -450,14 +432,24 @@ onMounted(async () => {
       v-if="isSettingsOpen"
       :metrics="metrics"
     >
-      <ScriptStudioActionBar
-        :logs-count="logsCount"
-        :line-count="lineCount"
-        :byte-count="byteCount"
-        :stack-max="stackMax"
-        @details="isDetailsOpen = true"
-        @show-logs="onShowLogs"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <VButton size="sm" variant="soft" color="gray" @click="isDetailsOpen = true">
+          <VIcon name="list-check" :size="14" />
+          {{ $t('scriptStudio.details') }}
+        </VButton>
+        <VButton
+          size="sm"
+          variant="soft"
+          color="gray"
+          href="https://docs.vuesp.ru/vuesp/scripts/"
+          target="_blank"
+          rel="noreferrer"
+          :title="$t('scriptStudio.scriptDocs')"
+          :aria-label="$t('scriptStudio.scriptDocs')"
+        >
+          <VIcon name="book" :size="14" />
+        </VButton>
+      </div>
     </ScriptStudioMetrics>
 
     <ScriptStudioTabs
@@ -474,9 +466,19 @@ onMounted(async () => {
       @create="onNewScript"
     />
 
-    <BytecodeEditor ref="editor" v-model="source" :manifest="manifest" :script-names="scriptNames" :errors="diagnostics" :device-suggestions="suggestions" />
+    <BytecodeEditor
+      ref="editor"
+      v-model="source"
+      :manifest="manifest"
+      :script-names="scriptNames"
+      :errors="diagnostics"
+      :device-suggestions="suggestions"
+      :line-count="lineCount"
+      :byte-count="byteCount"
+      :stack-max="stackMax"
+    />
 
-    <ScriptStudioLogs ref="logsRef" :name="name" :logs="logs" @update:count="onUpdateLogsCount" @clear="onClearLogs" />
+    <ScriptStudioLogs :name="name" :logs="logs" @clear="onClearLogs" />
   </VCard>
 
   <ScriptDetailsDialog v-if="isDetailsOpen" :disassembly="result?.disassembly ?? ''" :hex="hex" @close="isDetailsOpen = false" />

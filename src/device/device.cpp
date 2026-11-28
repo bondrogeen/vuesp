@@ -3,6 +3,11 @@
 #include "../config/ConfigStore.h"
 #include "../const/features.h"
 #if VUESP_SCRIPT
+#include "../data/DataRegistry.h"
+#include "../data/DataSchema.h"
+#include "../diag/diag.h"
+#include "../files/files.h"
+#include "../init/init.h"
 #include "../runner/bytecode/BytecodeService.h"
 #endif
 
@@ -10,6 +15,7 @@ Buffer myBuffer = {KEY_BUFFER};
 
 Device device = {KEY_DEVICE, 0, 100, 1760640900, 2, "text"};
 uint32_t lastTimeDevice = 0;
+uint32_t lastTimeInfo = 0;
 
 // CircularBuffer<int8_t, 256> buffer(myBuffer);
 
@@ -102,7 +108,7 @@ bool dataProvider(const char* id, DataKind kind, DataValue& value, bool write) {
       return true;
     }
   }
-  return false;
+  return dataRegistry.access(id, kind, value, write);
 }
 
 bool httpHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
@@ -150,6 +156,8 @@ bool httpHandler(uint8_t paramCount, const Value* params, Value& result, void* u
 
 void setupDevice() {
 #if VUESP_SCRIPT
+  dataRegistry.add("device", &device, kDeviceFields, kDeviceFieldCount);
+  dataRegistry.add("info", &infoFS, kInfoFields, kInfoFieldCount);
   bytecodeService.vm().setDataProvider(dataProvider);
   bytecodeService.vm().registerFunction(3, httpHandler);
 #endif
@@ -174,6 +182,15 @@ void loopDevice(uint32_t now) {
     lastTimeDevice = now;
     onSendDevice();
   }
+
+#if VUESP_SCRIPT
+  // Scripts read info directly from RAM, so refresh it even without a UI.
+  if (now - lastTimeInfo > 5000) {
+    lastTimeInfo = now;
+    getInfo(&infoFS);
+    diagFillInfo(infoFS);
+  }
+#endif
 
   if (tasks[KEY_BUFFER]) {
     wsSendAll((uint8_t*)&myBuffer, sizeof(myBuffer));

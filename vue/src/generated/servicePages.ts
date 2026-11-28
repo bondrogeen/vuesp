@@ -1,5 +1,5 @@
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 import ServiceSettings from '@/components/service/ServiceSettings.vue';
 import ServiceStorage from '@/components/service/ServiceStorage.vue';

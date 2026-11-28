@@ -1,6 +1,6 @@
 // Host-side generator input: includes the single C++ script manifest and
 // prints it as JSON. The Node wrapper turns this into TypeScript.
-#include "../src/generated/scriptManifest.h"
+#include "../../src/generated/scriptManifest.h"
 
 #include <stdio.h>
 

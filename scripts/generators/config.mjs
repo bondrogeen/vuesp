@@ -14,8 +14,8 @@
 //   vuesp.config.schema.json
 //
 // Usage:
-//   node scripts/config/generate.mjs
-//   node scripts/config/generate.mjs --check
+//   node scripts/generators/config.mjs
+//   node scripts/generators/config.mjs --check
 
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -594,7 +594,7 @@ const renderConfigHeader = () => `#ifndef VUESP_GENERATED_CONFIG_H
 #define VUESP_GENERATED_CONFIG_H
 
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 #define VUESP_CONFIG_VERSION ${version}
 #define VUESP_PROJECT_NAME ${cString(project.name)}
@@ -752,7 +752,7 @@ const renderScriptManifest = () => {
   lines.push('#include "../runner/bytecode/BytecodeCapabilities.h"');
   lines.push('');
   lines.push('// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.');
-  lines.push('// Run: node scripts/config/generate.mjs');
+  lines.push('// Run: node scripts/generators/config.mjs');
   lines.push('');
   lines.push('struct ScriptLimits {');
   lines.push('  uint8_t maxSavedScripts;');
@@ -876,7 +876,7 @@ const configSnapshot = {
 };
 
 const renderTsConfig = () => `// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 export const VUESP_CONFIG = ${JSON.stringify(configSnapshot, null, 2)} as const;
 
@@ -888,7 +888,7 @@ export const VUESP_MENU = VUESP_CONFIG.web.menu;
 const renderModulesTs = () => {
   const enabled = FEATURES.filter((key) => features[key]);
   return `// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 export const ENABLED_MODULES = ${JSON.stringify(enabled)} as const;
 
@@ -903,7 +903,7 @@ export const VUESP_DASHBOARD_CARDS = ${JSON.stringify(dashboardCards)} as const;
 const renderServicePages = () => {
   const lines = [
     '// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.',
-    '// Run: node scripts/config/generate.mjs',
+    '// Run: node scripts/generators/config.mjs',
     '',
   ];
   for (const [, meta] of enabledServicePages) {
@@ -921,7 +921,7 @@ const renderServicePages = () => {
 const renderDashboardCards = () => {
   const lines = [
     '// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.',
-    '// Run: node scripts/config/generate.mjs',
+    '// Run: node scripts/generators/config.mjs',
     '',
   ];
   const builtins = enabledDashboardCards.filter(([, meta]) => meta.from === 'vuesp-components/components');
@@ -1002,7 +1002,7 @@ const renderGpioConfig = () => {
 
 const renderPlatformioIni = () => {
   const filters = ['+<*>', '-<tests/*>', ...disabledSrcExcludes.map((pattern) => `-<${pattern}>`)];
-  return `; AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.\n; Run: node scripts/config/generate.mjs\n\n[common]\nfirmware_version = '{${project.firmwareMajor}, ${project.firmwareMinor}, ${project.firmwarePatch}}'\ndevice_name = '${JSON.stringify(project.deviceName)}'\n\n[platformio]\ndefault_envs = ${project.board}\n\n[env]\nbuild_src_filter = ${filters.join(' ')}\n`;
+  return `; AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.\n; Run: node scripts/generators/config.mjs\n\n[common]\nfirmware_version = '{${project.firmwareMajor}, ${project.firmwareMinor}, ${project.firmwarePatch}}'\ndevice_name = '${JSON.stringify(project.deviceName)}'\n\n[platformio]\ndefault_envs = ${project.board}\n\n[env]\nbuild_src_filter = ${filters.join(' ')}\n`;
 };
 
 const renderSchema = () => {

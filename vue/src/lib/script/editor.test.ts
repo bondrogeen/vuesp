@@ -56,6 +56,48 @@ test('slot prefix suggests slots and data vars', () => {
   assert.ok(labels('$d').includes('$display'));
 });
 
+test('completion uses the whole word under the caret', () => {
+  const source = 'log';
+  const result = getCompletions(source, 1, manifest, scripts);
+  assert.ok(result);
+  assert.equal(result.start, 0);
+  assert.equal(result.end, 3);
+  assert.ok(result.items.some((item) => item.label === 'log'));
+});
+
+test('on word shows events and does not list unrelated functions', () => {
+  const items = labels('on');
+  assert.ok(items.includes("on('btn')"));
+  assert.ok(!items.includes('fade'));
+  assert.ok(!items.includes('http'));
+});
+
+test('event can be found by its name without on() prefix', () => {
+  const items = labels('ti');
+  assert.ok(items.includes("on('time')"));
+});
+
+test('device fields are suggested as data paths', () => {
+  const items = labels('$device.');
+  assert.ok(items.includes('$device.analog'));
+  assert.ok(items.includes('$device.message'));
+  assert.ok(items.includes('$device.now'));
+  assert.ok(!items.includes('$display'));
+});
+
+test('info fields are suggested as data paths', () => {
+  const items = labels('$info.');
+  assert.ok(items.includes('$info.freeHeap'));
+  assert.ok(items.includes('$info.uptime'));
+  assert.ok(items.includes('$info.firmware'));
+  assert.ok(!items.includes('$device.analog'));
+});
+
+test('device paths are highlighted as data', () => {
+  const html = highlightBytecode('$s0 = $device.message;', manifest);
+  assert.match(html, /text-cyan-dark-30/);
+});
+
 test('function prefix suggests manifest function', () => {
   const result = getCompletions('fad', 3, manifest, scripts);
   assert.ok(result);

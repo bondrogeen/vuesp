@@ -49,6 +49,7 @@ class BytecodeVM {
   BytecodeVM();
 
   void reset();
+  void clearError();
   void setCapabilities(const Capabilities& caps);
   const Capabilities& capabilities() const { return _caps; }
 

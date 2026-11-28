@@ -10,7 +10,7 @@ import { useLocale } from '@/composables/useLocale';
 import type { CapabilityManifest, CompileError } from '@/lib/script';
 import { computeErrorRanges, getCompletions, highlightBytecode } from '@/lib/script/editor';
 import type { CompletionItem, ErrorRange } from '@/lib/script/editor';
-import { VIcon } from 'vuesp-components/components';
+import { DEFAULT_SUGGESTIONS, VIcon } from 'vuesp-components/components';
 import type { ISuggestion } from 'vuesp-components/types';
 
 const { $t } = useLocale();
@@ -25,6 +25,9 @@ const props = withDefaults(
     scriptNames?: readonly string[];
     errors?: readonly CompileError[];
     deviceSuggestions?: readonly ISuggestion[];
+    lineCount: number;
+    byteCount: number;
+    stackMax: number | null;
   }>(),
   {
     scriptNames: () => [],
@@ -49,6 +52,7 @@ const resizing = ref(false);
 const suggestions = ref<readonly CompletionItem[]>([]);
 const suggestOpen = ref(false);
 const suggestStart = ref(0);
+const suggestEnd = ref(0);
 const selected = ref(0);
 const menuLeft = ref(0);
 const menuTop = ref(0);
@@ -69,7 +73,12 @@ let editorPadLeft = 12;
 let editorPadTop = 12;
 
 const errorRanges = computed<ErrorRange[]>(() => computeErrorRanges(props.modelValue, props.errors));
-const highlighted = computed(() => highlightBytecode(props.modelValue, props.manifest, errorRanges.value, props.deviceSuggestions));
+const allSuggestions = computed<readonly ISuggestion[]>(() => [
+  ...DEFAULT_SUGGESTIONS.filter((item) => item.type === 'func' && item.label !== 'on'),
+  ...props.deviceSuggestions,
+]);
+const selectedItem = computed(() => suggestions.value[selected.value]);
+const highlighted = computed(() => highlightBytecode(props.modelValue, props.manifest, errorRanges.value, allSuggestions.value));
 const lineStarts = computed(() => {
   const starts = [0];
   for (let i = 0; i < props.modelValue.length; i++) {
@@ -77,11 +86,11 @@ const lineStarts = computed(() => {
   }
   return starts;
 });
-const lineCount = computed(() => props.modelValue.split('\n').length);
+const editorLineCount = computed(() => props.modelValue.split('\n').length);
 const gutterHtml = computed(() => {
   const errors = new Set(props.errors.map((error) => error.pos.line));
   let html = '';
-  for (let line = 1; line <= lineCount.value; line++) {
+  for (let line = 1; line <= editorLineCount.value; line++) {
     const cls = errors.has(line) ? 'text-red-500 font-semibold' : 'text-gray-dark-25 dark:text-gray-main';
     html += `<span class="${cls}">${line}</span>\n`;
   }
@@ -207,7 +216,7 @@ function updateMenuPosition() {
   const x = contentRect.left - rootRect.left + paddingLeft + column * charWidth - input.scrollLeft;
   const y = contentRect.top - rootRect.top + paddingTop + line * lineHeight - input.scrollTop + lineHeight;
 
-  menuLeft.value = Math.max(4, Math.min(x, Math.max(4, rootEl.clientWidth - 324)));
+  menuLeft.value = Math.max(4, Math.min(x, Math.max(4, rootEl.clientWidth - 420)));
   menuTop.value = y + 4;
 }
 
@@ -217,13 +226,14 @@ function updateSuggestions(force = false) {
     closeSuggestions();
     return;
   }
-  const result = getCompletions(props.modelValue, input.selectionStart, props.manifest, props.scriptNames, force, props.deviceSuggestions);
+  const result = getCompletions(props.modelValue, input.selectionStart, props.manifest, props.scriptNames, force, allSuggestions.value);
   if (!result) {
     closeSuggestions();
     return;
   }
   suggestions.value = result.items;
   suggestStart.value = result.start;
+  suggestEnd.value = result.end;
   selected.value = 0;
   suggestOpen.value = true;
   void nextTick(updateMenuPosition);
@@ -263,7 +273,7 @@ function acceptSuggestion(index: number) {
   const item = suggestions.value[index];
   const input = textarea.value;
   if (!item || !input) return;
-  insertRange(suggestStart.value, input.selectionStart, item.insert, item.caret);
+  insertRange(suggestStart.value, suggestEnd.value, item.insert, item.caret);
   closeSuggestions();
 }
 
@@ -438,6 +448,10 @@ defineExpose({
       </span>
     </div>
 
+    <div class="pointer-events-none absolute bottom-3 right-3 z-10 rounded-md bg-white/80 px-2 py-1 font-mono text-xs text-gray-dark-25 shadow-sm backdrop-blur dark:bg-gray-dark-40/80 dark:text-gray-main">
+      {{ props.lineCount }} {{ $t('scriptStudio.lines') }} · {{ props.byteCount }} {{ $t('scriptStudio.bytes') }} · {{ $t('scriptStudio.stack') }} {{ props.stackMax ?? '—' }}
+    </div>
+
     <span ref="measure" aria-hidden="true" class="invisible absolute left-0 top-0 font-mono text-xs">MMMMMMMMMM</span>
 
     <div
@@ -451,21 +465,41 @@ defineExpose({
 
     <div
       v-if="suggestOpen && suggestions.length > 0"
-      class="glass-popover scrollbar absolute z-50 w-80 max-w-full max-h-60 overflow-y-auto rounded-lg p-1 text-xs"
+      class="glass-popover absolute z-50 flex w-[min(92vw,26rem)] max-w-full flex-col rounded-lg text-xs"
       :style="{ left: `${menuLeft}px`, top: `${menuTop}px` }"
     >
-      <button
-        v-for="(item, index) in suggestions"
-        :key="`${item.kind}-${item.label}`"
-        type="button"
-        class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left"
-        :class="index === selected ? 'bg-blue-50 dark:bg-blue-900/30' : 'hover:bg-gray-light-30 dark:hover:bg-gray-dark-30'"
-        @mousedown.prevent="acceptSuggestion(index)"
-        @mouseenter="selected = index"
-      >
-        <span class="min-w-0 truncate" :class="kindClass(item.kind)">{{ item.label }}</span>
-        <span class="w-2/5 shrink-0 truncate text-xs text-gray-dark-25 dark:text-gray-main">{{ item.detail }}</span>
-      </button>
+      <div class="scrollbar max-h-60 overflow-y-auto p-1">
+        <button
+          v-for="(item, index) in suggestions"
+          :key="`${item.kind}-${item.label}`"
+          type="button"
+          class="flex w-full flex-col gap-1 rounded px-2 py-2 text-left"
+          :class="index === selected ? 'bg-blue-50 dark:bg-blue-900/30' : 'hover:bg-gray-light-30 dark:hover:bg-gray-dark-30'"
+          @mousedown.prevent="acceptSuggestion(index)"
+          @mouseenter="selected = index"
+        >
+          <span class="w-full break-all font-mono text-xs" :class="kindClass(item.kind)">{{ item.label }}</span>
+          <span v-if="item.signature && item.signature !== item.label" class="w-full break-all font-mono text-xs text-gray-dark-25 dark:text-gray-main">
+            {{ item.signature }}
+          </span>
+        </button>
+      </div>
+
+      <div v-if="selectedItem" class="shrink-0 border-t border-gray-light-10/70 p-2 dark:border-white/10">
+        <div class="break-all font-mono text-xs text-gray-dark-40 dark:text-gray-light-10">
+          {{ selectedItem.signature || selectedItem.detail || selectedItem.label }}
+        </div>
+        <div v-if="selectedItem.params?.length" class="mt-1 flex flex-wrap gap-1">
+          <span
+            v-for="param in selectedItem.params"
+            :key="param"
+            class="rounded bg-gray-dark-40/5 px-2 py-1 font-mono text-xs text-gray-dark-25 dark:bg-white/10 dark:text-gray-main"
+          >{{ param }}</span>
+        </div>
+        <p v-if="selectedItem.description" class="mt-1 whitespace-pre-wrap text-xs leading-snug text-gray-dark-30 dark:text-gray-main">
+          {{ selectedItem.description }}
+        </p>
+      </div>
     </div>
   </div>
 </template>

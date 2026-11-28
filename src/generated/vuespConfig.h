@@ -2,7 +2,7 @@
 #define VUESP_GENERATED_CONFIG_H
 
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
-// Run: node scripts/config/generate.mjs
+// Run: node scripts/generators/config.mjs
 
 #define VUESP_CONFIG_VERSION 1
 #define VUESP_PROJECT_NAME "vuesp."

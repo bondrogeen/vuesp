@@ -52,7 +52,7 @@ import type { Ref } from 'vue';
 
 import { ref } from 'vue';
 import { setStateItem, getStateItem } from 'vuesp-components/dashboard';
-import { randomString } from 'vuesp-components/helpers';
+import { clone, randomString } from 'vuesp-components/helpers';
 import { useFetch } from '@vueuse/core';
 
 import { KEY } from '@/utils/const';
@@ -80,6 +80,7 @@ const { dashboard, main, onSend } = useConnection((send) => {
 
 const dialogItem = ref(false);
 const item: Ref<IDashboardItem | null> = ref(null);
+const editingId = ref<string | null>(null);
 
 const getComponent = ({ type = 'info' }: IDashboardItem) =>
   DASHBOARD_CARDS[type as keyof typeof DASHBOARD_CARDS] ?? null;
@@ -88,16 +89,19 @@ const onUpdate = () => {
   onSend(KEY.BUFFER);
 };
 
-const onButton = (key: string, item: IDashboardItem) => {
-  if (key === 'add') dashboard.value.push(item);
-  if (key === 'save') dashboard.value = dashboard.value.map((i) => (i.id === item.id ? item : i));
-  if (key === 'remove') dashboard.value = dashboard.value.filter((i) => i.id !== item.id);
+const onButton = (key: string, nextItem: IDashboardItem) => {
+  const targetId = editingId.value ?? nextItem.id;
+  if (key === 'add') dashboard.value.push(nextItem);
+  if (key === 'save') dashboard.value = dashboard.value.map((i) => (i.id === targetId ? nextItem : i));
+  if (key === 'remove') dashboard.value = dashboard.value.filter((i) => i.id !== targetId);
+  editingId.value = null;
   dialogItem.value = false;
 };
 
 const onClone = (item: IDashboardItem) => {
-  item.id = `${item.id}.${randomString()}`;
-  dashboard.value.push(item);
+  const copy = clone(item) as IDashboardItem;
+  copy.id = `${item.id}.${randomString()}`;
+  dashboard.value.push(copy);
   dialogItem.value = false;
 };
 
@@ -110,6 +114,7 @@ const listMenu: IListItem<number>[] = [
 
 const onCreate = () => {
   item.value = null;
+  editingId.value = null;
   dialogItem.value = true;
 };
 const onRestore = async () => {
@@ -137,6 +142,7 @@ const onMenu = ({ value }: IListItem<number>) => {
 
 const onDialog = (data: IDashboardItem) => {
   item.value = data;
+  editingId.value = data.id;
   dialogItem.value = true;
 };
 

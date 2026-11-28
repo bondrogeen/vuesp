@@ -135,7 +135,7 @@ profile дают одинаковый контейнер. Декомпилято
   функции и события до исполнения.
 
 Полный список опкодов — `src/runner/bytecode/opcodes.yaml`; C++/TS таблицы
-генерируются `scripts/generate-opcodes.mjs`.
+генерируются `scripts/generators/opcodes.mjs`.
 
 ## Хранение
 
