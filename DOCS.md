@@ -86,6 +86,14 @@ merged into `default.json` automatically and are available in the editor by the
 `DEF_` prefix. The decompiler maps values back to names when the choice is
 unambiguous.
 
+## Script data
+
+Scripts read device fields by path, for example `$device.analog` or
+`$info.freeHeap`. Fields are declared in `src/data/DataSchema.h` and registered
+with `bytecodeService.addData(...)`; `DataRegistry` is owned by the script
+runner. `$info.date` is a writable `uint32` for now; other `$info` fields are
+read-only.
+
 Sending uses one function; the type comes from the value:
 
 ```js

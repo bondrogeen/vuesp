@@ -265,7 +265,7 @@ npm run build
 `vue/json/suggestions.json` дополняет автодополнение редактора Scripts и содержит **только платовые** функции и события. Глобальные вещи уже лежат в `vuesp-components`:
 
 - `vuesp-components/src/components/script/editor/suggestions.ts` → `DEFAULT_SUGGESTIONS`;
-- там `wait`, `log`, `len`, `get`, `set`, `fade`, `udp`, `http`, `on`, `btn`, `btn_c/l/r`, переменные `$u/$i/$f/$s/$a/$e/$c/$p`;
+- там `wait`, `log`, `len`, `get`, `set`, `fade`, `udp`, `on`, `btn`, `btn_c/l/r`, переменные `$u/$i/$f/$s/$a/$e/$c/$p`;
 - дублировать их в проектах не нужно: редактор объединяет `DEFAULT_SUGGESTIONS` и `suggestions.json`.
 
 Формат записи:
@@ -329,7 +329,140 @@ npm run build-web
 
 Константы скриптов лежат в `vue/json/constants.json`, начинаются с `DEF_` и
 автоматически попадают в `default.json`. Поле `args` связывает группу констант
-с аргументом функции, например `"udpData": ["udp"]`.
+с аргументом функции, например `"udpData": ["udp"]`. Поле `result`
+(`number`, `string` или `array`) задаёт тип результата для проверки
+`udpData(<константа>)`.
+
+#### Внешняя функция (handler)
+
+1. Опишите функцию в `vuesp.config.yaml`:
+
+```yaml
+script:
+  functions:
+    - id: 6
+      name: temp
+      minArgs: 1
+      maxArgs: 1
+      ret: float
+      description: read temperature
+```
+
+2. Напишите обработчик:
+
+```cpp
+bool tempHandler(uint8_t paramCount, const Value* params, Value& result, void*) {
+  if (paramCount != 1) return false;
+  if (params[0].type != VAL_UINT) return false;
+
+  const uint32_t gpio = params[0].uintVal;
+  if (gpio > 39) return false;
+
+  result.type = VAL_FLOAT;
+  result.floatVal = readTemperature(gpio);
+  return true;
+}
+```
+
+3. Зарегистрируйте его в `setupDevice()` или `setupRunner()`:
+
+```cpp
+bytecodeService.vm().registerFunction(6, tempHandler);
+```
+
+4. Обновите `vue/json/suggestions.json`, чтобы в редакторе была сигнатура и
+   подсказка.
+
+Правила:
+
+- `paramCount` проверяйте до обращения к `params`;
+- проверяйте тип аргумента: `VAL_INT`, `VAL_UINT`, `VAL_FLOAT`, `VAL_STRING`,
+  `VAL_ARRAY`;
+- заполняйте `result.type` и соответствующее поле;
+- `return false` даёт ошибку времени выполнения;
+- `ret: any` используйте только для функций с динамическим типом;
+- не блокируйте loop и не делайте тяжёлых аллокаций;
+- массивы в `Value` — это view; если нужно хранить данные, скопируйте их;
+- ID функций уникальны и не меняются между версиями.
+
+Проверка: `/vm/capabilities` показывает функцию, редактор подсказывает её,
+скрипт компилируется и выполняется.
+
+#### Событие
+
+1. Опишите событие в `vuesp.config.yaml`:
+
+```yaml
+script:
+  events:
+    - id: 7
+      name: sensor
+      args: [gpio, value]
+      description: sensor changed
+```
+
+2. Отправляйте событие из `loop()`:
+
+```cpp
+bytecodeService.emitEvent("sensor", 2, gpio, value);
+```
+
+Не вызывайте `emitEvent` из ISR.
+
+3. В скрипте используйте:
+
+```js
+on('sensor', (gpio, value) => {
+  log('sensor', gpio, value);
+});
+```
+
+#### Данные устройства
+
+Поля, доступные скриптам, задаются в `src/data/DataSchema.h`.
+`DataRegistry` находится внутри `BytecodeService`, а `BytecodeVM` получает
+внутренний data provider. В `device.cpp` не нужно писать свой
+`dataProvider` — достаточно зарегистрировать структуру:
+
+```cpp
+bytecodeService.addData("device", &device, kDeviceFields, kDeviceFieldCount);
+bytecodeService.addData("info", &infoFS, kInfoFields, kInfoFieldCount);
+```
+
+Для своей структуры:
+
+```cpp
+struct SensorData {
+  uint16_t value;
+  float temperature;
+};
+
+static const DataField kSensorFields[] = {
+    DATA_FIELD(SensorData, value, DATA_RW),
+    DATA_FIELD(SensorData, temperature, DATA_R),
+};
+
+SensorData sensorData = {};
+bytecodeService.addData("sensor", &sensorData, kSensorFields, 2);
+```
+
+В скрипте:
+
+```js
+$u0 = $sensor.value;
+$sensor.value = 42;
+$f0 = $sensor.temperature;
+```
+
+Правила:
+
+- `DATA_RW` — чтение и запись, `DATA_R` — только чтение;
+- `DataSchema.h` — единственный ручной список полей;
+- после изменения выполните `npm run data-schema`;
+- строки — `char[N]`, байтовые поля — hex-строка;
+- массивы через data provider не отдаются;
+- `uint64` отдаётся младшими 32 битами;
+- `$info.date` — writable `uint32`, остальные поля `$info` read-only.
 
 Полярность и индексы фиксировать в `DOCS.md` проекта. Например, у A6
 `output(0,0)` включает реле, а у A16 `output(1,1)` включает выход — одинаковый

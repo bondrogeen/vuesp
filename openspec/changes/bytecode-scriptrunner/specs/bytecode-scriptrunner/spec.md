@@ -69,7 +69,7 @@ and `return`.
 
 #### Scenario: Data provider write
 
-- **WHEN** a script assigns a string to `$display`
+- **WHEN** a script assigns a uint to `$info.date`
 - **THEN** the data provider receives the value with the correct kind
 
 #### Scenario: External function with parameters
@@ -197,8 +197,8 @@ content intact. The existing `/www/scripts.txt` SHALL remain untouched.
 
 The device SHALL provide authenticated endpoints to list, download, upload,
 delete and run scripts by name. Upload and download SHALL use binary payloads
-and MUST NOT depend on `Message.text[256]`. Existing `/cmd`, `/fs`, `/update`
-and `/esp` SHALL keep their current behavior.
+and MUST NOT depend on `Message.text[256]`. `/fs`, `/update` and `/esp` SHALL
+keep their current behavior; legacy `/cmd` SHALL be absent.
 
 #### Scenario: Download returns exact bytes
 
@@ -280,19 +280,17 @@ contexts SHALL continue running.
 - **WHEN** one context reports a runtime error
 - **THEN** other active contexts keep running
 
-### Requirement: Additive rollout
+### Requirement: Bytecode-only execution
 
-The bytecode engine SHALL be disabled by default and SHALL NOT change the
-behavior of the existing text engine. Enabling it SHALL be a per-build or
-per-board decision.
+The firmware SHALL execute scripts only as verified VBC1 bytecode. The legacy
+text engine and `/cmd` SHALL NOT be present.
 
-#### Scenario: Default build uses text engine
+#### Scenario: Legacy command is not executed
 
-- **WHEN** the bytecode feature flag is disabled
-- **THEN** existing text scripts and `/cmd` behave as before
+- **WHEN** `/cmd` is requested
+- **THEN** no text script is executed
 
-#### Scenario: Enabling bytecode does not alter text behavior
+#### Scenario: Scripts are managed as bytecode
 
-- **WHEN** the bytecode engine is enabled
-- **THEN** a text script submitted through the legacy path still runs on the
-  text engine unless the id is explicitly registered as bytecode
+- **WHEN** a script is saved or run
+- **THEN** it is stored and executed as a VBC1 container through `/vm/*`

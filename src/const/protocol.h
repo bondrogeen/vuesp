@@ -126,6 +126,7 @@ struct Info {
   uint32_t usedBytes;
   uint32_t id;
   uint64_t uptime;
+  uint32_t date;
   char name[20];
   uint32_t board;
 

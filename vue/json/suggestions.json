@@ -1,11 +1,5 @@
 [
   {
-    "label": "$display",
-    "type": "var",
-    "insert": "$display",
-    "detail": "device data"
-  },
-  {
     "label": "udp",
     "type": "func",
     "insert": "udp(${0}, ${1})",

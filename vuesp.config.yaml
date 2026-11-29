@@ -10,7 +10,7 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.0.0"
+  firmwareVersion: "6.1.0"
   deviceName: "vuesp."
 
 features:
@@ -132,12 +132,6 @@ script:
       maxArgs: 1
       ret: any
       description: read UDP payload
-    - id: 3
-      name: http
-      minArgs: 2
-      maxArgs: 5
-      ret: int
-      description: HTTP request
     - id: 4
       name: var
       minArgs: 1

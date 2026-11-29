@@ -45,8 +45,8 @@ unchanged because the new engine is additive and disabled by default.
 
 - New code: `src/runner/bytecode/`, `src/tests/test_bytecode.cpp`,
   `vue/src/lib/script/`, a new script page/tab.
-- New HTTP routes under `/script/*`; existing `/cmd`, `/fs`, `/update` and
-  `/esp` keep their behaviour.
+- New HTTP routes under `/vm/*`; legacy `/cmd` is removed; `/fs`, `/update`
+  and `/esp` keep their behaviour.
 - New flash file `/www/scripts.bc`; existing `scripts.txt` is untouched.
 - CI: new C++ VM tests and TypeScript compiler tests.
 - Rollout: `ENABLE_BYTECODE_VM=0` by default; the new engine is tested

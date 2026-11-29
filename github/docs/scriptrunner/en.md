@@ -1,7 +1,7 @@
 # ScriptRunner — bytecode scripts
 
-Version: 6.0.0
-Updated: 2026-11-28
+Version: 6.1.0
+Updated: 2026-11-29
 
 > The only engine: the source is compiled in the browser into a VBC1 container,
 > the firmware verifies it and executes it. The text runner and `scripts.txt`
@@ -47,7 +47,7 @@ Highlights:
 scripts means different variables. `$p` is shared hardware. Local variable
 memory is limited by `script.varPoolBytes` (default 3072 B, minimum 2048 B).
 
-`$name` (for example `$display`) is a device data variable. Available names and
+`$name` (for example `$info.firmware`) is a device data variable. Available names and
 types come from `/vm/capabilities` and the device suggestions.
 
 ## Working with Ports
@@ -142,7 +142,6 @@ Strings are concatenated with `+`. A `$sN` variable holds up to 31 characters.
 
 - `fade(gpio, value, time)` — smoothly change PWM/DAC;
 - `udp(id, text)` — send text to a device discovered by Vuesp Discovery;
-- `http(method, url, ...)` — HTTP request;
 - `var(id [, value])` — Modbus profile variable (when Modbus is enabled);
 - `modbus(device, point [, value])` — Modbus profile point (when Modbus is enabled).
 

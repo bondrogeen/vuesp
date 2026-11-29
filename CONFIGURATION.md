@@ -102,7 +102,7 @@ pio run
 
 ```yaml
 project:
-  firmwareVersion: "6.0.0"
+  firmwareVersion: "6.1.0"
   deviceName: "vuesp."
 ```
 
@@ -345,6 +345,23 @@ script:
 - `ret: any` — для функций с динамическим типом, например `udpData(type)`;
 - `requires: modbus` — для Modbus-функций.
 
+Обработчик получает аргументы и заполняет `result`:
+
+```cpp
+bool tempHandler(uint8_t paramCount, const Value* params, Value& result, void*) {
+  if (paramCount != 1) return false;
+  if (params[0].type != VAL_UINT) return false;
+  if (params[0].uintVal > 39) return false;
+
+  result.type = VAL_FLOAT;
+  result.floatVal = readTemperature(params[0].uintVal);
+  return true;
+}
+```
+
+Проверяйте `paramCount`, тип аргумента и границы. `return false` — ошибка
+времени выполнения. Не блокируйте loop и не делайте тяжёлых аллокаций.
+
 После изменения:
 
 ```bash
@@ -360,6 +377,9 @@ pio run
 ```cpp
 bytecodeService.vm().registerFunction(6, tempHandler);
 ```
+
+Проверка: `/vm/capabilities` показывает функцию, редактор подсказывает её,
+скрипт компилируется и запускается.
 
 ### 9.1. Константы скриптов
 
@@ -382,6 +402,7 @@ bytecodeService.vm().registerFunction(6, tempHandler);
 - имя начинается с `DEF_`;
 - `value` — число, строка или boolean;
 - `type` можно указать явно: `int`, `uint`, `float`, `string`, `bool`;
+- `result` — `number`, `string` или `array`; используется для проверки результата `udpData(<константа>)`;
 - `group` связывает константу с аргументом функции;
 - `args` задаёт группу для аргумента: `"udpData": ["udp"]`;
 - `description` — необязательный короткий текст.
@@ -393,6 +414,50 @@ cd vue
 npm run config
 npm run protocol
 ```
+
+### 9.2. Data provider
+
+`DataRegistry` находится внутри `BytecodeService`. Прошивка регистрирует
+структуры, а VM читает и пишет поля через внутренний provider:
+
+```cpp
+bytecodeService.addData("device", &device, kDeviceFields, kDeviceFieldCount);
+bytecodeService.addData("info", &infoFS, kInfoFields, kInfoFieldCount);
+```
+
+Своя структура:
+
+```cpp
+struct SensorData {
+  uint16_t value;
+  float temperature;
+};
+
+static const DataField kSensorFields[] = {
+    DATA_FIELD(SensorData, value, DATA_RW),
+    DATA_FIELD(SensorData, temperature, DATA_R),
+};
+
+SensorData sensorData = {};
+bytecodeService.addData("sensor", &sensorData, kSensorFields, 2);
+```
+
+В скрипте:
+
+```js
+$u0 = $sensor.value;
+$sensor.value = 42;
+$f0 = $sensor.temperature;
+```
+
+Поля и доступ задаются в `src/data/DataSchema.h`. После изменения:
+
+```bash
+cd vue
+npm run data-schema
+```
+
+`$info.date` — writable `uint32`; остальные поля `$info` read-only.
 
 ### 10. Переопределить пин
 
@@ -710,7 +775,7 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "6.0.0"
+  firmwareVersion: "6.1.0"
   deviceName: "vuesp."
 
 features:

@@ -8,8 +8,8 @@ of static RAM. The target is ESP8266 (80 KB RAM, 4 MB flash) and ESP32. The
 firmware is cooperative: `loop()` calls `loopRunner(now)`, `wait()` must not
 block, and HTTP/WebSocket work is served by `ESPAsyncWebServer`.
 
-The new engine is additive. `src/runner/ScriptRunner.*` stays untouched and
-keeps serving `/cmd` and `scripts.txt` until the new path is enabled per board.
+The bytecode engine replaces the legacy text engine. `/cmd` and `scripts.txt`
+are removed; scripts are managed through `/vm/*`.
 
 ## Goals / Non-Goals
 
@@ -138,8 +138,8 @@ or events are compile errors. This removes the current drift between
 - HTTP: `GET /script/list`, `GET/POST/DELETE /script/bytecode?name=N`,
   `POST /script/run?name=N`, `GET /script/capabilities`, `GET /script/status`.
   Uploads and downloads are binary and bypass `Message.text[256]`.
-- Run/stop/status can also use existing WebSocket messages. Existing `/cmd`,
-  `/fs`, `/update` and `/esp` are untouched.
+- Run/stop/status can also use existing WebSocket messages. `/fs`, `/update`
+  and `/esp` are untouched; legacy `/cmd` is removed.
 - The web page fetches list + bytecode, decompiles on open, compiles on save,
   shows diagnostics/hex/disassembly, and uploads. It can download a `.vbc`
   file for inspection.

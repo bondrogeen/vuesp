@@ -253,6 +253,20 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.1.0 (2026-11-29)
+
+**Прошивка и скрипты**
+- `udpData(type)` заменил `udpText/udpInt/udpUint/udpFloat/udpByte/udpPeer`.
+- Добавлены константы `DEF_` и `vue/json/constants.json`.
+- `DataRegistry` перенесён внутрь `BytecodeService`; `device.cpp` больше не содержит `dataProvider`.
+- Добавлено writable-поле `Info.date` и `$info.date`.
+- Удалены `/cmd` и функция `http()`.
+
+**Web UI**
+- Автодополнение `udpData` и констант `DEF_`.
+- Декомпилятор подставляет имена констант.
+- Общая страница документации `/vuesp/dev/`, компоненты `VNote` и `VCodeBlock`.
+
 ### 6.0.0 (2026-11-28)
 
 **Web UI**

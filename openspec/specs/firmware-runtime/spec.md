@@ -60,7 +60,7 @@
 
 ### Requirement: HTTP endpoints and access control
 
-Устройство SHALL отдавать SPA по `/`, статику из `/www`, файловые операции и OTA по `/fs` и `/update`, выполнение скриптов по `/cmd`, recovery-страницу по `/recovery`. При включённой аутентификации все HTTP-маршруты SHALL требовать HTTP Basic credentials.
+Устройство SHALL отдавать SPA по `/`, статику из `/www`, файловые операции и OTA по `/fs` и `/update`, управление скриптами по `/vm/list`, `/vm/bytecode` и `/vm/capabilities`, recovery-страницу по `/recovery`. При включённой аутентификации все HTTP-маршруты SHALL требовать HTTP Basic credentials.
 
 #### Scenario: Authorization is enforced
 
@@ -77,19 +77,50 @@
 - **WHEN** запрошен `/recovery?force`
 - **THEN** устройство отдаёт встроенную recovery-страницу даже при наличии web UI
 
-### Requirement: Script command validation
+### Requirement: Script HTTP API
 
-`/cmd` SHALL требовать параметры `id` и `script`, отклонять `id = 0` и скрипты длиной 255 символов и более, а при корректных параметрах — выполнять скрипт устройством.
+Устройство SHALL управлять сохранёнными скриптами только через `/vm/list`,
+`/vm/bytecode` и `/vm/capabilities`. `/vm/bytecode` SHALL принимать VBC1-контейнер,
+сохранять его по имени и при `run=1` запускать; `/vm/list` SHALL возвращать имена
+и состояние, `/vm/capabilities` — функции, события и лимиты.
 
-#### Scenario: Invalid command is rejected
+#### Scenario: Script is uploaded and run
 
-- **WHEN** запрос к `/cmd` не содержит `id` или `script`, либо `id = 0`
-- **THEN** устройство отвечает статусом 400
+- **WHEN** валидный VBC1-контейнер отправлен на `/vm/bytecode` с именем и `run=1`
+- **THEN** устройство сохраняет скрипт и запускает его
 
-#### Scenario: Valid command is accepted
+#### Scenario: Script capabilities are available
 
-- **WHEN** запрос к `/cmd` содержит положительный `id` и скрипт короче 255 символов
-- **THEN** устройство принимает скрипт к выполнению
+- **WHEN** запрошен `/vm/capabilities`
+- **THEN** ответ содержит функции, события и лимиты текущей прошивки
+
+#### Scenario: Legacy command endpoint is absent
+
+- **WHEN** запрошен `/cmd`
+- **THEN** устройство не выполняет текстовый скрипт и отвечает как на неизвестный маршрут
+
+### Requirement: Script data and handlers
+
+Скриптовые данные SHALL описываться в `src/data/DataSchema.h` и
+регистрироваться через `bytecodeService.addData(...)`. `DataRegistry` SHALL
+находиться внутри `BytecodeService`; `$info.date` SHALL быть writable `uint32`,
+остальные поля `$info` — read-only. Внешние функции SHALL регистрироваться с
+уникальным ID и возвращать значение согласно `ret` из манифеста.
+
+#### Scenario: Script reads device data
+
+- **WHEN** скрипт читает `$device.analog` или `$info.freeHeap`
+- **THEN** значение приходит из зарегистрированной структуры
+
+#### Scenario: Script writes date
+
+- **WHEN** скрипт записывает `$info.date`
+- **THEN** значение сохраняется в `Info.date`
+
+#### Scenario: Removed http handler is unavailable
+
+- **WHEN** скрипт вызывает `http(...)`
+- **THEN** компилятор сообщает неизвестную функцию
 
 ### Requirement: Firmware and filesystem updates
 

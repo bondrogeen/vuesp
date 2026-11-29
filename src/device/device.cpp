@@ -3,7 +3,6 @@
 #include "../config/ConfigStore.h"
 #include "../const/features.h"
 #if VUESP_SCRIPT
-#include "../data/DataRegistry.h"
 #include "../data/DataSchema.h"
 #include "../diag/diag.h"
 #include "../files/files.h"
@@ -50,103 +49,6 @@ void deviceGPIO(Port* port, uint8_t type) {
 #endif
 }
 
-static char displayBuffer[64] = "5";
-
-#if VUESP_SCRIPT
-bool dataProvider(const char* id, DataKind kind, DataValue& value, bool write) {
-#if VUESP_LOG_LEVEL >= 3
-  Serial.print(id);
-  Serial.print(write ? "WRITE" : "READ");
-  Serial.print(" kind=");
-  Serial.println(kind);
-#endif
-
-  if (strcmp(id, "$display") == 0) {
-    if (write) {
-      if (kind == KIND_STRING) {
-        char buf[65];
-        uint8_t len = value.stringVal.len;
-        if (len > 64) len = 64;
-        strncpy(buf, (char*)value.stringVal.data, len);
-        buf[len] = '\0';
-        strcpy(displayBuffer, buf);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(buf);
-#endif
-      } else if (kind == KIND_INT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%d", value.intVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.intVal);
-#endif
-      } else if (kind == KIND_UINT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%u", value.uintVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.uintVal);
-#endif
-      } else if (kind == KIND_FLOAT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%.2f", value.floatVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.floatVal);
-#endif
-      }
-      return true;
-    } else {
-      if (kind == KIND_STRING) {
-        value.stringVal.data = (uint8_t*)displayBuffer;
-        value.stringVal.len = strlen(displayBuffer);
-      } else if (kind == KIND_INT) {
-        value.intVal = atoi(displayBuffer);
-      } else if (kind == KIND_UINT) {
-        value.uintVal = (uint32_t)atoi(displayBuffer);
-      } else if (kind == KIND_FLOAT) {
-        value.floatVal = atof(displayBuffer);
-      }
-      return true;
-    }
-  }
-  return dataRegistry.access(id, kind, value, write);
-}
-
-bool httpHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
-  if (paramCount < 2) return false;
-
-  const char* method = params[0].stringVal.data;
-  const char* url = params[1].stringVal.data;
-  const int32_t count = params[2].intVal;
-  const uint32_t num = params[3].uintVal;
-
-  const uint8_t* data = params[4].arrayVal.data;
-  uint8_t len = params[4].arrayVal.len;
-
-#if VUESP_LOG_LEVEL >= 3
-  for (uint8_t i = 0; i < len; i++) {
-    Serial.print(data[i]);
-  }
-
-  Serial.println("method");
-  Serial.println(method);
-  Serial.println(url);
-  Serial.println(count);
-  Serial.println(num);
-#else
-  (void)data;
-  (void)len;
-  (void)method;
-  (void)url;
-  (void)count;
-  (void)num;
-#endif
-
-  result.type = VAL_INT;
-  result.intVal = 200;
-  return true;
-}
-#endif
-
 // void sendNotification(const char* text) {
 //   message.type = MESSAGE_TYPE_NOTIFICATION;
 //   memset(message.text, 0, sizeof(message.text));
@@ -156,10 +58,8 @@ bool httpHandler(uint8_t paramCount, const Value* params, Value& result, void* u
 
 void setupDevice() {
 #if VUESP_SCRIPT
-  dataRegistry.add("device", &device, kDeviceFields, kDeviceFieldCount);
-  dataRegistry.add("info", &infoFS, kInfoFields, kInfoFieldCount);
-  bytecodeService.vm().setDataProvider(dataProvider);
-  bytecodeService.vm().registerFunction(3, httpHandler);
+  bytecodeService.addData("device", &device, kDeviceFields, kDeviceFieldCount);
+  bytecodeService.addData("info", &infoFS, kInfoFields, kInfoFieldCount);
 #endif
 }
 
