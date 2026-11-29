@@ -29,6 +29,8 @@ hardware:
   #     mode: pwm
   #     value: 255
   pins: []
+  # Maximum number of independent OneWire buses (one per ONEWIRE GPIO).
+  oneWireBuses: 2
 
 network:
   wifi:
@@ -85,11 +87,11 @@ script:
     - id: 1
       name: btn
       args: [gpio, value]
-      description: "button edge: press or release"
+      description: button edge
     - id: 2
       name: btn_c
       args: [gpio, value, count]
-      description: "button click with click count"
+      description: button click
     - id: 3
       name: btn_l
       args: [gpio, value]
@@ -106,7 +108,11 @@ script:
     - id: 6
       name: time
       args: [hours, minutes]
-      description: device uptime clock
+      description: uptime clock
+    - id: 10
+      name: udp
+      args: [peer, type, size]
+      description: UDP packet
   functions:
     - id: 1
       name: fade
@@ -116,10 +122,16 @@ script:
       description: PWM fade
     - id: 2
       name: udp
-      minArgs: 1
+      minArgs: 2
       maxArgs: 2
       ret: int
-      description: UDP send
+      description: send UDP data
+    - id: 8
+      name: udpData
+      minArgs: 1
+      maxArgs: 1
+      ret: any
+      description: read UDP payload
     - id: 3
       name: http
       minArgs: 2
@@ -131,7 +143,7 @@ script:
       minArgs: 1
       maxArgs: 2
       ret: float
-      description: "read a Modbus variable"
+      description: Modbus variable
       requires: modbus
     - id: 5
       name: modbus
@@ -140,6 +152,18 @@ script:
       ret: float
       description: Modbus operation
       requires: modbus
+    - id: 14
+      name: ds
+      minArgs: 1
+      maxArgs: 1
+      ret: float
+      description: Dallas temperature
+    - id: 15
+      name: dsCount
+      minArgs: 0
+      maxArgs: 0
+      ret: uint
+      description: Dallas sensor count
 
 web:
   menu:

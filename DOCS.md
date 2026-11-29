@@ -21,11 +21,85 @@ internet connection are not required.
 - optional HTTP Basic Authentication;
 - light and dark themes based on `vuesp-components`.
 
+## Dallas and OneWire
+
+Temperature sensors are read from every GPIO pin in `ONEWIRE` mode. Each such pin
+is a separate bus; the limit is configured in `vuesp.config.yaml`:
+
+```yaml
+hardware:
+  oneWireBuses: 2
+```
+
+Scripts use:
+
+```js
+$f0 = ds('28ff641e0b1601'); // 16-hex address
+$f1 = ds(0);                // global temperature-sensor index
+$u0 = dsCount();            // sensors found after the last scan
+```
+
+- `ds(id)` searches all buses for an address or scans by global index;
+- `dsCount()` updates after the 10-second scan and is `0` before the first one;
+- a missing sensor or a failed CRC read returns `-127`;
+- DS18B20, DS1822, DS1825/MAX31826 and DS18S20 are supported;
+- the editor suggests found sensors after `ds(` and inserts the address.
+
+A future universal OneWire layer can add a driver registry by family code for
+other devices (DS2438 humidity, DS2408/DS2413 PIO, DS2450 ADC) behind
+`ow(id, field)` / `owSet(id, field, value)`, keeping `ds()` as temperature sugar.
+This is a design note only; it is not implemented.
+
+## UDP data and constants
+
+`udpData(type)` reads the payload of the last UDP packet. `peer`, `type` and
+`size` are event arguments, so they are not duplicated:
+
+```js
+on('udp', (peer, type, size) => {
+  log(peer, type, size, udpData(type));
+});
+```
+
+Type codes:
+
+| `type` | result |
+| --- | --- |
+| `0` | text, up to 31 characters |
+| `1` | `int` |
+| `2` | `uint` |
+| `3` | `float` |
+| `4` | byte array, up to 64 items |
+
+Use the `DEF_UDP_*` constants instead of magic numbers:
+
+```js
+if (type == DEF_UDP_FLOAT) log(udpData(DEF_UDP_FLOAT));
+if (type == DEF_UDP_BYTES) {
+  $a0 = udpData(DEF_UDP_BYTES);
+  log(len($a0), $a0[0]);
+}
+```
+
+Constants live in [`vue/json/constants.json`](./vue/json/constants.json), are
+merged into `default.json` automatically and are available in the editor by the
+`DEF_` prefix. The decompiler maps values back to names when the choice is
+unambiguous.
+
+Sending uses one function; the type comes from the value:
+
+```js
+udp(0x00C49279, 'hello');    // text
+udp(0x00C49279, 42);         // int
+udp(0x00C49279, 23.5);       // float
+udp(0x00C49279, [1, 2, 3]);  // bytes
+```
+
 ## Project configuration
 
 Project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml): board,
-firmware version, modules, network defaults, script limits, pin overrides and
-web composition. After editing run:
+firmware version, modules, network defaults, script limits, pin overrides,
+OneWire bus count and web composition. After editing run:
 
 ```bash
 cd vue

@@ -341,7 +341,8 @@ script:
 
 - `id` уникален и стабилен;
 - `minArgs <= maxArgs`;
-- `ret` — `int`, `uint`, `float`, `string`, `array` или `none`;
+- `ret` — `int`, `uint`, `float`, `string`, `array`, `none` или `any`;
+- `ret: any` — для функций с динамическим типом, например `udpData(type)`;
 - `requires: modbus` — для Modbus-функций.
 
 После изменения:
@@ -358,6 +359,39 @@ pio run
 
 ```cpp
 bytecodeService.vm().registerFunction(6, tempHandler);
+```
+
+### 9.1. Константы скриптов
+
+Константы для редактора и декомпилятора лежат в `vue/json/constants.json`.
+Файл автоматически объединяется в `default.json`, отдельный запрос к прошивке
+не нужен.
+
+```json
+{
+  "items": {
+    "DEF_MODE_AUTO": { "value": "auto" },
+    "DEF_UDP_UINT": { "value": 2, "group": "udp", "description": "uint32" }
+  },
+  "args": {
+    "udpData": ["udp"]
+  }
+}
+```
+
+- имя начинается с `DEF_`;
+- `value` — число, строка или boolean;
+- `type` можно указать явно: `int`, `uint`, `float`, `string`, `bool`;
+- `group` связывает константу с аргументом функции;
+- `args` задаёт группу для аргумента: `"udpData": ["udp"]`;
+- `description` — необязательный короткий текст.
+
+После изменения:
+
+```bash
+cd vue
+npm run config
+npm run protocol
 ```
 
 ### 10. Переопределить пин

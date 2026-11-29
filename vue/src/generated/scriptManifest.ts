@@ -2,12 +2,13 @@
 // Run: node scripts/generators/script-manifest.mjs
 
 export const SCRIPT_EVENTS = [
-  { id: 1, name: 'btn', params: 2, args: ['gpio', 'value'], description: 'button edge: press or release' },
-  { id: 2, name: 'btn_c', params: 3, args: ['gpio', 'value', 'count'], description: 'button click with click count' },
+  { id: 1, name: 'btn', params: 2, args: ['gpio', 'value'], description: 'button edge' },
+  { id: 2, name: 'btn_c', params: 3, args: ['gpio', 'value', 'count'], description: 'button click' },
   { id: 3, name: 'btn_l', params: 2, args: ['gpio', 'value'], description: 'button long press' },
   { id: 4, name: 'btn_r', params: 2, args: ['gpio', 'value'], description: 'button hold repeat' },
   { id: 5, name: 'modbus', params: 0, args: [], description: 'Modbus event' },
-  { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'device uptime clock' },
+  { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'uptime clock' },
+  { id: 10, name: 'udp', params: 3, args: ['peer', 'type', 'size'], description: 'UDP packet' },
 ] as const;
 
 export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -17,14 +18,18 @@ export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>>
   btn_r: ['gpio', 'value'],
   modbus: [],
   time: ['hours', 'minutes'],
+  udp: ['peer', 'type', 'size'],
 };
 
 export const SCRIPT_FUNCTIONS = [
   { id: 1, name: 'fade', min: 3, max: 3, ret: 'int', description: 'PWM fade' },
-  { id: 2, name: 'udp', min: 1, max: 2, ret: 'int', description: 'UDP send' },
+  { id: 2, name: 'udp', min: 2, max: 2, ret: 'int', description: 'send UDP data' },
+  { id: 8, name: 'udpData', min: 1, max: 1, ret: 'any', description: 'read UDP payload' },
   { id: 3, name: 'http', min: 2, max: 5, ret: 'int', description: 'HTTP request' },
-  { id: 4, name: 'var', min: 1, max: 2, ret: 'float', description: 'read a Modbus variable' },
+  { id: 4, name: 'var', min: 1, max: 2, ret: 'float', description: 'Modbus variable' },
   { id: 5, name: 'modbus', min: 2, max: 3, ret: 'float', description: 'Modbus operation' },
+  { id: 14, name: 'ds', min: 1, max: 1, ret: 'float', description: 'Dallas temperature' },
+  { id: 15, name: 'dsCount', min: 0, max: 0, ret: 'uint', description: 'Dallas sensor count' },
 ] as const;
 
 export const SCRIPT_LIMITS = {

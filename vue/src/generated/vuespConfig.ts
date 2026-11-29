@@ -100,7 +100,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
-        "description": "button edge: press or release",
+        "description": "button edge",
         "requires": null
       },
       {
@@ -112,7 +112,7 @@ export const VUESP_CONFIG = {
           "count"
         ],
         "params": 3,
-        "description": "button click with click count",
+        "description": "button click",
         "requires": null
       },
       {
@@ -153,7 +153,19 @@ export const VUESP_CONFIG = {
           "minutes"
         ],
         "params": 2,
-        "description": "device uptime clock",
+        "description": "uptime clock",
+        "requires": null
+      },
+      {
+        "id": 10,
+        "name": "udp",
+        "args": [
+          "peer",
+          "type",
+          "size"
+        ],
+        "params": 3,
+        "description": "UDP packet",
         "requires": null
       }
     ],
@@ -170,10 +182,19 @@ export const VUESP_CONFIG = {
       {
         "id": 2,
         "name": "udp",
-        "minArgs": 1,
+        "minArgs": 2,
         "maxArgs": 2,
         "ret": "int",
-        "description": "UDP send",
+        "description": "send UDP data",
+        "requires": null
+      },
+      {
+        "id": 8,
+        "name": "udpData",
+        "minArgs": 1,
+        "maxArgs": 1,
+        "ret": "any",
+        "description": "read UDP payload",
         "requires": null
       },
       {
@@ -191,7 +212,7 @@ export const VUESP_CONFIG = {
         "minArgs": 1,
         "maxArgs": 2,
         "ret": "float",
-        "description": "read a Modbus variable",
+        "description": "Modbus variable",
         "requires": "modbus"
       },
       {
@@ -202,6 +223,24 @@ export const VUESP_CONFIG = {
         "ret": "float",
         "description": "Modbus operation",
         "requires": "modbus"
+      },
+      {
+        "id": 14,
+        "name": "ds",
+        "minArgs": 1,
+        "maxArgs": 1,
+        "ret": "float",
+        "description": "Dallas temperature",
+        "requires": null
+      },
+      {
+        "id": 15,
+        "name": "dsCount",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "uint",
+        "description": "Dallas sensor count",
+        "requires": null
       }
     ]
   },
