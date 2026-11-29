@@ -21,6 +21,10 @@ npx vuesp-create@latest my-project
 
 CLI клонирует шаблон вместе с git-историей, позволяет выбрать плату, задаёт имя проекта и при необходимости ставит зависимости. `--no-fork` создаёт независимую копию без общего шаблона.
 
+CLI не правит `vuesp.config.yaml`. Сразу после создания проекта выставьте
+`project.board` и `project.name`/`deviceName` в YAML, иначе `npm run config`
+перезапишет `default_envs` значениями по умолчанию.
+
 Правила:
 
 - имя проекта — `vuesp.<board>`, например `vuesp.kc868-a16`;
@@ -36,7 +40,10 @@ npm run sync:check
 npm run sync
 ```
 
-После `sync` обязательно проверить `git diff`: шаблон может затронуть `platformio.ini`, `vue`, `README`, CI и платовые файлы.
+После `sync` обязательно проверить `git diff`: по умолчанию sync затрагивает
+только `vue/src`, `vue/scripts`, `vue/package.json` и `vue/vite.config.ts`;
+дополнительные пути задаются в `.vuesp-sync.json`. `platformio.ini`, `README` и
+CI по умолчанию не синхронизируются.
 
 ## 2. Структура проекта
 
@@ -58,7 +65,7 @@ vuesp.<board>/
 │   ├── init/          # Wi-Fi/Ethernet, загрузка настроек
 │   ├── modbus/        # при наличии RS485
 │   ├── pages/         # recovery
-│   ├── runner/        # ScriptRunner
+│   ├── runner/bytecode/ # Bytecode ScriptRunner
 │   ├── setup/         # serial setup
 │   ├── tasks/         # WS-задачи
 │   ├── tests/
@@ -184,7 +191,8 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 - чтение/запись дискретных входов/выходов;
 - ADC;
 - события входов;
-- ScriptRunner-функции (`input`, `output`, при необходимости `modbus`);
+- ScriptRunner-функции (`fade`, `udp`, `udpData`, `ds`, `dsCount`, `var`,
+  `modbus`); регистрируются в `gpio`/`discovery`/`modbus`;
 - периодическая отправка `Device` только при изменении или с разумным интервалом.
 
 Не копировать платовый код A6/A16 целиком: различаются количество портов, PCF-адреса, полярность, Ethernet, RTC/DAC/RS232/LoRa.
@@ -404,7 +412,7 @@ script:
 2. Отправляйте событие из `loop()`:
 
 ```cpp
-bytecodeService.emitEvent("sensor", 2, gpio, value);
+bytecodeService.vm().emitEvent("sensor", 2, gpio, value);
 ```
 
 Не вызывайте `emitEvent` из ISR.
@@ -514,7 +522,7 @@ npm run screen
 - RS485/Modbus, если есть;
 - OTA;
 - сохранение настроек после перезагрузки;
-- серийный лог загрузки и `VUESP:PING`/`VUESP:IO`, если добавлены.
+- серийный лог загрузки и `VUESP:PING`/`VUESP:SCAN`/`VUESP:SET`, если добавлены.
 
 ### Что фиксировать в отчёте
 
@@ -547,14 +555,14 @@ npm run screen
 ## 10. Чек-лист нового проекта
 
 - [ ] Проект создан через `vuesp-create` или чистую копию `vuesp`.
-- [ ] Имя `vuesp.<board>`, версия 5.0.0.
+- [ ] Имя `vuesp.<board>`, версия 6.2.0.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`gpio.cpp` и `DOCS.md`.
 - [ ] `protocol.h` обновлён, `npm run protocol` выполнен.
 - [ ] `ConfigStore`/`Settings` версии подняты.
 - [ ] Платовые порты и устройство не конфликтуют с display/SD/touch/сетью.
 - [ ] Dashboard отражает все пользовательские I/O и ADC.
-- [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`/`http`.
+- [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`.
 - [ ] `npm run config:check` и `npm run protocol` выполнены после правки YAML и suggestions.
 - [ ] `vue/src/lib/script/examples.ts` содержит рабочие примеры с корректной полярностью.
 - [ ] Ethernet/Modbus/RS485 проверены, если есть.
@@ -575,6 +583,6 @@ npm run screen
 - держать `data/www` и `build` в git;
 - документация обещает RTC/DAC/RS232 на плате, где их нет;
 - отдельная страница I/O, когда вся серия использует dashboard-карточки;
-- дублирование глобальных suggestions (`fade`, `udp`, `http`, `btn*`) в каждом проекте;
+- дублирование глобальных suggestions (`fade`, `udp`, `btn*`) в каждом проекте;
 - устаревшие примеры с `$v0` вместо `$u0`;
 - примеры, которые при `boot` сразу включают выходы или реле.

@@ -17,7 +17,7 @@ Include:
 ### 1. Enable Authentication
 
 In your device settings, enable HTTP Basic Authentication:
-- Prevents unauthorized access to `/update` and `/fs` endpoints
+- Applies to all HTTP routes, not only `/update` and `/fs`
 - Protects against remote firmware modification
 - Required for production deployments
 
@@ -51,7 +51,7 @@ If deploying publicly:
 ### Current Implementation
 
 **Authentication**:
-- Optional HTTP Basic Auth for `/update`, `/fs`, `/recovery`
+- Optional HTTP Basic Auth for all HTTP routes when enabled
 - Controlled by `settings.authMode` parameter
 - Credentials stored in EEPROM
 

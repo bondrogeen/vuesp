@@ -4,8 +4,10 @@ The template ships the full feature set. Features are enabled or disabled in
 [`vuesp.config.yaml`](./vuesp.config.yaml); the generator derives firmware build
 filters, web pages, menu, locales and protocol-facing config from it.
 
-The legacy machine-readable list in [`features.json`](./features.json) is kept
-for `vuesp-create` compatibility. New module descriptors live in
+The machine-readable list in [`features.json`](./features.json) is a legacy
+inventory, not the source of truth. `vuesp-create` does not read it; sync uses
+`.vuesp-sync.json` and the paths `vue/src`, `vue/scripts`, `vue/package.json`,
+`vue/vite.config.ts`. New module descriptors live in
 [`config/modules/*.yaml`](./config/modules); their generated catalog is
 `config/modules.generated.json`.
 
@@ -14,13 +16,16 @@ for `vuesp-create` compatibility. New module descriptors live in
 Always present:
 
 ```text
-firmware  main, config/ConfigStore, const, device, diag, eeprom, files,
-          gpio, init, libs, setup, tasks, utils, webserver
+firmware  main, config/ConfigStore, const, data, device, diag, eeprom, files,
+          gpio, init, libs, pages, setup, tasks, utils, webserver
 web       app shell, router, stores, composables, base pages
           (home, device settings/storage/gpio)
 ```
 
 ## Modules
+
+There are exactly five modules: `script`, `modbus`, `serial`, `discovery` and
+`dashboard`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
@@ -59,6 +64,9 @@ What happens:
 - disabled menu items and locale sections disappear;
 - disabled dashboard card types are filtered out of `default.json`.
 
+Menu composition: `dashboard`, `script` and `serial` add menu items; `modbus`
+adds a service page only and is not a menu item.
+
 Source files are **not deleted**. The module simply leaves the build and the web
 composition. A separate export/prune mode can produce a physically trimmed
 project later.
@@ -89,6 +97,9 @@ Rules:
 
 - Modbus is allowed only on `esp32`, `pico32` and `esp32-c3-devkitm-1`;
 - `features.modbus: true` on `esp8266` is a generation error;
+- ESP8266 can be forced for debugging with `VUESP_MODBUS_ALLOW_ESP8266=1`
+  (`src/const/features.h`); this is a debug override, not a supported release
+  configuration;
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
 - TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction.
 
@@ -111,16 +122,16 @@ Overrides are applied at boot before `ConfigStore` is read. Saved port settings
 on the device win. If a GPIO is not present in the board table, the override is
 ignored.
 
-## Legacy `vuesp-create`
+## Legacy `features.json`
 
-`features.json` still lists files for `vuesp-create` removal and sync. It is not
-the source of truth for the current template build: YAML and module descriptors
-are. The external `vuesp-create` integration with `config/modules/*.yaml` is a
-planned next step.
+`features.json` is a legacy inventory only. It is not the source of truth for
+the build: YAML and module descriptors are. `vuesp-create` does not read it; sync
+works through `.vuesp-sync.json` and the paths `vue/src`, `vue/scripts`,
+`vue/package.json` and `vue/vite.config.ts`.
 
 ## Known issues
 
-- `vuesp-create` does not read `config/modules/*.yaml` yet;
+- `vuesp-create` does not read `features.json` or `config/modules/*.yaml` yet;
 - `platformio.ini` is a shell; generated values live in `platformio.generated.ini`;
 - `dashboard.json` instances remain content; YAML controls available card types;
 - `hardware.pins` is an override list, not a full board pin table.

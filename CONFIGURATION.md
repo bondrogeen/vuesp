@@ -102,7 +102,7 @@ pio run
 
 ```yaml
 project:
-  firmwareVersion: "6.1.0"
+  firmwareVersion: "6.2.0"
   deviceName: "vuesp."
 ```
 
@@ -733,14 +733,12 @@ config/
     serial.yaml
     discovery.yaml
     dashboard.yaml
-  components/
-    dashboard.yaml             # каталог dashboard-карточек
 config/modules.generated.json  # каталог модулей для конструктора
 config/project.resolved.json   # разрешённый проект для preview
 platformio.generated.ini       # default_envs и build_src_filter
 scripts/
-  config/
-    generate.mjs               # YAML + modules -> generated; --check для CI
+  generators/
+    config.mjs                 # YAML + modules -> generated; --check для CI
 src/
   generated/
     vuespConfig.h              # флаги, дефолты, лимиты
@@ -755,7 +753,7 @@ vue/
     pages.json                 # список страниц для Vite exclude
     localeSections.json        # какие секции локалей выключены
     dashboardTypes.json        # разрешённые типы dashboard-карточек
-    routes.ts                  # опционально, если уйдём от auto-routes
+    routes.ts                  # (план) если уйдём от auto-routes
   json/
     menu.json                  # генерируется из YAML
     # dashboard.json пока остаётся ручным; генерация instances — позже
@@ -775,7 +773,7 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "6.1.0"
+  firmwareVersion: "6.2.0"
   deviceName: "vuesp."
 
 features:
@@ -879,7 +877,7 @@ web:
 
 `features` — основной переключатель модулей. Если модуль выключен, его страницы, меню, локали и компоненты не попадают в сборку, если пользователь явно не переопределил это в `web`.
 
-`web.pages` по умолчанию содержит только базовые страницы (`gpio`, `settings`, `storage`). Страницы модулей наследуются от `features`. При необходимости `web.pages` может переопределить и страницу модуля — это advanced-сценарий.
+`web.pages` управляет только базовыми страницами (`gpio`, `settings`, `storage`). Страницы модулей включаются и выключаются через `features`; переопределить страницу модуля через `web.pages` нельзя.
 
 ## 7. Схема модуля
 
@@ -898,57 +896,28 @@ description:
 
 category: integration
 default: false
+removable: true
 
 requires:
   board: [esp32, pico32, esp32-c3-devkitm-1]
-  features: []
-
-conflicts:
-  features: []
 
 firmware:
   files:
     - src/modbus
-  buildFlags:
-    - -DVUESP_MODBUS=1
+  srcFilter:
+    exclude:
+      - modbus/*
   defines:
     VUESP_MODBUS: 1
-  srcFilter:
-    include:
-      - +<modbus/*>
 
 web:
-  pages: []
   servicePages:
-    - id: modbus
-      path: /device/modbus/
-      component: components/service/ServiceModbus.vue
-      menu:
-        name: menu.modbus
-        icon: modbus
-  components:
-    - id: modbus-status
-      component: components/service/ServiceModbus.vue
-      kind: service-block
+    - modbus
   locales:
     - modbus
-
-schema:
-  - key: bus.tx
-    type: gpio
-    default: 17
-    label:
-      ru: TX
-      en: TX
-    group: bus
-  - key: bus.rx
-    type: gpio
-    default: 16
-    label:
-      ru: RX
-      en: RX
-    group: bus
 ```
+
+`firmware.defines` присутствует в дескрипторе, но текущий генератор его не читает; флаги формируются из `features`.
 
 ### 7.1. Поля модуля
 
@@ -960,44 +929,25 @@ schema:
 | `description` | нет | описание для UI |
 | `category` | да | `firmware`, `web`, `integration`, `example` |
 | `default` | да | включать по умолчанию |
-| `requires` | нет | ограничения по плате и другим модулям |
-| `conflicts` | нет | несовместимые модули |
-| `firmware` | нет | файлы, флаги, defines, srcFilter |
-| `web` | нет | страницы, service pages, компоненты, локали |
-| `schema` | нет | поля настроек модуля |
+| `removable` | да | можно ли отключить модуль |
+| `requires` | нет | `board`, `features` — ограничения по плате и другим модулям |
+| `conflicts.features` | нет | несовместимые модули |
+| `firmware` | нет | `files`, `srcFilter.exclude` |
+| `web` | нет | `pages`, `servicePages`, `locales` |
+| `schema` | нет | зарезервировано, не используется |
 
 ### 7.2. Правила
 
 - `id` не меняется после публикации.
 - Модуль не удаляет файлы и не патчит чужие файлы.
-- Все пути в `firmware.files` и `web.*.component` проверяются генератором.
+- Пути в `firmware.files` проверяются генератором.
 - Если модуль выключен, его `firmware` и `web` не применяются.
-- `requires.features` и `conflicts.features` ссылаются только на существующие модули.
+- `web.servicePages` — id сервисных страниц.
+- `requires.features`/`conflicts.features` ссылаются на существующие модули.
 
-## 8. Каталог компонентов
+## 8. Dashboard-карточки
 
-Для dashboard и повторяемых блоков используется отдельный каталог `config/components/dashboard.yaml`:
-
-```yaml
-id: dashboard-card
-items:
-  - id: button
-    component: vuesp-components/components#CardButton
-    label:
-      ru: Кнопка
-      en: Button
-    props:
-      - key: icon
-        type: icon
-        default: socket
-  - id: chart
-    component: components/dashboard/CardChart.vue
-    label:
-      ru: График
-      en: Chart
-```
-
-Пользовательский YAML ссылается на `id`:
+Список доступных dashboard-карточек задан встроенным `DASHBOARD_COMPONENTS` в `scripts/generators/config.mjs`. Пользователь выбирает нужные `id` в `web.dashboard.cards`:
 
 ```yaml
 web:
@@ -1007,7 +957,7 @@ web:
       - chart
 ```
 
-Генератор проверяет, что `id` существует в каталоге, и собирает `dashboardCards.ts`. Сам `dashboard.json` с экземплярами пока остаётся ручным; его генерация — следующий этап.
+Генератор проверяет `id` по встроенному списку и пишет `dashboardCards.ts` и `dashboardTypes.json`. Сам `dashboard.json` с экземплярами остаётся ручным; его генерация — следующий этап. Отдельного каталога `config/components` нет.
 
 ## 9. Генерация
 
@@ -1016,7 +966,6 @@ web:
 ```text
 vuesp.config.yaml
 config/modules/*.yaml
-config/components/*.yaml
         │
         ▼
 scripts/generators/config.mjs
@@ -1038,7 +987,7 @@ scripts/generators/config.mjs
         └── vuesp.config.schema.json
 ```
 
-`vuesp.config.schema.json` строится из схем модулей и компонентов. Он же используется редактором YAML и будущим конструктором.
+`vuesp.config.schema.json` строится из `vuesp.config.yaml` и дескрипторов `config/modules/*.yaml`. Он же используется редактором YAML и будущим конструктором.
 
 ### 9.2. C++
 
@@ -1138,10 +1087,10 @@ export const SERVICE_PAGES = {
 Меню собирается из:
 
 - базовых пунктов (`home`, `settings`, `storage`, `gpio`);
-- вкладов включённых модулей (`script`, `modbus`, `serial`);
+- вкладов включённых модулей (`dashboard`, `script`, `serial`);
 - `web.menu.extra` из YAML.
 
-Дубли путей и имён — ошибка генерации.
+Дубли путей и имён — ошибка генерации. Modbus — service page, не пункт меню.
 
 ### 10.4. Dashboard
 
@@ -1149,7 +1098,7 @@ export const SERVICE_PAGES = {
 - Генератор собирает `dashboardCards.ts` и `dashboardTypes.json`.
 - `dashboard.json` с экземплярами остаётся контентным файлом, но
   `protocol-and-json.js` вырезает из него карточки выключенных типов.
-- Карточки, которых нет в каталоге, — ошибка.
+- `id` вне встроенного списка `DASHBOARD_COMPONENTS` — ошибка.
 - Runtime-редактирование dashboard остаётся возможным; YAML задаёт доступный набор.
 
 ### 10.5. Локали
@@ -1167,7 +1116,7 @@ export const SERVICE_PAGES = {
 
 ### 10.6. Добавление нового компонента
 
-Если компонента нет в каталоге, YAML не создаёт код. Нужен scaffold:
+Scaffold — нереализованный будущий сценарий: сейчас каталога `src/modules` и scaffold нет. Планируемый вид:
 
 ```text
 config/modules/my-widget.yaml
@@ -1175,7 +1124,7 @@ src/modules/my-widget/MyWidget.vue
 src/modules/my-widget/index.ts
 ```
 
-После этого `my-widget: true` в YAML включает компонент. Scaffold — отдельный сценарий конструктора.
+После этого `my-widget: true` в YAML включал бы компонент. Scaffold — отдельный сценарий конструктора.
 
 ## 11. Композиция firmware
 
@@ -1244,7 +1193,7 @@ src/modules/my-widget/index.ts
 - `params <= 4`;
 - `minArgs <= maxArgs <= 5`;
 - уникальные пути меню и routes;
-- существование компонентов и локалей;
+- наличие файлов локалей; id карточек — по встроенному списку;
 - generated-файлы актуальны (`--check`).
 
 ### 12.3. Уровни
@@ -1261,7 +1210,7 @@ src/modules/my-widget/index.ts
 3. Валидирует в реальном времени.
 4. Показывает preview:
    - какие страницы и меню появятся;
-   - какие компоненты попадут в бандл;
+   - какие страницы и карточки попадут в бандл;
    - какие C++-флаги изменятся;
    - какие generated-файлы обновятся;
    - оценка размера и RAM.
@@ -1269,17 +1218,11 @@ src/modules/my-widget/index.ts
 6. Запускает `npm run config` и сборку.
 7. Отдаёт `.bin`, LittleFS или создаёт ветку/PR в текущем шаблоне.
 
-Конструктор не пишет произвольный Vue/C++ код. Он выбирает модули и компоненты из каталога. Для нового кода используется scaffold-сценарий.
+Конструктор не пишет произвольный Vue/C++ код. Он выбирает модули и карточки из доступных списков. Для нового кода используется scaffold-сценарий.
 
 ## 14. Экспорт и prune
 
-Обычная сборка не удаляет исходники. Для скачивания «обрезанного» проекта:
-
-```bash
-npm run config:export -- --prune
-```
-
-Prune:
+Обычная сборка не удаляет исходники. Не реализовано. Планируемый режим export/prune — для скачивания «обрезанного» проекта. Prune:
 
 - удаляет файлы выключенных модулей;
 - удаляет их routes, меню, локали и компоненты;
@@ -1309,7 +1252,7 @@ Prune — отдельный режим, не часть `build`.
 
 ### Фаза 3. Модули прошивки — реализовано, кроме `vuesp-create`
 
-- `config/modules/*.yaml` для `script`, `modbus`, `serial`, `discovery`;
+- `config/modules/*.yaml` для `script`, `modbus`, `serial`, `discovery`, `dashboard`;
 - `srcFilter`/prune;
 - `#if VUESP_*` вокруг include и вызовов;
 - `platformio.generated.ini` с `build_src_filter`;
@@ -1318,7 +1261,7 @@ Prune — отдельный режим, не часть `build`.
 ### Фаза 4. Конструктор — schema/catalog/preview готовы, UI и сборка нет
 
 - JSON Schema;
-- каталог модулей и компонентов;
+- каталог модулей; каталог компонентов не реализован;
 - preview;
 - сборка и выдача артефактов.
 

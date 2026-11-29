@@ -37,7 +37,7 @@ vuesp/
 ├── firmware/               # compiled firmware binaries
 ├── platformio.ini          # PlatformIO shell
 ├── platformio.generated.ini # generated default env and build filter
-└── vite.config.ts          # Vite build configuration
+└── vue/vite.config.ts      # Vite build configuration
 ```
 
 ## Frontend Development
@@ -83,7 +83,7 @@ VITE_IP=192.168.1.100
 npm run dev
 ```
 
-Access at http://localhost:5173/
+Access at http://localhost:3000/
 
 ### Code Quality
 
@@ -179,7 +179,8 @@ The site demo is a static build of this UI with a browser-side device mock:
 npm run demo
 ```
 
-The command regenerates `public/default.json` from `src/const/struct.h`, builds
+The command regenerates `public/default.json` from `src/const/protocol.h` with
+`vue/scripts/protocol-and-json.js`, builds
 with `--mode demo`, and copies the result to
 `../vuesp.ru/public/demo-app`. It reads the dashboard, scripts and firmware
 version from the current repository, so rebuild the demo after changing the
@@ -199,7 +200,7 @@ pio run -e esp32 -t build
 - `esp32` - ESP32
 - `esp32-c3-devkitm-1` - ESP32-C3-DevKitM-1
 - `esp8266` - ESP8266
-- `pico32` - Raspberry Pi Pico W (RP2040)
+- `pico32` - ESP32-PICO (espressif32)
 
 ### Building Firmware
 
@@ -226,7 +227,7 @@ pio device monitor -p /dev/ttyUSB0 -b 115200
 Binary protocol over WebSocket at `/esp`:
 
 - First byte: command/task ID
-- Remaining bytes: struct data (defined in `src/const/struct.h`)
+- Remaining bytes: struct data (defined in `src/const/protocol.h`)
 
 ### Message Flow
 
@@ -239,7 +240,7 @@ Binary protocol over WebSocket at `/esp`:
 
 Optional HTTP Basic Auth:
 - Control via `settings.authMode` in device
-- Required for `/update`, `/fs`, `/recovery` endpoints if enabled
+- Middleware applies to all HTTP routes if enabled
 
 ## Contributing
 
@@ -293,6 +294,12 @@ feat(webserver): add authentication to update endpoint
 # TypeScript check (no build)
 npm run typecheck
 
+# Script compiler tests
+npm run test:script
+
+# All frontend tests
+npm run tests
+
 # Build test
 npm run build-web
 ```
@@ -311,7 +318,7 @@ done
 GitHub Actions automatically:
 - Type checks and lints frontend on every push
 - Builds firmware for all platforms
-- Validates documentation files
+- Checks README/package.json/platformio.ini exist
 
 See `.github/workflows/ci.yml` for configuration.
 
