@@ -6,7 +6,7 @@ and the README. Replace the examples below with the details of your device.
 
 ## Overview
 
-Vuesp is firmware and a local web interface for ESP32, ESP32-C3 and ESP8266.
+Vuesp is firmware and a local web interface for ESP32, ESP32-C3, ESP32-PICO and ESP8266.
 The device serves the interface itself, so an account, cloud and permanent
 internet connection are not required.
 
@@ -127,6 +127,9 @@ Then build the web UI and firmware. Generated files under `src/generated` and
 | ESP32-C3 | `esp32-c3-devkitm-1` | 4 MB | `0x290000` |
 | ESP8266 | `esp8266` | 4 MB | `0x300000` |
 
+`pico32` is the ESP32-PICO environment and uses the same ESP32 (espressif32)
+settings.
+
 ## Web interface
 
 The web UI is built with Vue 3, Vite and Tailwind CSS 4. It uses the shared
@@ -158,7 +161,8 @@ generated structs and builds firmware for the selected board.
 
 The device exposes:
 
-- HTTP endpoints for the dashboard, files, settings and scripts;
+- HTTP endpoints: `/`, `/assets`, `/fs`, `/update`, `/recovery`, `/vm/bytecode`,
+  `/vm/capabilities` and `/vm/list`; dashboard and settings work over WebSocket;
 - a binary WebSocket for device state and commands;
 - a serial setup protocol (`VUESP:PING`, `VUESP:SCAN`, `VUESP:SET`) used by the
   browser flasher to configure Wi-Fi over USB.
@@ -169,8 +173,9 @@ See the [API documentation](https://docs.vuesp.ru/api) for the message layout.
 
 LittleFS stores:
 
-- `default.json` — device configuration and web data;
-- `dashboard.json` — dashboard cards and layout;
+- `default.json` — web profile (struct, dashboard, menu, locales, constants,
+  suggestions), not device configuration;
+- `dashboard.json` — runtime dashboard file at `/tmp/dashboard.json`;
 - `/tmp/config.bin` — `ConfigStore` data (ports, device, profiles);
 - `/www/scripts.bc` — script pack;
 - `www/` — the built web interface.

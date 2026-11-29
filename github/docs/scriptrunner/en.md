@@ -1,6 +1,6 @@
 # ScriptRunner — bytecode scripts
 
-Version: 6.1.0
+Version: 6.2.0
 Updated: 2026-11-29
 
 > The only engine: the source is compiled in the browser into a VBC1 container,
@@ -48,7 +48,8 @@ scripts means different variables. `$p` is shared hardware. Local variable
 memory is limited by `script.varPoolBytes` (default 3072 B, minimum 2048 B).
 
 `$name` (for example `$info.firmware`) is a device data variable. Available names and
-types come from `/vm/capabilities` and the device suggestions.
+types come from `/vm/capabilities` and the device suggestions. `$info.date` is
+writable; the other `info` fields are read-only.
 
 ## Working with Ports
 
@@ -68,14 +69,15 @@ on('btn_c', (gpio, value, count) => {
 });
 ```
 
-Events: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`; `modbus` is available when
-enabled. Prefer named handler parameters:
+Events: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp` (`peer, type, size`);
+`modbus` is available when enabled. Prefer named handler parameters:
 `on('btn_c', (gpio, value, count) => { ... })`. They are local to that handler
 and read-only. The low-level `on('btn_c') { ... $e0 ... }` form is still
 supported. `time` passes `hours, minutes` from the device uptime clock.
 
-The event and function list is generated from `vuesp.config.yaml` into `src/generated/scriptManifest.h`;
-`/vm/capabilities` is authoritative for a running device.
+The event and function list is generated from `vuesp.config.yaml`:
+`src/generated/scriptManifest.h` is C++, `vue/src/generated/scriptManifest.ts`
+is for the editor; `/vm/capabilities` is authoritative for a running device.
 
 ## Control Structures
 
@@ -141,7 +143,11 @@ Strings are concatenated with `+`. A `$sN` variable holds up to 31 characters.
 ## External Functions and Data
 
 - `fade(gpio, value, time)` — smoothly change PWM/DAC;
-- `udp(id, text)` — send text to a device discovered by Vuesp Discovery;
+- `udp(peer, value)` — send a value to a device discovered by Vuesp Discovery;
+  `value` may be a string, number or array;
+- `udpData(type)` — UDP packet data;
+- `ds(id)` — data-source record;
+- `dsCount()` — number of data-source records;
 - `var(id [, value])` — Modbus profile variable (when Modbus is enabled);
 - `modbus(device, point [, value])` — Modbus profile point (when Modbus is enabled).
 
@@ -181,7 +187,7 @@ call('display');
 - stack up to 64 values;
 - up to 4 `call()` arguments, call depth 4;
 - 32 instructions or 300 µs per script per pass, 3 ms total budget;
-- script names: lowercase, 1–16 characters.
+- script names: lowercase, 1–15 characters.
 
 ## Quick Reference
 

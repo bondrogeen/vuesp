@@ -25,14 +25,14 @@ description: Use when creating a new Vuesp device project, porting a board to th
 ## Порядок работы
 
 1. **Зафиксировать базу**
-   - имя `vuesp.<board>`, версия 5.0.0;
+   - имя `vuesp.<board>`, версия 6.2.0;
    - `npx vuesp-create@latest` или чистая копия `vuesp`;
    - при миграции старого проекта — backup рабочего дерева и `git diff`.
 
 2. **Плата**
    - `platformio.ini`: только реальные env, board, FS, libs, version;
-   - `src/const/define.h`: все пины, PCF/SPI/I2C/UART, Ethernet PHY;
-   - `src/gpio/gpio.cpp`: только безопасные пользовательские порты;
+   - `src/const/define.h` только включает generated config;
+   - таблица портов — `src/gpio/gpio.cpp` и `hardware.pins`;
    - не смешивать ревизии платы и не обещать отсутствующее железо.
 
 3. **Протокол**
@@ -54,9 +54,9 @@ description: Use when creating a new Vuesp device project, porting a board to th
    - dashboard: входы — info/disabled, выходы — button + `CMD.SET`, ADC — info;
    - для серии устройств предпочитать dashboard-карточки отдельной дублирующей странице;
    - `VCard`/`VButton`/`VIcon`, Tailwind 4 px, `title`/`aria-label`;
-   - `vue/json/suggestions.json` — только платовые функции и события; глобальные (`fade`, `udp`, `http`, `btn*`) живут в `vuesp-components/src/components/script/editor/suggestions.ts`;
-   - следить за `MAX_EXTERNAL_FUNCTIONS` в `src/runner/ScriptRunner.h`: лишние `registerFunction()` молча не регистрируются;
-   - стартовые примеры — в `vue/public/scripts.txt`, после `npm run protocol` и `build-web`;
+   - `vue/json/suggestions.json` — только платовые функции и события; глобальные (`fade`, `udp`, `btn*`) живут в `vuesp-components/src/components/script/editor/suggestions.ts`;
+   - следить за `script.maxExternalFunctions` в `src/generated/vuespConfig.h`: лишние `registerFunction()` молча не регистрируются;
+   - стартовые примеры — в `vue/src/lib/script/examples.ts` и `scripts/defaults/*.js`; пользовательский пакет сохраняется как `/www/scripts.bc`;
    - file-зависимость `vuesp-components` требует `npm run build` библиотеки и маппинга `vue`/`@vue/*` в `tsconfig.app.json`.
 
 6. **Проверка**
@@ -82,10 +82,10 @@ description: Use when creating a new Vuesp device project, porting a board to th
 - `ETH.config` всегда статический при наличии DHCP;
 - `data/www`, `build`, `node_modules` в git;
 - отдельная страница I/O вместо dashboard-карточек серии;
-- дублирование глобальных suggestions (`fade`, `udp`, `http`) в проекте;
+- дублирование глобальных suggestions (`fade`, `udp`) в проекте;
 - примеры с устаревшими `$v0` вместо `$u0`;
 - `boot`-скрипт, который сразу включает реле или выходы;
-- больше `registerFunction()`, чем `MAX_EXTERNAL_FUNCTIONS`, — часть функций пропадает без явной ошибки.
+- больше `registerFunction()`, чем `script.maxExternalFunctions`, — часть функций пропадает без явной ошибки.
 
 ## Результат
 

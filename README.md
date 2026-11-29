@@ -46,6 +46,7 @@ The CLI clones this template with its git history, keeps the selected board, set
 
 - ESP32
 - ESP32-C3
+- ESP32-PICO (`pico32`)
 - ESP8266
 
 ## Quick Start
@@ -74,10 +75,11 @@ The CLI clones this template with its git history, keeps the selected board, set
    npm run dev
    ```
 
-4. **Build and flash firmware**
+4. **Build firmware**
    ```bash
    npm run build
    ```
+   Заливка: `pio run -t upload` (и `-t uploadfs` для LittleFS).
 
 ### For Developers
 
@@ -110,6 +112,7 @@ See [CONFIGURATION.md](./CONFIGURATION.md) for the full reference and step-by-st
 ## Documentation
 
 - **[CONFIGURATION.md](./CONFIGURATION.md)** - Project configuration and module reference
+- **[FEATURES.md](./FEATURES.md)** - Feature overview
 - **[DOCS.md](./DOCS.md)** - Detailed project documentation for the catalog
 - **[CREATING_PROJECTS.md](./CREATING_PROJECTS.md)** - How to create and maintain a device project based on Vuesp
 - **[DEVELOPMENT.md](./DEVELOPMENT.md)** - Complete development guide
@@ -133,7 +136,7 @@ vuesp/
 │   └── vite.config.ts      # Vite build configuration
 ├── data/                   # LittleFS data
 │   └── www/                # built web UI
-├── firmware/               # compiled firmware binaries
+├── firmware/               # compiled firmware binaries (generated при сборке)
 ├── scripts/                # build, config and utility scripts
 ├── platformio.ini          # PlatformIO shell
 └── platformio.generated.ini # generated default env and build filter
@@ -173,7 +176,7 @@ Open http://localhost:3000/ in your browser.
 - `npm run screen` - Regenerate README screenshots (mock device, no hardware)
 - `npm run demo` - Build the public browser demo with mock device data
 - `npm run dev:mock` - Run the UI without a real device
-- `npm run firmware` - Build and flash firmware
+- `npm run firmware` - Build firmware and LittleFS image (без заливки)
 - `npm run build` - Full build (web + firmware)
 
 See [DEVELOPMENT.md](./DEVELOPMENT.md) for more details.
@@ -219,13 +222,13 @@ For production deployment, please read [SECURITY.md](./SECURITY.md) for:
 - **HTTP Server** - ESPAsyncWebServer
 - **WebSocket** - Binary protocol for efficiency
 - **File System** - LittleFS support
-- **Configuration** - EEPROM storage
+- **Configuration** — ConfigStore (`/tmp/config.bin`) + Settings (EEPROM)
 
 ### Communication Protocol
 
 Binary WebSocket messages at `/esp` endpoint:
 
-- First byte: Command ID (1-255)
+- First byte: message key (`KEY_*`)
 - Remaining bytes: Struct data
 - All platform-specific
 
@@ -237,21 +240,37 @@ The template ships example sources in [`vue/src/lib/script/examples.ts`](./vue/s
 - `blink` — `while` loop with `wait()`;
 - `button` — `on('btn_c', (gpio, value, count) => ...)`;
 - `time` — `on('time', (hours, minutes) => ...)`;
+- `counter` — counter value and `log()`;
 - `expressions` — arithmetic, strings and `len()`;
 - `array` — `len()`, `get()` and `set()`;
-- `chain` — `call('name')` between scripts.
+- `info` — `$info.*` fields;
+- `chain` — `call('name')` between scripts;
+- `button_toggle` — toggles state on a button event;
+- `button_long` — long press handling;
+- `thermo_fan` — fan control by temperature;
+- `adc_alarm` — threshold on an analog input;
+- `pwm_dimmer` — PWM dimmer;
+- `heartbeat` — periodic `wait()` and logging.
 
-Device projects add board-specific hints in `vue/json/suggestions.json`. Events, external functions and limits are declared once in [`vuesp.config.yaml`](./vuesp.config.yaml); `cd vue && npm run config` generates the firmware headers and the studio manifest, and `/vm/capabilities` is authoritative for a running device.
+Device projects add board-specific hints in `vue/json/suggestions.json`. Events, external functions and limits are declared once in [`vuesp.config.yaml`](./vuesp.config.yaml); `npm run config` генерирует C++-заголовки, `npm run manifest` — `vue/src/generated/scriptManifest.ts` для студии; `/vm/capabilities` — runtime-авторитет.
 
 ## Документация / Documentation ScriptRunner
 
 | Язык / Language | Ссылка / Link |
 |-----------------|---------------|
-| 🇷🇺 Русский | [Bytecode ScriptRunner v1](./github/docs/scriptrunner/bytecode-v1.md) |
-| 🇬🇧 English | [Bytecode ScriptRunner v1](./github/docs/scriptrunner/bytecode-v1.md) |
+| 🇷🇺 Русский | [Bytecode ScriptRunner v1](./github/docs/scriptrunner/ru.md) |
+| 🇬🇧 English | [Bytecode ScriptRunner v1](./github/docs/scriptrunner/en.md) |
 
 
 ## Version History
+
+### 6.2.0 (2026-11-29)
+
+**Web UI**
+- Переработана служебная страница GPIO: строка порта разложена на `GpioPortRow`, `GpioPortValue` и `GpioModeBadges`.
+- Режимы, прерывания и значения портов сгруппированы; добавлены состояние «есть несохранённые изменения» и сброс к настройкам по умолчанию.
+- Для `VSlider` в строке GPIO добавлен собственный трек, корректный в светлой и тёмной теме.
+- Добавлены локали `gpio` для новой страницы.
 
 ### 6.1.0 (2026-11-29)
 
@@ -291,7 +310,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 **Совместимость**
 - Бинарный протокол не изменялся.
 - Web-пакет `4.1.0`, прошивка `5.0.12`.
-- Приложения и все device-проекты переведены на `vuesp-components@6.0.1`.
+- Шаблон использует `vuesp-components@6.2.0`; device-проекты обновляются отдельно и могут отставать.
 
 ### 4.0.1 (2026-11-08)
 
@@ -376,10 +395,6 @@ Contributions are welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for 
 2. Check [existing issues](https://github.com/bondrogeen/vuesp/issues)
 3. Follow the [Development Guide](./DEVELOPMENT.md)
 
-## License
-
-This project is licensed under the MIT License - see LICENSE file for details.
-
 ## Support
 
 - 📖 Read documentation in [DEVELOPMENT.md](./DEVELOPMENT.md)
@@ -435,7 +450,7 @@ This project is licensed under the MIT License - see LICENSE file for details.
 
 The MIT License (MIT)
 
-Copyright (c) 2021-2025, bondrogeen
+Copyright (c) 2021-2026, bondrogeen
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
