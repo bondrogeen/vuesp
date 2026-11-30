@@ -16,7 +16,7 @@ vuesp-devices/
 Быстрый старт:
 
 ```bash
-npx vuesp-create@latest my-project
+npx vuesp-create@latest vuesp.my-project
 ```
 
 CLI клонирует шаблон вместе с git-историей, позволяет выбрать плату, задаёт имя проекта и при необходимости ставит зависимости. `--no-fork` создаёт независимую копию без общего шаблона.
@@ -27,7 +27,10 @@ CLI не правит `vuesp.config.yaml`. Сразу после создани�
 
 Правила:
 
-- имя проекта — `vuesp.<board>`, например `vuesp.kc868-a16`;
+- имя проекта — `vuesp.<name>`, например `vuesp.kc868-a16` или
+  `vuesp.my-project`; для новых проектов — только lowercase;
+- имя репозитория и `vuesp.json.name` должны начинаться с `vuesp.` и
+  совпадать;
 - не создавать проект внутри другого device-проекта;
 - не запускать `sync` поверх грязного рабочего дерева;
 - перед обновлением шаблона сохранить `git diff` и копию рабочего дерева;
@@ -83,10 +86,11 @@ vuesp.<board>/
 ├── package.json
 ├── README.md
 ├── DOCS.md
-└── .vuesp.json
+└── vuesp.json         # метаданные каталога
 ```
 
-Не добавлять в git `build/`, `data/www`, `node_modules`, `*.tsbuildinfo`, локальные `docs/` и `AGENTS.md`, если они исключены.
+Не добавлять в git `build/`, `data/www`, `node_modules/`, `.pio/`,
+`*.tsbuildinfo`, локальные `docs/` и `AGENTS.md`, если они исключены.
 
 ## 3. Плата, модули и PlatformIO
 
@@ -538,24 +542,63 @@ npm run screen
 
 - `README.md` — что это, возможности, сборка, ссылки;
 - `DOCS.md` — характеристики, распиновка, интерфейсы, API, ScriptRunner, ограничения, источники;
-- `.vuesp.json` — метаданные проекта;
-- скриншоты — `github/images/screen/`;
+- `vuesp.json` — метаданные каталога: `name`, `summary`, `description`,
+  `descriptionEn`, `logo`, `cover`, `screenshots`, `firmware`, `links`,
+  `license`;
+- `vuesp.config.yaml` — конфигурация платы, модулей и web-композиции;
 - источники — официальная схема/мануал, ESPHome, форумы.
 
 Не писать в документации неподтверждённые пины и характеристики. Если ревизия платы неясна — указать это и дать способ проверки.
 
+### Логотип, обложка и скриншоты
+
+```text
+github/images/
+├── logo.png           # логотип карточки, квадратный, лучше с прозрачным фоном
+├── cover.png          # обложка карточки, широкая
+├── screen/            # скриншоты для каталога: PNG/JPEG/WebP, до 12
+│   ├── dashboard.png
+│   └── settings.png
+└── <board>/           # схемы и иллюстрации для DOCS.md
+    ├── board.svg
+    └── system.svg
+```
+
+- `vuesp.json` принимает только относительные пути внутри репозитория:
+  `github/images/logo.png`, `github/images/cover.png`,
+  `github/images/screen/dashboard.png`.
+- `logo`, `cover` и `screenshots` — только PNG/JPEG/WebP. SVG в манифесте
+  запрещён.
+- SVG-схемы кладите в `github/images/<board>/` и вставляйте в `DOCS.md`, а не
+  в `vuesp.json`.
+- Внешние картинки и абсолютные URL в манифесте не использовать.
+- `description` — русский/основной текст карточки, `descriptionEn` —
+  английский; оба рекомендуется заполнять.
+
 ## 9. Git и релиз
 
-- не коммитить `build/`, `data/www`, `node_modules`, секреты и локальные заметки;
+- не коммитить `build/`, `data/www`, `node_modules/`, `.pio/`, секреты и локальные заметки;
 - коммит и пуш делает пользователь, если не попросил иное;
 - CI: frontend (typecheck/lint/build), firmware (актуальные env), ScriptRunner tests, артефакты;
-- версия в `vuesp.config.yaml` (`project.firmwareVersion`) и `vue/package.json` должна совпадать;
+- версия в `vuesp.config.yaml` (`project.firmwareVersion`) и `vue/package.json` должна совпадать; в device-проектах расхождение допустимо, если описано в README/DOCS (например, A6: `6.1.0` прошивка и `6.2.0` web);
+- `vuesp.json` содержит `template.source` и `template.commit` для `sync`;
 - тег/релиз — только по команде пользователя.
 
 ## 10. Чек-лист нового проекта
 
 - [ ] Проект создан через `vuesp-create` или чистую копию `vuesp`.
-- [ ] Имя `vuesp.<board>`, версия 6.2.0.
+- [ ] Репозиторий и `vuesp.json.name` начинаются с `vuesp.`, для нового
+      проекта — lowercase, имена совпадают.
+- [ ] `vuesp.json` лежит в корне default branch, `version: 1`,
+      `repository` совпадает с URL; `summary`, `description` и
+      `descriptionEn` заполнены.
+- [ ] `logo`, `cover` и `screenshots` — относительные PNG/JPEG/WebP внутри
+      `github/images/`; SVG только в `github/images/<board>/` для `DOCS.md`.
+- [ ] `links` содержит только HTTPS-ссылки.
+- [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
+      проходит.
+- [ ] Версия `vuesp-components` из `vuesp` (сейчас `6.2.0`), версии
+      прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`gpio.cpp` и `DOCS.md`.
 - [ ] `protocol.h` обновлён, `npm run protocol` выполнен.
@@ -569,6 +612,8 @@ npm run screen
 - [ ] `npm ci`, config:check, typecheck, lint, build-web, pio run, buildfs — успешно.
 - [ ] Прошивка и FS залиты, железо проверено.
 - [ ] README/DOCS актуальны, секреты не добавлены.
+- [ ] `build/`, `node_modules/`, `data/www`, `.pio/` не закоммичены.
+- [ ] Владение подтверждено через `ownerVerify`; после проверки код удалён.
 - [ ] Старый проект/резервная копия сохранены.
 
 ## 11. Типичные ошибки
