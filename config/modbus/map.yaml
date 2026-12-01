@@ -1,0 +1,39 @@
+# Single source for the device-side Modbus map.
+# Generated: src/generated/modbusMap.h and vue/src/generated/modbusMap.json.
+# Do not edit generated files by hand.
+version: 1
+
+hardware:
+  # off | slave | master
+  role: off
+  rx: 27
+  tx: 14
+  de: -1
+  coils:
+    count: 0
+    source: output
+    invert: false
+  discretes:
+    count: 0
+    source: input
+    invert: false
+  adc: []
+  dac: []
+  # Custom system registers. Standard 8-20 are added by the generator.
+  # Example:
+  # system:
+  #   - register: 0
+  #     source: inputMask
+  #     label: modbus.inputMask
+  system: []
+
+# Static slave register bank, 100-131. Read-only in the UI.
+# Example:
+# slave:
+#   - address: 100
+#     name: Relay 1
+#     type: u16
+#     decimals: 0
+#     source: output
+#     index: 0
+slave: []

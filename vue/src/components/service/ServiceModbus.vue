@@ -96,11 +96,8 @@
           <ModbusSlaveValueList
             :items="slaveViews"
             :count-label="String(slavePointEntries.length)"
-            :can-add="draft.pointCount < MODBUS.POINTS_MAX"
-            :is-disabled="profileLoading || profileSending !== null"
-            @add="openSlaveValue"
-            @edit="openSlaveValueEdit"
-            @remove="askRemovePoint"
+            :can-add="false"
+            :is-disabled="true"
           />
         </template>
       </div>
@@ -219,6 +216,22 @@ import { struct } from '@/assets/js/';
 import { useConnection } from '@/composables/useConnection';
 import { useLocale } from '@/composables/useLocale';
 
+import modbusMap from '@/generated/modbusMap.json';
+
+interface IMapSlave {
+  address: number;
+  name: string;
+  type: string;
+  registers: number;
+  decimals: number;
+  unit: string;
+  source: string;
+  index: number;
+  var: string;
+}
+
+const slaveMap = modbusMap.slave as IMapSlave[];
+
 import {
   ModbusConnectionCard,
   ModbusDeleteDialog,
@@ -320,6 +333,19 @@ const TYPE_STRING = 9;
 const TYPE_BIT = 10;
 const TYPE_ENUM = 11;
 const TYPE_BCD = 12;
+
+const MAP_TYPE_CODES: Record<string, number> = {
+  u16: TYPE_U16,
+  s16: TYPE_S16,
+  u32: TYPE_U32,
+  s32: TYPE_S32,
+  float32: TYPE_FLOAT32,
+  bool: TYPE_BOOL,
+  string: TYPE_STRING,
+  bit: TYPE_BIT,
+  enum: TYPE_ENUM,
+  bcd: TYPE_BCD,
+};
 
 const NONE = 255;
 const DEVICE_SLAVE = 0xff;
@@ -466,15 +492,16 @@ const mapHeaders = [
 ];
 
 const fixedMapItems = computed<IMapItem[]>(() => [
-  { key: 'holding-8', type: $t('modbus.holding'), address: '8–10', target: $t('modbus.sysFirmware'), fc: 3, start: 8, count: 3, access: 'R' },
-  { key: 'holding-11', type: $t('modbus.holding'), address: '11–12', target: $t('modbus.sysUptime'), fc: 3, start: 11, count: 2, access: 'R' },
-  { key: 'holding-13', type: $t('modbus.holding'), address: '13', target: $t('modbus.sysAddress'), fc: 3, start: 13, count: 1, access: 'R' },
-  { key: 'holding-14', type: $t('modbus.holding'), address: '14', target: $t('modbus.sysBaud'), fc: 3, start: 14, count: 1, access: 'R' },
-  { key: 'holding-15', type: $t('modbus.holding'), address: '15', target: $t('modbus.sysRole'), fc: 3, start: 15, count: 1, access: 'R' },
-  { key: 'holding-16', type: $t('modbus.holding'), address: '16', target: $t('modbus.sysLastError'), fc: 3, start: 16, count: 1, access: 'R' },
-  { key: 'holding-17', type: $t('modbus.holding'), address: '17', target: $t('modbus.sysRequests'), fc: 3, start: 17, count: 1, access: 'R' },
-  { key: 'holding-18', type: $t('modbus.holding'), address: '18', target: $t('modbus.sysErrors'), fc: 3, start: 18, count: 1, access: 'R' },
-  { key: 'holding-19', type: $t('modbus.holding'), address: '19–20', target: $t('modbus.sysRtc'), fc: 3, start: 19, count: 2, access: 'R' },
+  ...modbusMap.system.map((item) => ({
+    key: `sys-${item.register}`,
+    type: $t('modbus.holding'),
+    address: item.count > 1 ? `${item.register}–${item.register + item.count - 1}` : `${item.register}`,
+    target: $t(item.label),
+    fc: 3,
+    start: item.register,
+    count: item.count,
+    access: item.access === 'rw' ? 'R/W' : 'R',
+  })),
   { key: 'slave-bank', type: $t('modbus.holding'), address: '100–131', target: $t('modbus.slaveBank'), fc: 3, start: 100, count: 32, access: 'R/W' },
 ]);
 
@@ -839,23 +866,28 @@ const deviceName = (index: number) => {
   return device?.name || device?.id || `#${index + 1}`;
 };
 
-const nextSlaveAddress = (skip: number) => {
-  let address = SLAVE_ADDR_START;
-  while (address + 1 <= SLAVE_ADDR_START + SLAVE_REG_COUNT) {
-    const busy = draft.value.points.some((point, index) => {
-      if (index === skip || point.device !== DEVICE_SLAVE) return false;
-      const width = Math.max(1, point.registers || registersForType(point.type, 1));
-      return address >= point.address && address < point.address + width;
-    });
-    if (!busy) return address;
-    address += 1;
-  }
-  return SLAVE_ADDR_START;
-};
-
 const pointEntries = computed(() => draft.value.points.slice(0, draft.value.pointCount).map((point, index) => ({ point, index })));
 const masterPointEntries = computed(() => pointEntries.value.filter(({ point }) => point.device !== DEVICE_SLAVE));
-const slavePointEntries = computed(() => pointEntries.value.filter(({ point }) => point.device === DEVICE_SLAVE));
+const slavePointEntries = computed(() =>
+  slaveMap.map((item, index) => ({
+    index,
+    point: {
+      device: DEVICE_SLAVE,
+      id: item.name,
+      name: item.name,
+      fc: 3,
+      address: item.address,
+      type: MAP_TYPE_CODES[item.type] ?? TYPE_U16,
+      flags: ['output', 'port', 'dac', 'var'].includes(item.source) ? 4 : 0,
+      registers: item.registers || 1,
+      decimals: item.decimals,
+      scale: 1,
+      offset: 0,
+      unit: item.unit,
+      var: NONE,
+    } as IModbusPoint,
+  })),
+);
 const slaveBankUsed = computed(() => slavePointEntries.value.reduce((sum, { point }) => sum + Math.max(1, point.registers || registersForType(point.type, 1)), 0));
 
 const deviceViews = computed<IModbusDeviceView[]>(() =>
@@ -883,7 +915,7 @@ const slaveViews = computed<IModbusSlaveView[]>(() =>
   slavePointEntries.value.map(({ point, index }) => ({
     index,
     title: point.name || point.id || `#${index + 1}`,
-    meta: `${$t('modbus.slaveValue')} · ${$t('modbus.address')} ${point.address}–${point.address + Math.max(1, point.registers || registersForType(point.type, 1)) - 1} · ${typeName(point.type)} · ${varSourceLabel(draft.value.vars[point.var])}`,
+    meta: `${$t('modbus.slaveValue')} · ${$t('modbus.address')} ${point.address}–${point.address + Math.max(1, point.registers || registersForType(point.type, 1)) - 1} · ${typeName(point.type)} · ${slaveMap[index]?.source ?? ''}`,
     value: pointValue(point),
     quality: qualityName(liveOf(point)?.quality),
     qualityClass: qualityClass(liveOf(point)?.quality),
@@ -904,8 +936,6 @@ const varViews = computed<IModbusVarView[]>(() =>
 const onWriteDraft = (index: number, value: string) => {
   writeDrafts[index] = value;
 };
-const nextSlaveVarId = computed(() => uniqueId('v', draft.value.vars, draft.value.varCount));
-
 const uniqueId = (prefix: string, items: { id: string }[], count: number) => {
   let n = count + 1;
   while (items.slice(0, count).some((item) => item.id === `${prefix}${n}`)) n += 1;
@@ -1084,45 +1114,11 @@ const qualityClass = (quality?: number) => {
 const isDesktop = useMediaQuery('(min-width: 1024px)');
 const mapDetails = ref<IMapDetails | null>(null);
 
-const isPointApplied = (index: number) => {
-  const applied = main.value.modbusProfile?.points?.[index];
-  const point = draft.value.points[index];
-  if (!applied || !point) return false;
-  if (
-    applied.device !== point.device ||
-    applied.fc !== point.fc ||
-    applied.address !== point.address ||
-    applied.type !== point.type ||
-    applied.flags !== point.flags ||
-    applied.registers !== point.registers ||
-    applied.decimals !== point.decimals ||
-    applied.scale !== point.scale ||
-    applied.offset !== point.offset ||
-    applied.unit !== point.unit ||
-    applied.var !== point.var
-  ) {
-    return false;
-  }
-  if (point.var === NONE) return true;
-  const variable = draft.value.vars[point.var];
-  const appliedVar = main.value.modbusProfile?.vars?.[point.var];
-  if (!variable || !appliedVar) return false;
-  return (
-    appliedVar.id === variable.id &&
-    appliedVar.name === variable.name &&
-    appliedVar.type === variable.type &&
-    appliedVar.unit === variable.unit &&
-    appliedVar.decimals === variable.decimals &&
-    appliedVar.source === variable.source
-  );
-};
-
 const slaveMapRows = computed<IMapItem[]>(() => {
   return slavePointEntries.value
     .map(({ point, index }) => {
       const width = Math.max(1, point.registers || registersForType(point.type, 1));
-      const variable = point.var !== NONE ? draft.value.vars[point.var] : undefined;
-      const name = point.name || variable?.name || point.id || `#${index + 1}`;
+      const name = point.name || point.id || `#${index + 1}`;
       return {
         key: `slave-${index}`,
         type: $t('modbus.holding'),
@@ -1134,7 +1130,7 @@ const slaveMapRows = computed<IMapItem[]>(() => {
         access: point.flags & 4 ? 'R/W' : 'R',
         child: true,
         pointIndex: index,
-        notApplied: !isPointApplied(index),
+        notApplied: false,
       };
     })
     .sort((a, b) => a.start - b.start);
@@ -1525,47 +1521,6 @@ const slaveTarget = () => {
   }
 
   return { isEdit, pointIndex, varIndex, needsNewVar, needsNewPoint: !isEdit };
-};
-
-const openSlaveValue = () => {
-  clearErrors(slaveErrors);
-  Object.assign(slaveForm, {
-    sourceKind: 'data',
-    sourcePath: '',
-    id: nextSlaveVarId.value,
-    name: '',
-    address: nextSlaveAddress(-1),
-    type: TYPE_U16,
-    scale: 1,
-    offset: 0,
-    decimals: 0,
-    unit: '',
-    writable: false,
-  });
-  slaveAdvanced.value = false;
-  slaveEdit.value = -1;
-};
-
-const openSlaveValueEdit = (index: number) => {
-  const point = draft.value.points[index];
-  if (!point || point.device !== DEVICE_SLAVE) return;
-  clearErrors(slaveErrors);
-  const variable = point.var !== NONE ? draft.value.vars[point.var] : undefined;
-  Object.assign(slaveForm, {
-    sourceKind: variable?.source ? 'data' : 'script',
-    sourcePath: variable?.source ?? '',
-    id: variable?.id || nextSlaveVarId.value,
-    name: point.name || variable?.name || '',
-    address: point.address,
-    type: point.type,
-    scale: point.scale,
-    offset: point.offset,
-    decimals: point.decimals,
-    unit: point.unit,
-    writable: Boolean(point.flags & 4),
-  });
-  slaveAdvanced.value = false;
-  slaveEdit.value = index;
 };
 
 const closeSlaveValue = () => {
