@@ -4,6 +4,14 @@
   "security": "Security",
   "ipSett": "IP Settings",
   "wifi": "Wi-Fi",
+  "eth": {
+    "title": "Ethernet",
+    "enabled": "Ethernet",
+    "speed": "Speed",
+    "currentIp": "Current IP",
+    "linkUp": "Link up",
+    "linkDown": "Link down"
+  },
   "scan": "Scan",
   "fb": "File Browser",
   "rebootDev": "Reboot device",

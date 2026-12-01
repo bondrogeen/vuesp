@@ -106,7 +106,12 @@ features:
   serial: false
   discovery: true
   dashboard: true
+  ethernet: false
 ```
+
+`ethernet` доступен только для `esp32`/`pico32` и требует `hardware.ethernet`
+(см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3 `npm run config` выдаст
+ошибку.
 
 `project.board` выбирает `default_envs` в `platformio.generated.ini`. Команда
 `pio run` без `-e` собирает выбранную плату; `pio run -e <env>` переопределяет.
@@ -126,8 +131,9 @@ features:
 - переопределения — `hardware.pins` в `vuesp.config.yaml`;
 - overrides применяются до чтения `ConfigStore`, сохранённые настройки портов
   имеют приоритет;
-- I2C/SPI/UART, Ethernet PHY, реле/MOSFET/PCF8574, ADC и кнопки, которых нет в
-  таблице платы, по-прежнему задаются в коде платы.
+- I2C/SPI/UART, реле/MOSFET/PCF8574, ADC и кнопки, которых нет в таблице
+  платы, по-прежнему задаются в коде платы;
+- Ethernet PHY (пины/тип/clock) — `hardware.ethernet` в `vuesp.config.yaml`.
 
 Не смешивать пины разных ревизий платы. Если есть R/C/N-варианты, зафиксировать
 в `DOCS.md`, для какой именно ревизии проект.
@@ -203,12 +209,14 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 
 ### Сеть
 
-`src/init/init.cpp`:
+Wi-Fi и Ethernet уже реализованы в шаблоне (`src/init/init.cpp`), отдельный код
+платы для них писать не нужно:
 
-- Wi-Fi;
-- Ethernet (если есть): `ETH.begin`, DHCP или `ETH.config`;
-- обновление `Info` (link, speed, IP);
-- после сохранения сетевых настроек — перезагрузка.
+- `features.ethernet: true` + `hardware.ethernet` включают модуль;
+- `ETH.begin`, DHCP/static и `Info` (link, speed, IP) уже есть;
+- runtime-выключатель — `settings.ethEnabled` в **Settings → Ethernet**;
+- после сохранения сетевых настроек — перезагрузка;
+- serial-команды: `VUESP:ETH`, `VUESP:ETHSET`, `VUESP:ETHDHCP`.
 
 Если Ethernet и Wi-Fi работают одновременно, проверить оба IP и discovery.
 
@@ -597,7 +605,7 @@ github/images/
 - [ ] `links` содержит только HTTPS-ссылки.
 - [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
       проходит.
-- [ ] Версия `vuesp-components` из `vuesp` (сейчас `6.2.0`), версии
+- [ ] Версия `vuesp-components` из `vuesp` (сейчас `6.2.3`), версии
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`gpio.cpp` и `DOCS.md`.

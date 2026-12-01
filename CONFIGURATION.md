@@ -157,6 +157,13 @@ network:
     dns: 8.8.8.8
     ssid: ""
     password: ""
+  ethernet:
+    enabled: true
+    dhcp: true
+    ip: 192.168.1.13
+    subnet: 255.255.255.0
+    gateway: 192.168.1.1
+    dns: 8.8.8.8
   auth:
     enabled: true
     login: admin
@@ -177,6 +184,44 @@ npm run config
 cd ..
 pio run
 ```
+
+### 5.1. Ethernet (только ESP32 с RMII PHY)
+
+Ethernet — отдельный модуль. На ESP8266 и ESP32-C3 он не собирается.
+
+```yaml
+features:
+  ethernet: true
+
+hardware:
+  ethernet:
+    phy: LAN8720
+    addr: 0
+    mdc: 23
+    mdio: 18
+    power: -1
+    clock: gpio17_out
+```
+
+- `hardware.ethernet` задаёт PHY и пины; `mdc`/`mdio` обязательны при
+  `features.ethernet: true`;
+- `network.ethernet` задаёт дефолты `Settings` (enabled, DHCP, IP);
+- пользователь может выключить Ethernet в **Settings → Ethernet** без
+  пересборки: прошивка не вызывает `ETH.begin`, карточка остаётся доступной;
+- при сохранении сетевых настроек устройство перезагружается;
+- статус (`link`, скорость, текущий IP) приходит в `Info` и показывается в
+  карточке Ethernet;
+- для настройки по serial: `VUESP:ETH`, `VUESP:ETHSET<TAB>ip<TAB>gateway<TAB>mask`,
+  `VUESP:ETHDHCP`.
+
+Поля `ethEnabled/ethDhcp/ethIp/...` и `Info.ethernet/ethSpeed/ethIp` остаются
+в бинарном протоколе даже при выключенном модуле. Это нужно, чтобы прошивка и
+web собирались с одинаковой раскладкой структур; сама логика Ethernet под
+`#if VUESP_ETHERNET`, поэтому при выключенном модуле код в прошивку не попадает.
+
+При обновлении прошивки с 6.2.x `SETTINGS_VERSION` меняется на `1236`, поэтому
+`Settings` (Wi-Fi, auth, discovery, Ethernet) один раз сбрасывается в дефолты.
+Настройки портов в `ConfigStore` (`/tmp/config.bin`) это не затрагивает.
 
 ### 6. Сменить уровень логов
 
@@ -570,6 +615,7 @@ vue/json/locales/*.json      # тексты локалей
 | Другую плату | `project.board` | `npm run config`, `pio run` |
 | Другой IP | `network.wifi.ip` | `npm run config`, `pio run` |
 | Выключить Modbus | `features.modbus: false` | `npm run config`, `npm run build-web`, `pio run` |
+| Включить Ethernet | `features.ethernet`, `hardware.ethernet`, `network.ethernet` | `npm run config`, `npm run build-web`, `pio run` |
 | Добавить событие | `script.events` | `npm run config`, `npm run build-web` |
 | Добавить функцию | `script.functions` | `npm run config`, `npm run build-web` |
 | Изменить лимит кэша | `script.cacheSlots` | `npm run config`, `pio run` |
@@ -588,6 +634,10 @@ vue/json/locales/*.json      # тексты локалей
 
 **Modbus не включается на ESP8266.**
 Это запрещено. Выбери `esp32`, `pico32` или `esp32-c3-devkitm-1`.
+
+**Ethernet не включается на ESP8266/ESP32-C3.**
+Это запрещено: нужен ESP32 или PICO32 с RMII PHY и явные `mdc`/`mdio` в
+`hardware.ethernet`.
 
 **Пин не применился.**
 Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI.
@@ -782,12 +832,20 @@ features:
   serial: false
   discovery: true
   dashboard: true
+  ethernet: false  # только ESP32/pico32 с RMII PHY
 
 hardware:
   pins:
     - id: led
       gpio: 13
       mode: output
+  ethernet:          # нужно при features.ethernet: true
+    phy: LAN8720
+    addr: 0
+    mdc: 23
+    mdio: 18
+    power: -1
+    clock: gpio17_out
   buses:
     modbus:
       tx: 17
@@ -803,6 +861,13 @@ network:
     dns: 8.8.8.8
     ssid: ""
     password: ""
+  ethernet:
+    enabled: true
+    dhcp: true
+    ip: 192.168.1.13
+    subnet: 255.255.255.0
+    gateway: 192.168.1.1
+    dns: 8.8.8.8
   auth:
     enabled: true
     login: admin

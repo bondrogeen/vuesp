@@ -4,13 +4,14 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.2.0",
+    "firmwareVersion": "6.3.0",
     "deviceName": "vuesp.",
     "defaultEnv": "esp8266"
   },
   "features": {
     "dashboard": true,
     "discovery": true,
+    "ethernet": false,
     "modbus": false,
     "script": true,
     "serial": true
@@ -91,7 +92,8 @@
     ],
     "disabledPages": [],
     "droppedLocaleSections": [
-      "modbus"
+      "modbus",
+      "eth"
     ]
   },
   "warnings": []

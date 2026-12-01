@@ -10,6 +10,9 @@
 
 #include "../eeprom/eeprom.h"
 #include "../init/init.h"
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#include <ETH.h>
+#endif
 #include "../utils/text.h"
 
 static char serialLine[201];
@@ -84,6 +87,55 @@ static void handleSerialLine(char* command) {
     printWifiScan();
   } else if (strncmp(command, "VUESP:SET\t", 10) == 0) {
     setWifi(command);
+  } else if (strcmp(command, "VUESP:ETH") == 0) {
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+    Serial.printf("@VUESP:ETH:%d,%u,%s\n", ETH.linkUp() ? 1 : 0, (unsigned)ETH.linkSpeed(), ETH.localIP().toString().c_str());
+#else
+    Serial.println(F("@VUESP:ETH:0,0,0.0.0.0"));
+#endif
+  } else if (strncmp(command, "VUESP:ETHSET\t", 13) == 0) {
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+    char* first = strchr(command, '\t');
+    char* second = first ? strchr(first + 1, '\t') : nullptr;
+    char* third = second ? strchr(second + 1, '\t') : nullptr;
+    if (!second || !third) {
+      Serial.println(F("@VUESP:ETH:ERROR"));
+      return;
+    }
+    *first = '\0';
+    *second = '\0';
+    *third = '\0';
+    IPAddress ip, gw, mask;
+    if (!ip.fromString(first + 1) || !gw.fromString(second + 1) || !mask.fromString(third + 1)) {
+      Serial.println(F("@VUESP:ETH:ERROR"));
+      return;
+    }
+    for (uint8_t i = 0; i < 4; i++) {
+      settings.ethIp[i] = ip[i];
+      settings.ethGateway[i] = gw[i];
+      settings.ethSubnet[i] = mask[i];
+      settings.ethDns[i] = gw[i];
+    }
+    settings.ethEnabled = 1;
+    settings.ethDhcp = 0;
+    saveSettings(settings);
+    Serial.println(F("@VUESP:ETH:SET:OK"));
+    delay(250);
+    reboot();
+#else
+    Serial.println(F("@VUESP:ETH:ERROR"));
+#endif
+  } else if (strcmp(command, "VUESP:ETHDHCP") == 0) {
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+    settings.ethEnabled = 1;
+    settings.ethDhcp = 1;
+    saveSettings(settings);
+    Serial.println(F("@VUESP:ETH:DHCP:OK"));
+    delay(250);
+    reboot();
+#else
+    Serial.println(F("@VUESP:ETH:ERROR"));
+#endif
   }
 }
 

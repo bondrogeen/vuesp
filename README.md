@@ -90,7 +90,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete setup and development workfl
 All project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml) in the repository root:
 
 - board, firmware version and device name;
-- enabled modules (`script`, `modbus`, `serial`, `discovery`, `dashboard`);
+- enabled modules (`script`, `modbus`, `serial`, `discovery`, `dashboard`, `ethernet`);
 - Wi-Fi, auth and discovery defaults;
 - script limits, events and external functions;
 - pin overrides;
@@ -264,6 +264,17 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.3.0 (2026-12-01)
+
+**Прошивка**
+- Добавлен модуль `ethernet` (ESP32/PICO32, LAN8720): DHCP/static IP, `Settings`, `Info` (link, speed, IP), runtime-выключатель в Settings и serial-команды `VUESP:ETH*`.
+- `Settings` расширен полями Ethernet (`SETTINGS_VERSION 1236`); поля остаются в структуре при выключенном модуле, чтобы web и прошивка имели одинаковую раскладку. Обновление с 6.2.x один раз сбрасывает `Settings` в дефолты.
+- PHY и пины задаются в `vuesp.config.yaml` (`hardware.ethernet`), дефолты сети — в `network.ethernet`.
+
+**Web UI**
+- Карточка Ethernet в Settings под `features.ethernet`: включение, DHCP, статический IP, link/speed/current IP.
+- `vuesp-components` обновлён до `6.2.3`.
+
 ### 6.2.0 (2026-11-29)
 
 **Web UI**
@@ -310,7 +321,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 **Совместимость**
 - Бинарный протокол не изменялся.
 - Web-пакет `4.1.0`, прошивка `5.0.12`.
-- Шаблон использует `vuesp-components@6.2.0`; device-проекты обновляются отдельно и могут отставать.
+- Шаблон использует `vuesp-components@6.2.3`; device-проекты обновляются отдельно и могут отставать.
 
 ### 4.0.1 (2026-11-08)
 

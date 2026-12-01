@@ -7,12 +7,13 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.2.0",
+    "firmwareVersion": "6.3.0",
     "deviceName": "vuesp."
   },
   "features": {
     "dashboard": true,
     "discovery": true,
+    "ethernet": false,
     "modbus": false,
     "script": true,
     "serial": true
@@ -46,6 +47,34 @@ export const VUESP_CONFIG = {
       ],
       "ssid": "",
       "password": ""
+    },
+    "ethernet": {
+      "enabled": false,
+      "dhcp": true,
+      "ip": [
+        192,
+        168,
+        1,
+        13
+      ],
+      "subnet": [
+        255,
+        255,
+        255,
+        0
+      ],
+      "gateway": [
+        192,
+        168,
+        1,
+        1
+      ],
+      "dns": [
+        8,
+        8,
+        8,
+        8
+      ]
     },
     "auth": {
       "enabled": true,

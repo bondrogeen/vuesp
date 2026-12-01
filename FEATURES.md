@@ -24,8 +24,8 @@ web       app shell, router, stores, composables, base pages
 
 ## Modules
 
-There are exactly five modules: `script`, `modbus`, `serial`, `discovery` and
-`dashboard`.
+There are exactly six modules: `script`, `modbus`, `serial`, `discovery`,
+`dashboard` and `ethernet`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ There are exactly five modules: `script`, `modbus`, `serial`, `discovery` and
 | `modbus` | `src/modbus` | Modbus service page, register map, frame helpers | off |
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
+| `ethernet` | `src/init` | Settings → Ethernet card | off |
 
 Disable a module in YAML:
 
@@ -102,6 +103,50 @@ Rules:
   configuration;
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
 - TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction.
+
+## Enabling Ethernet
+
+Ethernet is an optional ESP32/PICO32 module (LAN8720). It is off by default.
+
+```yaml
+project:
+  board: esp32
+
+features:
+  ethernet: true
+
+hardware:
+  ethernet:
+    phy: LAN8720
+    addr: 0
+    mdc: 23
+    mdio: 18
+    power: -1
+    clock: gpio17_out
+
+network:
+  ethernet:
+    enabled: true
+    dhcp: true
+    ip: 192.168.1.13
+    subnet: 255.255.255.0
+    gateway: 192.168.1.1
+    dns: 8.8.8.8
+```
+
+Rules:
+
+- allowed only on `esp32` and `pico32`; on `esp8266`/`esp32-c3-devkitm-1`
+  generation fails;
+- `hardware.ethernet.mdc` and `mdio` are required when the module is enabled;
+- `network.ethernet` only supplies `Settings` defaults; runtime state lives in
+  **Settings → Ethernet** (`settings.ethEnabled`);
+- `Settings` and `Info` always carry Ethernet fields, so the web/firmware binary
+  layout stays stable even when the module is off;
+- the firmware code is guarded by `#if VUESP_ETHERNET`, so a disabled module
+  adds no flash;
+- serial commands: `VUESP:ETH`, `VUESP:ETHSET<TAB>ip<TAB>gateway<TAB>mask`,
+  `VUESP:ETHDHCP`.
 
 ## Pins
 

@@ -1,5 +1,7 @@
 #include "./files.h"
 
+#include "./init/init.h"
+
 void initFS() {
   if (!LittleFS.begin() && LittleFS.format()) {
 #if VUESP_LOG_LEVEL >= 1
@@ -18,6 +20,7 @@ void getInfo(Info* infoFS) {
   infoFS->totalBytes = LittleFS.totalBytes();
   infoFS->usedBytes = LittleFS.usedBytes();
 #endif
+  updateEthernetInfo(infoFS);
   return;
 }
 

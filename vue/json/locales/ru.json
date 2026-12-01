@@ -4,6 +4,14 @@
   "security": "Безопасность",
   "ipSett": "Настройки IP",
   "wifi": "Wi-Fi",
+  "eth": {
+    "title": "Ethernet",
+    "enabled": "Ethernet",
+    "speed": "Скорость",
+    "currentIp": "Текущий IP",
+    "linkUp": "Link up",
+    "linkDown": "Link down"
+  },
   "scan": "Сканировать",
   "fb": "Файлы и папки",
   "rebootDev": "Перезагрузить устройство",
