@@ -264,6 +264,17 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.3.1 (2026-12-01)
+
+**Прошивка**
+- `initFS`: после форматирования файловая система монтируется повторно, каталог `/tmp` создаётся при загрузке (нужен `ConfigStore`).
+
+**Web UI**
+- Сборка: `terser` + `@gfx/zopfli` вместо `vite-plugin-compression2`; production-артефакты по-прежнему один `.gz` на файл.
+- Удалены неиспользуемые ключи локалей (старые `error.*`, `modbus.*`, `homePage.*`, `scriptStudio.*`): `default.json` меньше примерно на 4 KB gz.
+- Runtime использует `struct` из `default.json` вместо дублирующего `STRUCTS` в JS.
+- `useProjectConfig` отдаёт только реально используемые `features` и лимиты скриптов.
+
 ### 6.3.0 (2026-12-01)
 
 **Прошивка**

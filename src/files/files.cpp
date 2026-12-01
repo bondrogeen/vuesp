@@ -3,11 +3,17 @@
 #include "./init/init.h"
 
 void initFS() {
-  if (!LittleFS.begin() && LittleFS.format()) {
+  if (!LittleFS.begin()) {
+    if (LittleFS.format()) {
 #if VUESP_LOG_LEVEL >= 1
-    Serial.println(F("Filesystem formatted!"));
+      Serial.println(F("Filesystem formatted!"));
 #endif
+      LittleFS.begin();
+    }
   }
+  // ConfigStore and temporary uploads live in /tmp; the directory is not part
+  // of the data/ image, so create it on every boot.
+  if (!LittleFS.exists("/tmp")) LittleFS.mkdir("/tmp");
 }
 
 void getInfo(Info* infoFS) {
