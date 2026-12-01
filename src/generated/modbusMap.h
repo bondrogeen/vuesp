@@ -27,14 +27,14 @@ static const uint8_t kModbusMapDacCount = 0;
 
 static const ModbusMapSystem kModbusMapSystem[] = {
     {8, 3, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_FIRMWARE, 0, "modbus.sysFirmware"},
-    {11, 2, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_UPTIME, 0, "modbus.sysUptime"},
-    {13, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_ADDRESS, 0, "modbus.sysAddress"},
-    {14, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_BAUD, 0, "modbus.sysBaud"},
+    {11, 2, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_UPTIME, 0, "Uptime"},
+    {13, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_ADDRESS, 0, "Modbus address"},
+    {14, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_BAUD, 0, "Baud rate"},
     {15, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_ROLE, 0, "modbus.sysRole"},
     {16, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_LAST_ERROR, 0, "modbus.sysLastError"},
     {17, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_REQUESTS, 0, "modbus.sysRequests"},
     {18, 1, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_ERRORS, 0, "modbus.sysErrors"},
-    {19, 2, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_RTC, 0, "modbus.sysRtc"},
+    {19, 2, MODBUS_MAP_TYPE_U16, 0, MODBUS_MAP_SRC_RTC, 0, "RTC (Unix time)"},
 };
 static const uint8_t kModbusMapSystemCount = 9;
 

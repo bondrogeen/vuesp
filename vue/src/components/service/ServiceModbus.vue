@@ -353,8 +353,8 @@ const SLAVE_ADDR_START = 100;
 const SLAVE_REG_COUNT = 32;
 
 const roles: IListItem<number>[] = [
-  { name: $t('modbus.slave'), value: 1 },
-  { name: $t('modbus.master'), value: 2 },
+  { name: 'Slave', value: 1 },
+  { name: 'Master', value: 2 },
 ];
 
 const bauds: IListItem<number>[] = [
@@ -365,8 +365,8 @@ const bauds: IListItem<number>[] = [
 
 const parities: IListItem<number>[] = [
   { name: $t('modbus.parityNone'), value: 0 },
-  { name: $t('modbus.parityEven'), value: 1 },
-  { name: $t('modbus.parityOdd'), value: 2 },
+  { name: 'Even', value: 1 },
+  { name: 'Odd', value: 2 },
 ];
 
 const stopBits: IListItem<number>[] = [
@@ -491,19 +491,52 @@ const mapHeaders = [
   { name: $t('modbus.target'), key: 'target', className: '' },
 ];
 
-const fixedMapItems = computed<IMapItem[]>(() => [
-  ...modbusMap.system.map((item) => ({
-    key: `sys-${item.register}`,
-    type: $t('modbus.holding'),
-    address: item.count > 1 ? `${item.register}–${item.register + item.count - 1}` : `${item.register}`,
-    target: $t(item.label),
-    fc: 3,
-    start: item.register,
-    count: item.count,
-    access: item.access === 'rw' ? 'R/W' : 'R',
-  })),
-  { key: 'slave-bank', type: $t('modbus.holding'), address: '100–131', target: $t('modbus.slaveBank'), fc: 3, start: 100, count: 32, access: 'R/W' },
-]);
+const fixedMapItems = computed<IMapItem[]>(() => {
+  const items: IMapItem[] = [];
+  const coils = modbusMap.hardware.coils;
+  if (coils.count > 0) {
+    items.push({
+      key: 'coil',
+      type: 'Coil',
+      address: `0–${coils.count - 1}`,
+      target: coils.label ? $t(coils.label) : 'Coils',
+      fc: 1,
+      start: 0,
+      count: coils.count,
+      access: 'R/W',
+    });
+  }
+
+  const discretes = modbusMap.hardware.discretes;
+  if (discretes.count > 0) {
+    items.push({
+      key: 'discrete',
+      type: 'Discrete',
+      address: `0–${discretes.count - 1}`,
+      target: discretes.label ? $t(discretes.label) : 'Discrete inputs',
+      fc: 2,
+      start: 0,
+      count: discretes.count,
+      access: 'R',
+    });
+  }
+
+  items.push(
+    ...modbusMap.system.map((item) => ({
+      key: `sys-${item.register}`,
+      type: 'Holding',
+      address: item.count > 1 ? `${item.register}–${item.register + item.count - 1}` : `${item.register}`,
+      target: $t(item.label),
+      fc: 3,
+      start: item.register,
+      count: item.count,
+      access: item.access === 'rw' ? 'R/W' : 'R',
+    })),
+  );
+
+  items.push({ key: 'slave-bank', type: 'Holding', address: '100–131', target: 'Slave bank (100–131)', fc: 3, start: 100, count: 32, access: 'R/W' });
+  return items;
+});
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -801,7 +834,7 @@ const statusText = computed(() => {
 const lastErrorText = computed(() => {
   const errors: Record<number, string> = {
     0: $t('modbus.noError'),
-    1: $t('modbus.crc'),
+    1: 'CRC',
     2: $t('modbus.addressError'),
     3: $t('modbus.functionError'),
     4: $t('modbus.rangeError'),
@@ -860,7 +893,7 @@ const toNumber = (value: string, fallback: number) => {
 
 const typeName = (value: number) => typeItems.find((item) => item.value === value)?.name ?? String(value);
 const deviceName = (index: number) => {
-  if (index === DEVICE_SLAVE) return $t('modbus.slaveValue');
+  if (index === DEVICE_SLAVE) return 'Slave value';
   if (index === NONE || index < 0) return '—';
   const device = draft.value.devices[index];
   return device?.name || device?.id || `#${index + 1}`;
@@ -915,7 +948,7 @@ const slaveViews = computed<IModbusSlaveView[]>(() =>
   slavePointEntries.value.map(({ point, index }) => ({
     index,
     title: point.name || point.id || `#${index + 1}`,
-    meta: `${$t('modbus.slaveValue')} · ${$t('modbus.address')} ${point.address}–${point.address + Math.max(1, point.registers || registersForType(point.type, 1)) - 1} · ${typeName(point.type)} · ${slaveMap[index]?.source ?? ''}`,
+    meta: `Slave value · ${$t('modbus.address')} ${point.address}–${point.address + Math.max(1, point.registers || registersForType(point.type, 1)) - 1} · ${typeName(point.type)} · ${slaveMap[index]?.source ?? ''}`,
     value: pointValue(point),
     quality: qualityName(liveOf(point)?.quality),
     qualityClass: qualityClass(liveOf(point)?.quality),
@@ -1098,7 +1131,7 @@ const varValue = (variable: IModbusVar, index: number) => {
 };
 
 const qualityName = (quality?: number) => {
-  if (quality === 0) return $t('modbus.qOk');
+  if (quality === 0) return 'OK';
   if (quality === 1 || quality === undefined) return $t('modbus.qStale');
   if (quality === 3) return $t('modbus.qDisabled');
   return $t('modbus.qError');
@@ -1121,7 +1154,7 @@ const slaveMapRows = computed<IMapItem[]>(() => {
       const name = point.name || point.id || `#${index + 1}`;
       return {
         key: `slave-${index}`,
-        type: $t('modbus.holding'),
+        type: 'Holding',
         address: `${point.address}–${point.address + width - 1}`,
         target: `${name} · ${typeName(point.type)}`,
         fc: 3,
@@ -1138,7 +1171,7 @@ const slaveMapRows = computed<IMapItem[]>(() => {
 
 const mapItems = computed<IMapItem[]>(() => [...fixedMapItems.value, ...slaveMapRows.value]);
 
-const countLabel = (fc: number) => (fc <= 2 ? $t('modbus.bits') : $t('modbus.registers'));
+const countLabel = (fc: number) => (fc <= 2 ? 'bits' : $t('modbus.registers'));
 
 const formatNote = (point: IModbusPoint) => {
   const parts = [typeName(point.type)];
@@ -1995,7 +2028,7 @@ const testStatusName = (status: number) => {
   const labels: Record<number, string> = {
     0: $t('modbus.rawIdle'),
     1: $t('modbus.rawWait'),
-    2: $t('modbus.rawOk'),
+    2: 'OK',
     3: $t('modbus.rawTimeout'),
     4: $t('modbus.rawCrcError'),
     5: $t('modbus.rawException'),

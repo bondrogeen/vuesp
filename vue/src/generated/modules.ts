@@ -30,7 +30,7 @@ export const VUESP_MENU = [
     "path": "/device/storage/"
   },
   {
-    "name": "menu.gpio",
+    "name": "GPIO",
     "icon": "gpio",
     "path": "/device/gpio/"
   }

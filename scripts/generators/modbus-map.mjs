@@ -41,6 +41,8 @@ const SOURCES = {
   outputMask: 'MODBUS_MAP_SRC_OUTPUT_MASK',
   input: 'MODBUS_MAP_SRC_INPUT',
   output: 'MODBUS_MAP_SRC_OUTPUT',
+  inputRaw: 'MODBUS_MAP_SRC_INPUT_RAW',
+  outputRaw: 'MODBUS_MAP_SRC_OUTPUT_RAW',
   adc: 'MODBUS_MAP_SRC_ADC',
   dac: 'MODBUS_MAP_SRC_DAC',
   port: 'MODBUS_MAP_SRC_PORT',
@@ -81,14 +83,14 @@ const ROLES = {
 
 const BUILTIN_SYSTEM = [
   { register: 8, count: 3, type: 'u16', access: 0, source: 'firmware', index: 0, label: 'modbus.sysFirmware' },
-  { register: 11, count: 2, type: 'u16', access: 0, source: 'uptime', index: 0, label: 'modbus.sysUptime' },
-  { register: 13, count: 1, type: 'u16', access: 0, source: 'address', index: 0, label: 'modbus.sysAddress' },
-  { register: 14, count: 1, type: 'u16', access: 0, source: 'baud', index: 0, label: 'modbus.sysBaud' },
+  { register: 11, count: 2, type: 'u16', access: 0, source: 'uptime', index: 0, label: 'Uptime' },
+  { register: 13, count: 1, type: 'u16', access: 0, source: 'address', index: 0, label: 'Modbus address' },
+  { register: 14, count: 1, type: 'u16', access: 0, source: 'baud', index: 0, label: 'Baud rate' },
   { register: 15, count: 1, type: 'u16', access: 0, source: 'role', index: 0, label: 'modbus.sysRole' },
   { register: 16, count: 1, type: 'u16', access: 0, source: 'lastError', index: 0, label: 'modbus.sysLastError' },
   { register: 17, count: 1, type: 'u16', access: 0, source: 'requests', index: 0, label: 'modbus.sysRequests' },
   { register: 18, count: 1, type: 'u16', access: 0, source: 'errors', index: 0, label: 'modbus.sysErrors' },
-  { register: 19, count: 2, type: 'u16', access: 0, source: 'rtc', index: 0, label: 'modbus.sysRtc' },
+  { register: 19, count: 2, type: 'u16', access: 0, source: 'rtc', index: 0, label: 'RTC (Unix time)' },
 ];
 
 const errors = [];
@@ -150,11 +152,13 @@ const hardware = {
     count: integer(rawHardware.coils?.count, 0, 'hardware.coils.count', 0, 64),
     source: string(rawHardware.coils?.source, 'output', 'hardware.coils.source'),
     invert: rawHardware.coils?.invert === true,
+    label: string(rawHardware.coils?.label, '', 'hardware.coils.label'),
   },
   discretes: {
     count: integer(rawHardware.discretes?.count, 0, 'hardware.discretes.count', 0, 64),
     source: string(rawHardware.discretes?.source, 'input', 'hardware.discretes.source'),
     invert: rawHardware.discretes?.invert === true,
+    label: string(rawHardware.discretes?.label, '', 'hardware.discretes.label'),
   },
   adc: [],
   dac: [],
@@ -197,6 +201,12 @@ for (let index = 0; index < rawSystem.length; index += 1) {
   const typeName = string(item.type, 'u16', `${label}.type`);
   if (!TYPES[typeName]) fail(`${label}.type: expected ${Object.keys(TYPES).join(', ')}`);
   const access = item.access === 'rw' || item.access === 'write' ? 1 : 0;
+  if (access && !['dac', 'port'].includes(sourceName)) {
+    fail(`${label}: access rw is only supported for source "dac" or "port"`);
+  }
+  if (sourceName === 'port' && (count ?? 1) != 1) {
+    fail(`${label}: source "port" supports count 1 only`);
+  }
   for (let offset = 0; offset < (count ?? 1); offset += 1) {
     if (usedRegisters.has(register + offset)) fail(`${label}: register ${register + offset} is already used`);
     usedRegisters.add(register + offset);
@@ -323,8 +333,8 @@ const json = {
     rx: hardware.rx,
     tx: hardware.tx,
     de: hardware.de,
-    coils: { count: hardware.coils.count, source: hardware.coils.source, invert: hardware.coils.invert },
-    discretes: { count: hardware.discretes.count, source: hardware.discretes.source, invert: hardware.discretes.invert },
+    coils: { count: hardware.coils.count, source: hardware.coils.source, invert: hardware.coils.invert, label: hardware.coils.label },
+    discretes: { count: hardware.discretes.count, source: hardware.discretes.source, invert: hardware.discretes.invert, label: hardware.discretes.label },
     adc: hardware.adc,
     dac: hardware.dac,
   },

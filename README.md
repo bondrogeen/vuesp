@@ -264,12 +264,22 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.5.1 (2026-12-02)
+
+**Modbus**
+- Строки coils/discretes в Register map строятся из `hardware.coils/discretes`; `label` задаёт подпись.
+- Источники `inputRaw`/`outputRaw` для сырых PCF/GPIO-битов.
+- `system[].access: rw` разрешает запись `dac`/`port`; для плат добавлен hook `modbusBoardWriteAnalog`.
+- Валидация `FC 10` больше не допускает частичную запись незамапленных регистров.
+
 ### 6.5.0 (2026-12-02)
 
 **Modbus**
 - Единый источник карты — `config/modbus/map.yaml`.
 - Генератор создаёт `src/generated/modbusMap.h` (const-таблицы для прошивки) и `vue/src/generated/modbusMap.json` (JSON в web bundle).
 - Универсальный `modbus.cpp`: coils/discretes/ADC/DAC/system-регистры из дескриптора; платовые особенности — через weak-hooks `modbusBoard*`.
+- `hardware.coils/discretes.label` задаёт подписи строк карты; `system[].access: rw` разрешает запись DAC/port.
+- Источники `inputRaw`/`outputRaw` отдают сырые PCF/GPIO-биты для диагностики.
 - Slave-карта статическая, read-only в UI; master-профиль остаётся runtime-редактируемым.
 - `modbusMapConfig.h` задаёт дефолтные role/RX/TX/DE из YAML.
 - `config:check` проверяет актуальность `modbusMap.h`, `modbusMapConfig.h` и `modbusMap.json`.
@@ -356,7 +366,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 **Совместимость**
 - Бинарный протокол не изменялся.
 - Web-пакет `4.1.0`, прошивка `5.0.12`.
-- Шаблон использует `vuesp-components@6.2.3`; device-проекты обновляются отдельно и могут отставать.
+- Шаблон использует `vuesp-components@6.2.5`; device-проекты обновляются отдельно и могут отставать.
 
 ### 4.0.1 (2026-11-08)
 

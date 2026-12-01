@@ -104,6 +104,51 @@ Rules:
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
 - TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction.
 
+### Modbus map
+
+The fixed slave map is generated from `config/modbus/map.yaml`:
+
+```yaml
+hardware:
+  role: slave          # off | slave | master (default for a fresh config)
+  rx: 27
+  tx: 14
+  de: -1
+  coils:    { count: 6, source: output, invert: true, label: modbus.kcRelays }
+  discretes: { count: 6, source: input,  invert: true, label: modbus.kcInputs }
+  adc: [{ gpio: 36, register: 2 }]
+  dac: [{ gpio: 25, register: 3 }]
+  system:
+    - { register: 0, source: inputMask, label: modbus.inputMask }
+    - { register: 3, source: dac, index: 0, access: rw, label: modbus.dac }
+
+slave:
+  - { address: 100, name: Relay, type: u16, source: output, index: 0 }
+```
+
+`npm run config` writes `src/generated/modbusMap.h` (firmware tables),
+`src/generated/modbusMapConfig.h` (default role/pins) and
+`vue/src/generated/modbusMap.json` (web bundle). `config:check` verifies all
+three.
+
+Rules:
+
+- hardware `coils`/`discretes` are exposed as FC `01`/`02` and appear in the
+  register map; `label` is optional and falls back to `modbus.coils` /
+  `modbus.discretes`;
+- `system` sources: `firmware`, `uptime`, `address`, `baud`, `role`,
+  `lastError`, `requests`, `errors`, `rtc`, `inputMask`, `outputMask`,
+  `input`, `output`, `inputRaw`, `outputRaw`, `adc`, `dac`, `port`, `var`;
+- `access: rw` is supported for `system` entries with source `dac` or `port`;
+- `system` entries may span several registers with `count > 1`; for `adc`/`dac`,
+  `index` is the first element of the block;
+- `slave` entries are static at `100…131`; writable sources are `output`,
+  `port`, `dac` and `var`;
+- board-specific PCF/relay/DAC code lives in the device project behind
+  `modbusBoardReadInput`, `modbusBoardReadOutput`, `modbusBoardWriteOutput`,
+  `modbusBoardRead*Raw` and `modbusBoardWriteAnalog`;
+- the runtime master profile stays editable and is not stored in `map.yaml`.
+
 ## Enabling the serial console
 
 The serial module is a real UART2 console (not the old demo page). It is off by

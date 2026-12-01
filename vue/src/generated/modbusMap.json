@@ -8,12 +8,14 @@
     "coils": {
       "count": 0,
       "source": "output",
-      "invert": false
+      "invert": false,
+      "label": ""
     },
     "discretes": {
       "count": 0,
       "source": "input",
-      "invert": false
+      "invert": false,
+      "label": ""
     },
     "adc": [],
     "dac": []
@@ -35,7 +37,7 @@
       "access": "r",
       "source": "uptime",
       "index": 0,
-      "label": "modbus.sysUptime"
+      "label": "Uptime"
     },
     {
       "register": 13,
@@ -44,7 +46,7 @@
       "access": "r",
       "source": "address",
       "index": 0,
-      "label": "modbus.sysAddress"
+      "label": "Modbus address"
     },
     {
       "register": 14,
@@ -53,7 +55,7 @@
       "access": "r",
       "source": "baud",
       "index": 0,
-      "label": "modbus.sysBaud"
+      "label": "Baud rate"
     },
     {
       "register": 15,
@@ -98,7 +100,7 @@
       "access": "r",
       "source": "rtc",
       "index": 0,
-      "label": "modbus.sysRtc"
+      "label": "RTC (Unix time)"
     }
   ],
   "slave": []

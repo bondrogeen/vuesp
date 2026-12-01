@@ -26,6 +26,9 @@
 __attribute__((weak)) bool modbusBoardReadInput(uint16_t) { return false; }
 __attribute__((weak)) bool modbusBoardReadOutput(uint16_t) { return false; }
 __attribute__((weak)) bool modbusBoardWriteOutput(uint16_t, bool) { return false; }
+__attribute__((weak)) bool modbusBoardReadInputRaw(uint16_t index) { return modbusBoardReadInput(index); }
+__attribute__((weak)) bool modbusBoardReadOutputRaw(uint16_t index) { return modbusBoardReadOutput(index); }
+__attribute__((weak)) bool modbusBoardWriteAnalog(uint8_t, uint16_t) { return false; }
 
 #define MODBUS_EX_ILLEGAL_FUNCTION 1
 #define MODBUS_EX_ILLEGAL_ADDRESS 2
@@ -110,6 +113,16 @@ static uint16_t mapMask(bool coils) {
   return mask;
 }
 
+static uint16_t mapMaskRaw(bool coils) {
+  const uint16_t count = coils ? MODBUS_COIL_COUNT : MODBUS_DISCRETE_COUNT;
+  uint16_t mask = 0;
+  for (uint16_t i = 0; i < count && i < 16; i++) {
+    const bool on = coils ? modbusBoardReadOutputRaw(i) : modbusBoardReadInputRaw(i);
+    if (on) mask |= (uint16_t)(1u << i);
+  }
+  return mask;
+}
+
 static const ModbusMapSystem* findMapSystem(uint16_t index, uint8_t& offset) {
   for (uint8_t i = 0; i < kModbusMapSystemCount; i++) {
     const ModbusMapSystem& entry = kModbusMapSystem[i];
@@ -172,9 +185,16 @@ static bool readSystemRegister(uint16_t index, uint16_t& value) {
     case MODBUS_MAP_SRC_OUTPUT:
       value = mapMask(true);
       return true;
+    case MODBUS_MAP_SRC_INPUT_RAW:
+      value = mapMaskRaw(false);
+      return true;
+    case MODBUS_MAP_SRC_OUTPUT_RAW:
+      value = mapMaskRaw(true);
+      return true;
     case MODBUS_MAP_SRC_ADC: {
+      const uint16_t analogIndex = (uint16_t)entry->index + offset;
       uint16_t analog = 0;
-      if (entry->index < kModbusMapAdcCount && getValue(kModbusMapAdc[entry->index].gpio, analog)) {
+      if (analogIndex < kModbusMapAdcCount && getValue(kModbusMapAdc[analogIndex].gpio, analog)) {
         value = analog;
       } else {
         value = 0;
@@ -182,8 +202,9 @@ static bool readSystemRegister(uint16_t index, uint16_t& value) {
       return true;
     }
     case MODBUS_MAP_SRC_DAC: {
+      const uint16_t analogIndex = (uint16_t)entry->index + offset;
       uint16_t analog = 0;
-      if (entry->index < kModbusMapDacCount && getValue(kModbusMapDac[entry->index].gpio, analog)) {
+      if (analogIndex < kModbusMapDacCount && getValue(kModbusMapDac[analogIndex].gpio, analog)) {
         value = analog;
       } else {
         value = 0;
@@ -195,7 +216,22 @@ static bool readSystemRegister(uint16_t index, uint16_t& value) {
       value = getValue(entry->index, portValue) ? portValue : 0;
       return true;
     }
-    case MODBUS_MAP_SRC_VAR:
+    case MODBUS_MAP_SRC_VAR: {
+      if (entry->index >= modbusProfile.varCount) {
+        value = 0;
+        return true;
+      }
+      const ModbusVar& variable = modbusProfile.vars[entry->index];
+      ModbusPoint point = {};
+      point.type = variable.type;
+      point.registers = entry->count;
+      point.decimals = variable.decimals;
+      uint8_t encoded[MODBUS_ENCODE_MAX_REGS * 2] = {0};
+      const ModbusVarValue& live = modbus.vars[entry->index];
+      modbusEncodeRegisters(point, live.value, live.text, encoded);
+      value = (uint16_t)((encoded[offset * 2] << 8) | encoded[offset * 2 + 1]);
+      return true;
+    }
     case MODBUS_MAP_SRC_NONE:
     default:
       value = 0;
@@ -303,13 +339,16 @@ static bool writeSlaveValue(const ModbusMapSlave& entry, double value, const cha
   switch (entry.source) {
     case MODBUS_MAP_SRC_OUTPUT:
       return writeCoil(entry.index, value != 0);
-    case MODBUS_MAP_SRC_PORT:
+    case MODBUS_MAP_SRC_PORT: {
+      uint16_t current = 0;
+      if (!getValue(entry.index, current)) return false;
       setValue(entry.index, (uint16_t)value);
+      updatePort(entry.index, (uint16_t)value);
       return true;
+    }
     case MODBUS_MAP_SRC_DAC:
       if (entry.index >= kModbusMapDacCount) return false;
-      setValue(kModbusMapDac[entry.index].gpio, (uint16_t)value);
-      return true;
+      return modbusBoardWriteAnalog(kModbusMapDac[entry.index].gpio, (uint16_t)value);
     case MODBUS_MAP_SRC_VAR:
       for (uint8_t i = 0; i < modbusProfile.varCount; i++) {
         if (strncmp(modbusProfile.vars[i].id, entry.var, sizeof(modbusProfile.vars[i].id)) != 0) continue;
@@ -341,8 +380,31 @@ static bool readRegister(uint16_t index, uint16_t& value) {
   return true;
 }
 
+static bool writeSystemRegister(uint16_t index, uint16_t value) {
+  uint8_t offset = 0;
+  const ModbusMapSystem* entry = findMapSystem(index, offset);
+  if (!entry || !entry->access || offset >= entry->count) return false;
+
+  switch (entry->source) {
+    case MODBUS_MAP_SRC_DAC: {
+      const uint16_t analogIndex = (uint16_t)entry->index + offset;
+      if (analogIndex >= kModbusMapDacCount) return false;
+      return modbusBoardWriteAnalog(kModbusMapDac[analogIndex].gpio, value);
+    }
+    case MODBUS_MAP_SRC_PORT: {
+      uint16_t current = 0;
+      if (!getValue(entry->index, current)) return false;
+      setValue(entry->index, value);
+      updatePort(entry->index, value);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 static bool writeHolding(uint16_t index, uint16_t value) {
-  if (index < MODBUS_SLAVE_ADDR_START) return false;
+  if (index < MODBUS_SLAVE_ADDR_START) return writeSystemRegister(index, value);
 
   uint8_t offset = 0;
   const ModbusMapSlave* entry = findMapSlave(index, offset);
@@ -573,11 +635,26 @@ static void processWriteMultipleRegisters(uint8_t address, uint8_t function, con
     return;
   }
 
-  // Validate the whole range before writing: never apply half of a slave value.
+  // Validate the whole range before writing: never apply half of a slave value
+  // and never partially write a read-only system register.
   for (uint16_t i = 0; i < count; i++) {
+    const uint16_t current = (uint16_t)(start + i);
+    if (current < MODBUS_SLAVE_ADDR_START) {
+      uint8_t systemOffset = 0;
+      const ModbusMapSystem* systemEntry = findMapSystem(current, systemOffset);
+      if (!systemEntry || !systemEntry->access) {
+        sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+        return;
+      }
+      continue;
+    }
+
     uint8_t offset = 0;
-    const ModbusMapSlave* entry = findMapSlave((uint16_t)(start + i), offset);
-    if (!entry) continue;
+    const ModbusMapSlave* entry = findMapSlave(current, offset);
+    if (!entry) {
+      sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);
+      return;
+    }
     const bool full = start == entry->address && count == mapSlaveRegisters(*entry);
     if (!full || !writableSlaveSource(entry->source)) {
       sendException(address, function, MODBUS_EX_ILLEGAL_ADDRESS);

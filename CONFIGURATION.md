@@ -627,6 +627,7 @@ vuesp.config.schema.json
 ```text
 vuesp.config.yaml
 config/modules/*.yaml        # если добавляешь новый модуль
+config/modbus/map.yaml       # карта Modbus slave/system
 vue/json/dashboard.json      # контент карточек
 vue/json/locales/*.json      # тексты локалей
 ```
@@ -638,6 +639,7 @@ vue/json/locales/*.json      # тексты локалей
 | Другую плату | `project.board` | `npm run config`, `pio run` |
 | Другой IP | `network.wifi.ip` | `npm run config`, `pio run` |
 | Выключить Modbus | `features.modbus: false` | `npm run config`, `npm run build-web`, `pio run` |
+| Изменить карту Modbus | `config/modbus/map.yaml` | `npm run config`, `npm run build-web`, `pio run` |
 | Включить Ethernet | `features.ethernet`, `hardware.ethernet`, `network.ethernet` | `npm run config`, `npm run build-web`, `pio run` |
 | Добавить событие | `script.events` | `npm run config`, `npm run build-web` |
 | Добавить функцию | `script.functions` | `npm run config`, `npm run build-web` |

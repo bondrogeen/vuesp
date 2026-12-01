@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.5.0",
+    "firmwareVersion": "6.5.1",
     "deviceName": "vuesp."
   },
   "features": {
@@ -312,7 +312,7 @@ export const VUESP_CONFIG = {
         "path": "/device/storage/"
       },
       {
-        "name": "menu.gpio",
+        "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
       }

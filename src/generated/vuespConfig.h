@@ -9,7 +9,7 @@
 #define VUESP_BOARD 1
 #define VUESP_FIRMWARE_MAJOR 6
 #define VUESP_FIRMWARE_MINOR 5
-#define VUESP_FIRMWARE_PATCH 0
+#define VUESP_FIRMWARE_PATCH 1
 
 // Features. Build flags may override these values.
 #ifndef VUESP_SCRIPT
@@ -98,7 +98,7 @@
 #define DEF_DEVICE_NAME "vuesp."
 #endif
 #ifndef DEF_DEVICE_FIRMWARE
-#define DEF_DEVICE_FIRMWARE {6, 5, 0}
+#define DEF_DEVICE_FIRMWARE {6, 5, 1}
 #endif
 #ifndef DEF_BOARD
 #define DEF_BOARD 1
