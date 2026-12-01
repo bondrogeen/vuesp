@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#define SERIAL_BUFFER 128
+
 enum key : uint8_t {
   KEY_INIT = 0,
   KEY_SETTINGS = 1,
@@ -24,6 +26,7 @@ enum key : uint8_t {
   KEY_MODBUSRAW = 17,
   KEY_SCRIPTCMD = 18,
   KEY_SCRIPTSTATUS = 19,
+  KEY_SERIALPORT = 20,
   KEY_END
 };
 
@@ -261,6 +264,24 @@ struct Device {
   uint32_t now;
   uint32_t list;
   char message[32];
+};
+
+struct SerialPort {
+  uint8_t key;
+  uint8_t command;
+  uint8_t status;
+  uint8_t enabled;
+  uint32_t baud;
+  uint8_t dataBits;
+  uint8_t parity;
+  uint8_t stopBits;
+  uint8_t flags;
+  uint32_t rxCount;
+  uint32_t txCount;
+  uint16_t rxLen;
+  uint16_t txLen;
+  uint8_t rx[128];
+  uint8_t tx[128];
 };
 
 struct ModbusVarValue {

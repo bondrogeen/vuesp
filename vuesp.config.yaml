@@ -10,13 +10,14 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.3.1"
+  firmwareVersion: "6.4.0"
   deviceName: "vuesp."
 
 features:
   script: true
   modbus: false
-  serial: true
+  # Real UART2 console; requires hardware.serial pins.
+  serial: false
   discovery: true
   dashboard: true
   # Wired network. Enable only on ESP32 boards with an RMII PHY.
@@ -33,6 +34,10 @@ hardware:
   pins: []
   # Maximum number of independent OneWire buses (one per ONEWIRE GPIO).
   oneWireBuses: 2
+  # UART2 console pins. Required when features.serial is enabled.
+  # serial:
+  #   rx: 16
+  #   tx: 17
   # LAN8720 PHY. Required when features.ethernet is enabled.
   # ethernet:
   #   phy: LAN8720

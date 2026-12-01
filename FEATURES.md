@@ -30,7 +30,7 @@ There are exactly six modules: `script`, `modbus`, `serial`, `discovery`,
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
 | `script` | `src/runner` | `/script/` studio, compiler, script composables | on |
-| `serial` | — | `/serial/` example console | on |
+| `serial` | `src/serial` | `/device/serial/` UART2 console | off |
 | `modbus` | `src/modbus` | Modbus service page, register map, frame helpers | off |
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
@@ -103,6 +103,35 @@ Rules:
   configuration;
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
 - TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction.
+
+## Enabling the serial console
+
+The serial module is a real UART2 console (not the old demo page). It is off by
+default and available on `esp32`/`pico32`.
+
+```yaml
+project:
+  board: esp32
+
+features:
+  serial: true
+
+hardware:
+  serial:
+    rx: 16
+    tx: 17
+```
+
+Rules:
+
+- `hardware.serial.rx` and `tx` are required when the module is enabled;
+- `features.serial: false` excludes `src/serial`, the service page, the menu
+  item and the `serial` locale section;
+- the `SerialPort` key/struct stay in the protocol even when the module is off,
+  so the binary layout is stable;
+- the console is available in the menu as `/device/serial/` when enabled;
+- serial commands run over UART2 and the USB serial port:
+  `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`.
 
 ## Enabling Ethernet
 

@@ -14,6 +14,7 @@ internet connection are not required.
 
 - GPIO inputs and outputs, PWM, inverted signals and safe values;
 - optional wired Ethernet (LAN8720) with DHCP/static IP and a runtime toggle;
+- optional UART2 serial console with a web terminal (section, parity, stop bits);
 - Dallas temperature sensors, analog inputs and value history;
 - real-time dashboard over WebSocket;
 - bytecode scripts, events and device-side actions;

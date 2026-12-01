@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.3.1",
+    "firmwareVersion": "6.4.0",
     "deviceName": "vuesp."
   },
   "features": {
@@ -16,7 +16,7 @@ export const VUESP_CONFIG = {
     "ethernet": false,
     "modbus": false,
     "script": true,
-    "serial": true
+    "serial": false
   },
   "network": {
     "wifi": {
@@ -315,11 +315,6 @@ export const VUESP_CONFIG = {
         "name": "menu.gpio",
         "icon": "gpio",
         "path": "/device/gpio/"
-      },
-      {
-        "name": "menu.serial",
-        "icon": "plug",
-        "path": "/serial/"
       }
     ]
   }

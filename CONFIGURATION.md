@@ -139,7 +139,7 @@ pio run
 |---|---|
 | `script` | `src/runner` не компилируется, `/vm/*` отключаются, страница `/script/` и `scriptStudio`-локали исчезают |
 | `modbus` | `src/modbus` не компилируется, `/device/modbus/` исчезает, `modbus`-локаль исчезает |
-| `serial` | страница `/serial/`, меню и локаль исчезают; прошивка не меняется |
+| `serial` | `src/serial` не компилируется, страница `/device/serial/`, меню и локаль исчезают |
 | `discovery` | `src/discovery` не компилируется, `DEF_DISCOVERY=0`, карточка Discovery скрывается в настройках |
 | `dashboard` | страница `/dashboard/` и меню исчезают |
 
@@ -222,6 +222,29 @@ web собирались с одинаковой раскладкой струк
 При обновлении прошивки с 6.2.x `SETTINGS_VERSION` меняется на `1236`, поэтому
 `Settings` (Wi-Fi, auth, discovery, Ethernet) один раз сбрасывается в дефолты.
 Настройки портов в `ConfigStore` (`/tmp/config.bin`) это не затрагивает.
+
+### 5.2. Serial-консоль (UART2, только ESP32/PICO32)
+
+Serial — это реальная консоль UART2 с web-терминалом, а не demo-страница.
+
+```yaml
+features:
+  serial: true
+
+hardware:
+  serial:
+    rx: 16
+    tx: 17
+```
+
+- `rx`/`tx` обязательны при `features.serial: true`;
+- при выключении модуля `src/serial`, страница `/device/serial/`, пункт меню и
+  секция локали `serial` исключаются;
+- `KEY_SERIALPORT`/`SerialPort` остаются в протоколе для стабильной раскладки;
+- команды по UART2 и USB: `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`,
+  `VUESP:SET`, `VUESP:ETH*`;
+- адрес, скорость, чётность и стоп-биты настраиваются в UI и хранятся в
+  `ConfigStore`.
 
 ### 6. Сменить уровень логов
 
@@ -639,11 +662,15 @@ vue/json/locales/*.json      # тексты локалей
 Это запрещено: нужен ESP32 или PICO32 с RMII PHY и явные `mdc`/`mdio` в
 `hardware.ethernet`.
 
+**Serial не включается на ESP8266/ESP32-C3.**
+Модуль использует UART2 и доступен только на `esp32`/`pico32`; нужны
+`hardware.serial.rx/tx`.
+
 **Пин не применился.**
 Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI.
 
 **Страница выключенного модуля всё ещё открывается.**
-Для верхнеуровневых страниц (`/script/`, `/serial/`, `/dashboard/`) route исключается. Для service-страниц (`/device/modbus/`) показывается `pageNotFound`.
+Для верхнеуровневых страниц (`/script/`, `/dashboard/`) route исключается. Для service-страниц (`/device/modbus/`, `/device/serial/`) показывается `pageNotFound`.
 
 **Изменил generated-файл, и изменения пропали.**
 Так и должно быть. Правь `vuesp.config.yaml` и запускай `npm run config`.
@@ -846,6 +873,9 @@ hardware:
     mdio: 18
     power: -1
     clock: gpio17_out
+  serial:            # нужно при features.serial: true
+    rx: 16
+    tx: 17
   buses:
     modbus:
       tx: 17

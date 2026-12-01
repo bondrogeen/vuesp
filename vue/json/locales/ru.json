@@ -180,8 +180,12 @@
     "fragmentation": "Фрагментация"
   },
   "serial": {
-    "demoPort": "Демо-порт",
-    "demoHint": "Пример страницы: замените демо-транспорт на транспорт вашего устройства (WebSocket или Web Serial). Удалите эту страницу и пункт меню, если консоль не нужна."
+    "baud": "Скорость",
+    "parity": "Чётность",
+    "parityNone": "Нет",
+    "parityEven": "Even",
+    "parityOdd": "Odd",
+    "stopBits": "Стоп-биты"
   },
   "modbus": {
     "role": "Режим",

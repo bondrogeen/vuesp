@@ -180,8 +180,12 @@
     "fragmentation": "Fragmentation"
   },
   "serial": {
-    "demoPort": "Demo port",
-    "demoHint": "Example page: replace the demo transport with your device transport (WebSocket or Web Serial). Delete this page and the menu item if you do not need a serial console."
+    "baud": "Baud",
+    "parity": "Parity",
+    "parityNone": "None",
+    "parityEven": "Even",
+    "parityOdd": "Odd",
+    "stopBits": "Stop bits"
   },
   "modbus": {
     "role": "Mode",

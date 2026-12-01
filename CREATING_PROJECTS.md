@@ -113,6 +113,11 @@ features:
 (см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3 `npm run config` выдаст
 ошибку.
 
+`serial` — реальная UART2-консоль (не demo-страница), тоже только для
+`esp32`/`pico32`, требует `hardware.serial.rx/tx` (см. `CONFIGURATION.md`
+§5.2). При выключении `src/serial`, страница `/device/serial/` и меню уходят
+из сборки.
+
 `project.board` выбирает `default_envs` в `platformio.generated.ini`. Команда
 `pio run` без `-e` собирает выбранную плату; `pio run -e <env>` переопределяет.
 

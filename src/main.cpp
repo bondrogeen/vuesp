@@ -9,6 +9,9 @@
 #include "./files/files.h"
 #include "./gpio/gpio.h"
 #include "./init/init.h"
+#if VUESP_SERIAL
+#include "./serial/serial.h"
+#endif
 #if VUESP_SCRIPT
 #include "./runner/bytecode/BytecodeService.h"
 #include "./runner/bytecode/ScriptProtocol.h"
@@ -68,6 +71,9 @@ void setupDelay() {
 #if VUESP_MODBUS
   setupModbus();
 #endif
+#if VUESP_SERIAL
+  setupSerial();
+#endif
   setupServer();
 #if VUESP_DISCOVERY
   setupDiscovery();
@@ -102,6 +108,9 @@ void loop() {
     loopDevice(now);
 #if VUESP_MODBUS
     loopModbus(now);
+#endif
+#if VUESP_SERIAL
+    loopSerial(now);
 #endif
     loopWiFi(now);
 #if VUESP_SCRIPT

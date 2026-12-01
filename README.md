@@ -264,6 +264,20 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.4.0 (2026-12-01)
+
+**Прошивка**
+- Serial-консоль вынесена в общий модуль: `src/serial`, `KEY_SERIALPORT`, `SerialPort`, `CONFIG_SERIAL_VERSION`.
+- `src/serial` и WS-обработчики включаются только при `features.serial`; выключение убирает код из сборки.
+- Пины UART2 задаются в `hardware.serial.rx/tx`, а не в `define.h` платы.
+- `serialSetup` получил `Print& out` и `handleVuespCommand`; общие команды `PING/INFO/SCAN/SET/ETH*` работают и на USB, и на UART2.
+- Старые текстовые `/www/scripts.txt` удаляются при старте bytecode-сервиса.
+
+**Web UI**
+- Страница `/device/serial/` с реальным UART-транспортом вместо demo-страницы.
+- Модуль отключается целиком: нет страницы, пункта меню и локали `serial`.
+- Serial добавлен в общий генератор service-страниц.
+
 ### 6.3.1 (2026-12-01)
 
 **Прошивка**

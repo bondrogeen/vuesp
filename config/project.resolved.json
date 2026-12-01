@@ -4,7 +4,7 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.3.1",
+    "firmwareVersion": "6.4.0",
     "deviceName": "vuesp.",
     "defaultEnv": "esp8266"
   },
@@ -14,20 +14,19 @@
     "ethernet": false,
     "modbus": false,
     "script": true,
-    "serial": true
+    "serial": false
   },
   "enabledModules": [
     "dashboard",
     "discovery",
-    "script",
-    "serial"
+    "script"
   ],
   "firmware": {
     "files": [
       "src/discovery",
       "src/runner"
     ],
-    "srcFilter": "+<*> -<tests/*> -<modbus/*>"
+    "srcFilter": "+<*> -<tests/*> -<modbus/*> -<serial/*>"
   },
   "web": {
     "pages": {
@@ -65,11 +64,6 @@
         "name": "menu.gpio",
         "icon": "gpio",
         "path": "/device/gpio/"
-      },
-      {
-        "name": "menu.serial",
-        "icon": "plug",
-        "path": "/serial/"
       }
     ],
     "servicePages": [
@@ -92,6 +86,7 @@
     ],
     "disabledPages": [],
     "droppedLocaleSections": [
+      "serial",
       "modbus",
       "eth"
     ]

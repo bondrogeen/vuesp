@@ -1,7 +1,7 @@
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
 // Run: node scripts/generators/config.mjs
 
-export const ENABLED_MODULES = ["dashboard","discovery","script","serial"] as const;
+export const ENABLED_MODULES = ["dashboard","discovery","script"] as const;
 
 export const VUESP_MENU = [
   {
@@ -33,11 +33,6 @@ export const VUESP_MENU = [
     "name": "menu.gpio",
     "icon": "gpio",
     "path": "/device/gpio/"
-  },
-  {
-    "name": "menu.serial",
-    "icon": "plug",
-    "path": "/serial/"
   }
 ] as const;
 
