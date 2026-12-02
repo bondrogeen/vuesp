@@ -1051,16 +1051,16 @@ web:
 script:
   events:
     - id: 20
-      name: modbus_slave_read
+      name: modbus_read
       args: [address, count, fc]
-      description: slave bank read
+      description: bank read / master poll update
   functions:
     - id: 9
-      name: slaveRead
+      name: mbRead
       minArgs: 2
       maxArgs: 3
       ret: any
-      description: read slave bank value
+      description: read bank or system register
 ```
 
 Генератор добавляет их в `scriptManifest.h`/`scriptManifest.ts` только когда модуль включён.

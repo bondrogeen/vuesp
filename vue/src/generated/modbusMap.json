@@ -103,8 +103,8 @@
       "label": "RTC (Unix time)"
     }
   ],
-  "slave": {
+  "bank": {
     "start": 100,
-    "count": 32
+    "count": 128
   }
 }

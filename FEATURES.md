@@ -122,9 +122,9 @@ hardware:
     - { register: 0, source: inputMask, label: modbus.inputMask }
     - { register: 3, source: dac, index: 0, access: rw, label: modbus.dac }
 
-slave:
+bank:
   start: 100
-  count: 32
+  count: 128
 ```
 
 `npm run config` writes `src/generated/modbusMap.h` (firmware tables),
@@ -139,22 +139,26 @@ Rules:
   `modbus.discretes`;
 - `system` sources: `firmware`, `uptime`, `address`, `baud`, `role`,
   `lastError`, `requests`, `errors`, `rtc`, `inputMask`, `outputMask`,
-  `input`, `output`, `inputRaw`, `outputRaw`, `adc`, `dac`, `port`, `var`;
+  `input`, `output`, `inputRaw`, `outputRaw`, `adc`, `dac`, `port`;
 - `access: rw` is supported for `system` entries with source `dac` or `port`;
 - `system` entries may span several registers with `count > 1`; for `adc`/`dac`,
   `index` is the first element of the block;
-- `slave` is a universal raw 16-bit register bank: only `start` and `count`
-  live in YAML; value types are chosen by the script with `DEF_MB_*`;
+- `bank` is the universal raw 16-bit register bank shared by slave and master:
+  only `start` and `count` live in YAML; value types are chosen by the script
+  with `DEF_MB_*`;
 - all bank cells are read-only for Modbus until the script calls
-  `slaveWritable(start, count)` (or `slaveWritable(start, count, false)`);
-- script functions: `slaveRead(address, type, count?)`,
-  `slaveWrite(address, type, value, count?)`, `slaveWritable(start, count,
-  enabled?)`; `STR` and `RAW` require an explicit `count`;
-- events `modbus_slave_read(address, count, fc)` and
-  `modbus_slave_write(address, count, fc)` are emitted after a successful
-  read/write of the bank;
-- old slave points in the runtime `ModbusProfile` are no longer supported;
-  only the bank and the runtime master profile remain;
+  `mbWritable(start, count)` (or `mbWritable(start, count, false)`);
+- script functions: `mbRead(address, type, count?)`,
+  `mbWrite(address, type, value, count?)`, `mbWritable(start, count,
+  enabled?)`, `mbQuality(address)`; `STR` and `RAW` require an explicit
+  `count`; addresses below `bank.start` read system registers;
+- events `modbus_read(address, count, fc)` and `modbus_write(address, count,
+  fc)` are emitted for both roles; `modbus_error(address, error)` for master
+  failures;
+- the runtime master profile has devices and points only; each point stores
+  its cached value in the bank at `local`;
+- `ModbusVar`/`ModbusVarValue` and the `var()`/`modbus()` script functions are
+  gone;
 - board-specific PCF/relay/DAC code lives in the device project behind
   `modbusBoardReadInput`, `modbusBoardReadOutput`, `modbusBoardWriteOutput`,
   `modbusBoardRead*Raw` and `modbusBoardWriteAnalog`;
@@ -164,21 +168,21 @@ Example: expose a temperature and let the script update it every second, then
 accept a setpoint write from Modbus:
 
 ```js
-// 100..115 read-only; 116..131 writable by Modbus.
-slaveWritable(116, 16);
+// 100..115 read-only; 116..227 writable by Modbus.
+mbWritable(116, 16);
 
 $u0 = 0;
 on('time', () => {
   $u0 = $u0 + 1;
-  slaveWrite(100, DEF_MB_U16, $u0);
-  log('slave bank', 100, $u0);
+  mbWrite(100, DEF_MB_U16, $u0);
+  log('modbus bank', 100, $u0);
 });
 
-on('modbus_slave_read', (address, count, fc) => {
+on('modbus_read', (address, count, fc) => {
   log('modbus read', address, count, fc);
 });
 
-on('modbus_slave_write', (address, count, fc) => {
+on('modbus_write', (address, count, fc) => {
   log('modbus write', address, count, fc);
 });
 ```

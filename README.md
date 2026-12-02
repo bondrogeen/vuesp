@@ -264,6 +264,18 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.7.0 (2026-12-03)
+
+**Modbus**
+- Одна универсальная куча регистров для slave и master: `bank: { start, count }`.
+- Master-профиль без переменных: точки пишутся в кучу по `local`.
+- Script: `mbRead`, `mbWrite`, `mbWritable`, `mbQuality` (числовые адреса, `DEF_MB_*`).
+- События: `modbus_read`, `modbus_write`, `modbus_error` — общие для обеих ролей.
+- Удалены `ModbusVar`, `ModbusVarValue`, `var()`, `modbus()`.
+- Общий codec `mbEncode`/`mbDecode`; слои codec/bank/master/profile.
+- Web получает изменения кучи по `ModbusBank` и декодирует значения по профилю.
+- Ошибки master не обнуляют значения; запись ждёт ACK.
+
 ### 6.6.0 (2026-12-03)
 
 **Modbus**
