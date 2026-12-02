@@ -50,6 +50,7 @@ static const vuesp::bytecode::EventSpec kScriptEvents[] = {
     {3, "btn_l", 2, "gpio,value", "button long press"},
     {4, "btn_r", 2, "gpio,value", "button hold repeat"},
     {6, "time", 2, "hours,minutes", "uptime clock"},
+    {10, "udp", 3, "peer,type,size", "UDP packet"},
 };
 
 static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {

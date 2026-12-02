@@ -7,6 +7,7 @@ export const SCRIPT_EVENTS = [
   { id: 3, name: 'btn_l', params: 2, args: ['gpio', 'value'], description: 'button long press' },
   { id: 4, name: 'btn_r', params: 2, args: ['gpio', 'value'], description: 'button hold repeat' },
   { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'uptime clock' },
+  { id: 10, name: 'udp', params: 3, args: ['peer', 'type', 'size'], description: 'UDP packet' },
 ] as const;
 
 export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -15,6 +16,7 @@ export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>>
   btn_l: ['gpio', 'value'],
   btn_r: ['gpio', 'value'],
   time: ['hours', 'minutes'],
+  udp: ['peer', 'type', 'size'],
 };
 
 export const SCRIPT_FUNCTIONS = [
