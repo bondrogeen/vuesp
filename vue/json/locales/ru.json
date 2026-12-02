@@ -286,7 +286,8 @@
     "sysLastError": "Последняя ошибка",
     "sysRequests": "Запросы",
     "sysErrors": "Ошибки",
-    "deAuto": "автонаправление"
+    "deAuto": "автонаправление",
+    "bankHint": "Сырые регистры банка. Запись через Modbus включается в скрипте через slaveWritable()."
   },
   "scriptStudio": {
     "id": "Имя",

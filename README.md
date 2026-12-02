@@ -264,6 +264,20 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.6.0 (2026-12-03)
+
+**Modbus**
+- Slave-банк `100–131` стал универсальным: в `map.yaml` только `start/count`, тип выбирает скрипт через `DEF_MB_*`.
+- Скриптовые функции `slaveRead`, `slaveWrite`, `slaveWritable`; по умолчанию банк read-only, запись включается скриптом.
+- События `modbus_slave_read` и `modbus_slave_write` с аргументами `address, count, fc`.
+- Удалён старый runtime-slave-профиль и мёртвый slave-UI.
+
+**Scripts**
+- Функции/события и ресурсы модулей вынесены в `config/modules/<id>/`.
+- Модульные `constants.json`, `suggestions.json` и `examples/` подключаются только для включённых модулей.
+- Стартовый пак получает пример `modbus_slave`; при выключенном Modbus его нет.
+- Генератор предупреждает, если у скриптового модуля нет примеров.
+
 ### 6.5.1 (2026-12-02)
 
 **Modbus**

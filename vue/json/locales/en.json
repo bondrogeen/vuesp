@@ -286,7 +286,8 @@
     "sysLastError": "Last error",
     "sysRequests": "Requests",
     "sysErrors": "Errors",
-    "deAuto": "auto-direction"
+    "deAuto": "auto-direction",
+    "bankHint": "Raw bank registers. Enable Modbus writes in the script with slaveWritable()."
   },
   "scriptStudio": {
     "id": "Name",

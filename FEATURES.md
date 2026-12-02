@@ -123,7 +123,8 @@ hardware:
     - { register: 3, source: dac, index: 0, access: rw, label: modbus.dac }
 
 slave:
-  - { address: 100, name: Relay, type: u16, source: output, index: 0 }
+  start: 100
+  count: 32
 ```
 
 `npm run config` writes `src/generated/modbusMap.h` (firmware tables),
@@ -142,12 +143,45 @@ Rules:
 - `access: rw` is supported for `system` entries with source `dac` or `port`;
 - `system` entries may span several registers with `count > 1`; for `adc`/`dac`,
   `index` is the first element of the block;
-- `slave` entries are static at `100…131`; writable sources are `output`,
-  `port`, `dac` and `var`;
+- `slave` is a universal raw 16-bit register bank: only `start` and `count`
+  live in YAML; value types are chosen by the script with `DEF_MB_*`;
+- all bank cells are read-only for Modbus until the script calls
+  `slaveWritable(start, count)` (or `slaveWritable(start, count, false)`);
+- script functions: `slaveRead(address, type, count?)`,
+  `slaveWrite(address, type, value, count?)`, `slaveWritable(start, count,
+  enabled?)`; `STR` and `RAW` require an explicit `count`;
+- events `modbus_slave_read(address, count, fc)` and
+  `modbus_slave_write(address, count, fc)` are emitted after a successful
+  read/write of the bank;
+- old slave points in the runtime `ModbusProfile` are no longer supported;
+  only the bank and the runtime master profile remain;
 - board-specific PCF/relay/DAC code lives in the device project behind
   `modbusBoardReadInput`, `modbusBoardReadOutput`, `modbusBoardWriteOutput`,
   `modbusBoardRead*Raw` and `modbusBoardWriteAnalog`;
 - the runtime master profile stays editable and is not stored in `map.yaml`.
+
+Example: expose a temperature and let the script update it every second, then
+accept a setpoint write from Modbus:
+
+```js
+// 100..115 read-only; 116..131 writable by Modbus.
+slaveWritable(116, 16);
+
+$u0 = 0;
+on('time', () => {
+  $u0 = $u0 + 1;
+  slaveWrite(100, DEF_MB_U16, $u0);
+  log('slave bank', 100, $u0);
+});
+
+on('modbus_slave_read', (address, count, fc) => {
+  log('modbus read', address, count, fc);
+});
+
+on('modbus_slave_write', (address, count, fc) => {
+  log('modbus write', address, count, fc);
+});
+```
 
 ## Enabling the serial console
 

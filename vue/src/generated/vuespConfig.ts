@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.5.1",
+    "firmwareVersion": "6.6.0",
     "deviceName": "vuesp."
   },
   "features": {
@@ -167,14 +167,6 @@ export const VUESP_CONFIG = {
         "requires": null
       },
       {
-        "id": 5,
-        "name": "modbus",
-        "args": [],
-        "params": 0,
-        "description": "Modbus event",
-        "requires": "modbus"
-      },
-      {
         "id": 6,
         "name": "time",
         "args": [
@@ -183,18 +175,6 @@ export const VUESP_CONFIG = {
         ],
         "params": 2,
         "description": "uptime clock",
-        "requires": null
-      },
-      {
-        "id": 10,
-        "name": "udp",
-        "args": [
-          "peer",
-          "type",
-          "size"
-        ],
-        "params": 3,
-        "description": "UDP packet",
         "requires": null
       }
     ],
@@ -225,24 +205,6 @@ export const VUESP_CONFIG = {
         "ret": "any",
         "description": "read UDP payload",
         "requires": null
-      },
-      {
-        "id": 4,
-        "name": "var",
-        "minArgs": 1,
-        "maxArgs": 2,
-        "ret": "float",
-        "description": "Modbus variable",
-        "requires": "modbus"
-      },
-      {
-        "id": 5,
-        "name": "modbus",
-        "minArgs": 2,
-        "maxArgs": 3,
-        "ret": "float",
-        "description": "Modbus operation",
-        "requires": "modbus"
       },
       {
         "id": 14,

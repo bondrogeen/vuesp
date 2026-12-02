@@ -27,13 +27,7 @@ hardware:
   #     label: modbus.inputMask
   system: []
 
-# Static slave register bank, 100-131. Read-only in the UI.
-# Example:
-# slave:
-#   - address: 100
-#     name: Relay 1
-#     type: u16
-#     decimals: 0
-#     source: output
-#     index: 0
-slave: []
+# Universal slave register bank. Raw 16-bit cells; value types live in scripts.
+slave:
+  start: 100
+  count: 32

@@ -103,5 +103,8 @@
       "label": "RTC (Unix time)"
     }
   ],
-  "slave": []
+  "slave": {
+    "start": 100,
+    "count": 32
+  }
 }

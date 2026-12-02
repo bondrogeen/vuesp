@@ -49,23 +49,13 @@ static const vuesp::bytecode::EventSpec kScriptEvents[] = {
     {2, "btn_c", 3, "gpio,value,count", "button click"},
     {3, "btn_l", 2, "gpio,value", "button long press"},
     {4, "btn_r", 2, "gpio,value", "button hold repeat"},
-#if VUESP_MODBUS
-    {5, "modbus", 0, "", "Modbus event"},
-#endif
     {6, "time", 2, "hours,minutes", "uptime clock"},
-    {10, "udp", 3, "peer,type,size", "UDP packet"},
 };
 
 static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
     {1, "fade", 3, 3, vuesp::bytecode::VALUE_INT, "PWM fade"},
     {2, "udp", 2, 2, vuesp::bytecode::VALUE_INT, "send UDP data"},
     {8, "udpData", 1, 1, vuesp::bytecode::VALUE_ANY, "read UDP payload"},
-#if VUESP_MODBUS
-    {4, "var", 1, 2, vuesp::bytecode::VALUE_FLOAT, "Modbus variable"},
-#endif
-#if VUESP_MODBUS
-    {5, "modbus", 2, 3, vuesp::bytecode::VALUE_FLOAT, "Modbus operation"},
-#endif
     {14, "ds", 1, 1, vuesp::bytecode::VALUE_FLOAT, "Dallas temperature"},
     {15, "dsCount", 0, 0, vuesp::bytecode::VALUE_UINT, "Dallas sensor count"},
 };

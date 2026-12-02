@@ -1031,6 +1031,7 @@ web:
 | `conflicts.features` | нет | несовместимые модули |
 | `firmware` | нет | `files`, `srcFilter.exclude` |
 | `web` | нет | `pages`, `servicePages`, `locales` |
+| `script` | нет | `events`, `functions` для скриптового API модуля |
 | `schema` | нет | зарезервировано, не используется |
 
 ### 7.2. Правила
@@ -1041,6 +1042,60 @@ web:
 - Если модуль выключен, его `firmware` и `web` не применяются.
 - `web.servicePages` — id сервисных страниц.
 - `requires.features`/`conflicts.features` ссылаются на существующие модули.
+
+### 7.3. Скриптовые ресурсы модуля
+
+Если модуль даёт функции или события скриптам, они описываются в `script`:
+
+```yaml
+script:
+  events:
+    - id: 20
+      name: modbus_slave_read
+      args: [address, count, fc]
+      description: slave bank read
+  functions:
+    - id: 9
+      name: slaveRead
+      minArgs: 2
+      maxArgs: 3
+      ret: any
+      description: read slave bank value
+```
+
+Генератор добавляет их в `scriptManifest.h`/`scriptManifest.ts` только когда модуль включён.
+
+Рядом с дескриптором можно положить папку ресурсов:
+
+```text
+config/modules/modbus.yaml
+config/modules/modbus/
+  constants.json
+  suggestions.json
+  examples/
+    manifest.yaml
+    slave_bank.js
+```
+
+- `constants.json` — константы `DEF_*` и `args` для подсказок редактора;
+- `suggestions.json` — дополнительные подсказки студии;
+- `examples/manifest.yaml` — стартовые примеры:
+
+```yaml
+examples:
+  - file: slave_bank.js
+    name: modbus_slave
+    default: true
+    order: 10
+```
+
+- `default: true` — пример попадает в стартовый пак `/www/scripts.bc`;
+- `default: false` — только в репозитории/для будущей студии;
+- примеры не запускаются автоматически;
+- если модуль выключен, его примеры, константы и подсказки не попадают в сборку;
+- если у модуля есть `script`/константы/подсказки, но нет папки `examples`, генератор выдаёт предупреждение.
+
+Старые примеры, уже сохранённые на устройстве, не удаляются при выключении модуля — они исчезнут только после сброса `/www/scripts.bc`.
 
 ## 8. Dashboard-карточки
 

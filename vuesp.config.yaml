@@ -10,7 +10,7 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.5.1"
+  firmwareVersion: "6.6.0"
   deviceName: "vuesp."
 
 features:
@@ -123,19 +123,10 @@ script:
       name: btn_r
       args: [gpio, value]
       description: button hold repeat
-    - id: 5
-      name: modbus
-      args: []
-      description: Modbus event
-      requires: modbus
     - id: 6
       name: time
       args: [hours, minutes]
       description: uptime clock
-    - id: 10
-      name: udp
-      args: [peer, type, size]
-      description: UDP packet
   functions:
     - id: 1
       name: fade
@@ -155,20 +146,6 @@ script:
       maxArgs: 1
       ret: any
       description: read UDP payload
-    - id: 4
-      name: var
-      minArgs: 1
-      maxArgs: 2
-      ret: float
-      description: Modbus variable
-      requires: modbus
-    - id: 5
-      name: modbus
-      minArgs: 2
-      maxArgs: 3
-      ret: float
-      description: Modbus operation
-      requires: modbus
     - id: 14
       name: ds
       minArgs: 1
