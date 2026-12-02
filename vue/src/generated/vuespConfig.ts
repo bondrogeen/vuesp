@@ -176,6 +176,18 @@ export const VUESP_CONFIG = {
         "params": 2,
         "description": "uptime clock",
         "requires": null
+      },
+      {
+        "id": 10,
+        "name": "udp",
+        "args": [
+          "peer",
+          "type",
+          "size"
+        ],
+        "params": 3,
+        "description": "UDP packet",
+        "requires": null
       }
     ],
     "functions": [

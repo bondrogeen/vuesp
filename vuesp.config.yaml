@@ -127,6 +127,10 @@ script:
       name: time
       args: [hours, minutes]
       description: uptime clock
+    - id: 10
+      name: udp
+      args: [peer, type, size]
+      description: UDP packet
   functions:
     - id: 1
       name: fade
