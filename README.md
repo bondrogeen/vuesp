@@ -264,6 +264,12 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.7.1 (2026-12-03)
+
+**Fix**
+- Возвращено событие `udp` в script-манифест: `on('udp', ...)` снова доступно в редакторе и на устройстве.
+- Перегенерированы `scriptManifest.h/.ts` и `vuespConfig` от актуального `vuesp.config.yaml`.
+
 ### 6.7.0 (2026-12-03)
 
 **Modbus**

@@ -4,7 +4,7 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.7.0",
+    "firmwareVersion": "6.7.1",
     "deviceName": "vuesp.",
     "defaultEnv": "esp8266"
   },
