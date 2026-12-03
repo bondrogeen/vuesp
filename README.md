@@ -264,6 +264,12 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.7.2 (2026-12-03)
+
+**Fix**
+- Сохранение скриптов на ESP32: байткод собирается в памяти, без промежуточного файла (`BytecodeService`).
+- Генератор script-манифеста собирается с `-DESP32`, чтобы Ethernet-конфиги (A2/A16) проходили `npm run config`.
+
 ### 6.7.1 (2026-12-03)
 
 **Fix**
