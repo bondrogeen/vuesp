@@ -32,7 +32,7 @@ const quote = (value) =>
     .replace(/\r/g, '\\r')}'`;
 
 try {
-  execFileSync('g++', ['-std=c++11', '-o', binary, generator], {
+  execFileSync('g++', ['-std=c++11', '-DESP32', '-o', binary, generator], {
     stdio: 'pipe',
   });
   const manifest = JSON.parse(execFileSync(binary, { encoding: 'utf8' }));
