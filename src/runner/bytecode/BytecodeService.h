@@ -87,7 +87,6 @@ class BytecodeService {
   bool savePack(const uint8_t name[vuesp::bytecode::kPackNameLen],
                 const uint8_t* data, uint16_t len);
   bool removePackEntry(uint16_t index, uint8_t removedId);
-  bool commitPack(const String& tmp);
   bool readBlob(uint16_t index, uint8_t* buffer, uint16_t maxLen, uint16_t& len,
                 vuesp::bytecode::VmError& error);
   bool resolveScript(const char* name, uint8_t& id, const uint8_t*& data,

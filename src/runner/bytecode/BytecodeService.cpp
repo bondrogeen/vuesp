@@ -87,22 +87,6 @@ void buildHeader(uint8_t* header, uint8_t count, uint16_t tocSize,
   writeU32(header + 10, tocCrc);
 }
 
-bool copyCode(File& in, File& out, uint16_t offset, uint16_t len,
-              uint32_t expectedCrc) {
-  if (!in.seek(offset)) return false;
-
-  uint8_t buffer[kIoChunk];
-  uint32_t crc = 0xffffffffu;
-  uint16_t remaining = len;
-  while (remaining > 0) {
-    const uint16_t chunk = remaining > sizeof(buffer) ? sizeof(buffer) : remaining;
-    if (!readFull(in, buffer, chunk)) return false;
-    crc = crc32Update(crc, buffer, chunk);
-    if (!writeFull(out, buffer, chunk)) return false;
-    remaining = (uint16_t)(remaining - chunk);
-  }
-  return (crc ^ 0xffffffffu) == expectedCrc;
-}
 
 }  // namespace
 
@@ -125,8 +109,8 @@ void BytecodeService::begin() {
   _vm.setDataProvider(&BytecodeService::dataThunk, this);
   _vm.setScriptResolver(&BytecodeService::resolveThunk, this);
 
-  // Seed factory scripts only when there is no pack and no recoverable backup.
-  // A firmware update keeps the user's /www/scripts.bc untouched.
+  // Seed the factory scripts only when there is no pack and no recoverable
+  // backup. A firmware update keeps the user's /www/scripts.bc untouched.
   const String path = kPackPath;
   const String bak = path + ".bak";
   if (kDefaultScriptPackSize > 0 && !LittleFS.exists(path) &&
@@ -165,7 +149,7 @@ bool BytecodeService::loadToc() {
   memset(&_packView, 0, sizeof(_packView));
 
   const String path = kPackPath;
-  const String tmp = path + ".tmp";
+  const String tmp = "/www/pack.tmp";
   const String bak = path + ".bak";
   if (LittleFS.exists(tmp)) LittleFS.remove(tmp);
   if (!LittleFS.exists(path) && LittleFS.exists(bak)) {
@@ -397,14 +381,20 @@ bool BytecodeService::saveScript(const char* name, const uint8_t* data,
 
   ContainerView view;
   ParseError parseError;
-  if (!parseContainer(data, len, view, parseError)) return false;
+  if (!parseContainer(data, len, view, parseError)) {
+    return false;
+  }
   VerifyResult verify;
-  if (!verifyContainer(view, kCaps, verify)) return false;
+  if (!verifyContainer(view, kCaps, verify)) {
+    return false;
+  }
 
-  loadToc();
   return savePack(key, data, len);
 }
 
+// The ESP32 LittleFS build on KC868-A6 rejects creating a temp file for the
+// pack in the same request as the HTTP upload. Build the pack in memory and
+// write it to /www/scripts.bc directly.
 bool BytecodeService::savePack(const uint8_t name[kPackNameLen],
                                const uint8_t* data, uint16_t len) {
   const uint8_t oldCount = _packValid ? _packCount : 0;
@@ -423,23 +413,56 @@ bool BytecodeService::savePack(const uint8_t name[kPackNameLen],
 
   const uint8_t newCount = (uint8_t)(oldCount + (replacing ? 0 : 1));
   const uint16_t newTocSize = (uint16_t)newCount * kPackEntrySize;
-  uint8_t toc[kPackMaxEntries * kPackEntrySize];
-  memset(toc, 0, sizeof(toc));
-
-  uint16_t codeOff = (uint16_t)(kPackHeaderSize + newTocSize);
-  uint8_t outIndex = 0;
+  uint16_t total = (uint16_t)(kPackHeaderSize + newTocSize);
   for (uint8_t i = 0; i < oldCount; i++) {
     PackEntry entry;
     if (!getPackEntry(_packView, i, entry)) return false;
+    total = (uint16_t)(total + ((replacing && i == replaceIndex) ? len : entry.codeLen));
+  }
+  if (!replacing) total = (uint16_t)(total + len);
+
+  uint8_t* pack = (uint8_t*)malloc(total);
+  if (!pack) return false;
+
+  uint8_t* toc = pack + kPackHeaderSize;
+  memset(toc, 0, newTocSize);
+  uint16_t codeOff = (uint16_t)(kPackHeaderSize + newTocSize);
+
+  File in;
+  if (oldCount > 0) {
+    in = LittleFS.open(kPackPath, "r");
+    if (!in) {
+      free(pack);
+      return false;
+    }
+  }
+
+  uint8_t outIndex = 0;
+  for (uint8_t i = 0; i < oldCount; i++) {
+    PackEntry entry;
+    if (!getPackEntry(_packView, i, entry)) {
+      if (in) in.close();
+      free(pack);
+      return false;
+    }
 
     const bool target = replacing && i == replaceIndex;
+    const uint16_t codeLen = target ? len : entry.codeLen;
     uint8_t* slot = toc + (uint16_t)outIndex * kPackEntrySize;
     memcpy(slot, entry.name, kPackNameLen);
     slot[16] = entry.flags;
-    const uint16_t codeLen = target ? len : entry.codeLen;
     writeU16(slot + 17, codeOff);
     writeU16(slot + 19, codeLen);
     writeU32(slot + 21, target ? crc32(data, len) : entry.codeCrc);
+
+    if (target) {
+      memcpy(pack + codeOff, data, len);
+    } else if (!in.seek(entry.codeOff) ||
+               !readFull(in, pack + codeOff, codeLen)) {
+      in.close();
+      free(pack);
+      return false;
+    }
     codeOff = (uint16_t)(codeOff + codeLen);
     outIndex++;
   }
@@ -451,56 +474,25 @@ bool BytecodeService::savePack(const uint8_t name[kPackNameLen],
     writeU16(slot + 17, codeOff);
     writeU16(slot + 19, len);
     writeU32(slot + 21, crc32(data, len));
+    memcpy(pack + codeOff, data, len);
     codeOff = (uint16_t)(codeOff + len);
   }
 
-  uint8_t header[kPackHeaderSize];
-  buildHeader(header, newCount, newTocSize, crc32(toc, newTocSize));
-
-  const String path = kPackPath;
-  const String tmp = path + ".tmp";
-  File out = LittleFS.open(tmp, "w");
-  if (!out) return false;
-
-  bool ok = writeFull(out, header, sizeof(header)) &&
-            writeFull(out, toc, newTocSize);
-
-  File in;
-  if (ok && oldCount > 0) {
-    in = LittleFS.open(path, "r");
-    if (!in) ok = false;
-  }
-  if (ok && oldCount > 0) {
-    for (uint8_t i = 0; i < oldCount; i++) {
-      PackEntry entry;
-      if (!getPackEntry(_packView, i, entry)) {
-        ok = false;
-        break;
-      }
-      if (replacing && i == replaceIndex) {
-        if (!writeFull(out, data, len)) ok = false;
-      } else if (!copyCode(in, out, entry.codeOff, entry.codeLen,
-                           entry.codeCrc)) {
-        ok = false;
-      }
-      if (!ok) break;
-    }
-  }
-  if (ok && oldCount == 0) {
-    if (!writeFull(out, data, len)) ok = false;
-  } else if (ok && !replacing) {
-    if (!writeFull(out, data, len)) ok = false;
-  }
-
-  if (ok && out.size() != codeOff) ok = false;
   if (in) in.close();
-  out.close();
+  buildHeader(pack, newCount, newTocSize, crc32(toc, newTocSize));
 
-  if (!ok) {
-    LittleFS.remove(tmp);
+  File out = LittleFS.open(kPackPath, "w");
+  if (!out) {
+    free(pack);
     return false;
   }
-  if (!commitPack(tmp)) return false;
+  const bool ok = writeFull(out, pack, codeOff);
+  out.close();
+  free(pack);
+  if (!ok) {
+    LittleFS.remove(kPackPath);
+    return false;
+  }
 
   if (!loadToc()) return false;
 
@@ -536,64 +528,64 @@ bool BytecodeService::removePackEntry(uint16_t index, uint8_t removedId) {
 
   const uint8_t newCount = (uint8_t)(_packCount - 1);
   const uint16_t newTocSize = (uint16_t)newCount * kPackEntrySize;
-  uint8_t toc[kPackMaxEntries * kPackEntrySize];
-  memset(toc, 0, sizeof(toc));
+  uint16_t total = (uint16_t)(kPackHeaderSize + newTocSize);
+  for (uint8_t i = 0; i < _packCount; i++) {
+    if (i == index) continue;
+    PackEntry entry;
+    if (!getPackEntry(_packView, i, entry)) return false;
+    total = (uint16_t)(total + entry.codeLen);
+  }
+
+  uint8_t* pack = (uint8_t*)malloc(total);
+  if (!pack) return false;
+  uint8_t* toc = pack + kPackHeaderSize;
+  memset(toc, 0, newTocSize);
+
+  File in = LittleFS.open(kPackPath, "r");
+  if (!in) {
+    free(pack);
+    return false;
+  }
 
   uint16_t codeOff = (uint16_t)(kPackHeaderSize + newTocSize);
   uint8_t outIndex = 0;
   for (uint8_t i = 0; i < _packCount; i++) {
     if (i == index) continue;
     PackEntry entry;
-    if (!getPackEntry(_packView, i, entry)) return false;
+    if (!getPackEntry(_packView, i, entry)) {
+      in.close();
+      free(pack);
+      return false;
+    }
     uint8_t* slot = toc + (uint16_t)outIndex * kPackEntrySize;
     memcpy(slot, entry.name, kPackNameLen);
     slot[16] = entry.flags;
     writeU16(slot + 17, codeOff);
     writeU16(slot + 19, entry.codeLen);
     writeU32(slot + 21, entry.codeCrc);
+    if (!in.seek(entry.codeOff) || !readFull(in, pack + codeOff, entry.codeLen)) {
+      in.close();
+      free(pack);
+      return false;
+    }
     codeOff = (uint16_t)(codeOff + entry.codeLen);
     outIndex++;
   }
+  in.close();
+  buildHeader(pack, newCount, newTocSize, crc32(toc, newTocSize));
 
-  uint8_t header[kPackHeaderSize];
-  buildHeader(header, newCount, newTocSize, crc32(toc, newTocSize));
-
-  const String path = kPackPath;
-  const String tmp = path + ".tmp";
-  File out = LittleFS.open(tmp, "w");
-  if (!out) return false;
-
-  bool ok = writeFull(out, header, sizeof(header)) &&
-            writeFull(out, toc, newTocSize);
-  File in;
-  if (ok && _packCount > 1) {
-    in = LittleFS.open(path, "r");
-    if (!in) ok = false;
-  }
-  if (ok && _packCount > 1) {
-    for (uint8_t i = 0; i < _packCount; i++) {
-      if (i == index) continue;
-      PackEntry entry;
-      if (!getPackEntry(_packView, i, entry)) {
-        ok = false;
-        break;
-      }
-      if (!copyCode(in, out, entry.codeOff, entry.codeLen, entry.codeCrc)) {
-        ok = false;
-        break;
-      }
-    }
-  }
-
-  if (ok && out.size() != codeOff) ok = false;
-  if (in) in.close();
-  out.close();
-
-  if (!ok) {
-    LittleFS.remove(tmp);
+  File out = LittleFS.open(kPackPath, "w");
+  if (!out) {
+    free(pack);
     return false;
   }
-  if (!commitPack(tmp)) return false;
+  const bool ok = writeFull(out, pack, codeOff);
+  out.close();
+  free(pack);
+  if (!ok) {
+    LittleFS.remove(kPackPath);
+    return false;
+  }
 
   if (removedId != 0) {
     _vm.removeScript(removedId);
@@ -603,25 +595,6 @@ bool BytecodeService::removePackEntry(uint16_t index, uint8_t removedId) {
   return loadToc();
 }
 
-bool BytecodeService::commitPack(const String& tmp) {
-  const String path = kPackPath;
-  const String bak = path + ".bak";
-  if (!LittleFS.exists(tmp)) return false;
-  LittleFS.remove(bak);
-
-  if (LittleFS.rename(tmp, path)) {
-    LittleFS.remove(bak);
-    return true;
-  }
-  if (!LittleFS.exists(path)) return false;
-  if (!LittleFS.rename(path, bak)) return false;
-  if (!LittleFS.rename(tmp, path)) {
-    LittleFS.rename(bak, path);
-    return false;
-  }
-  LittleFS.remove(bak);
-  return true;
-}
 
 bool BytecodeService::resolveThunk(void* userData, const char* name, uint8_t& id,
                                    const uint8_t*& data, uint16_t& size,
@@ -736,23 +709,27 @@ uint16_t BytecodeService::lastErrorPc() const { return _vm.lastErrorPc(); }
 
 uint8_t BytecodeService::saveScriptFromFile(const char* name, const char* path,
                                             bool runAfter) {
-  File file = LittleFS.open(path, "r");
-  if (!file) return SCRIPTRES_IO;
-  const size_t size = file.size();
-  if (size == 0 || size > kMaxCodeBytes) {
+  size_t size = 0;
+  uint8_t* data = nullptr;
+  {
+    File file = LittleFS.open(path, "r");
+    if (!file) return SCRIPTRES_IO;
+    size = file.size();
+    if (size == 0 || size > kMaxCodeBytes) {
+      file.close();
+      return SCRIPTRES_INVALID;
+    }
+    data = (uint8_t*)malloc(size);
+    if (!data) {
+      file.close();
+      return SCRIPTRES_NO_SPACE;
+    }
+    const size_t read = file.read(data, size);
     file.close();
-    return SCRIPTRES_INVALID;
-  }
-  uint8_t* data = (uint8_t*)malloc(size);
-  if (!data) {
-    file.close();
-    return SCRIPTRES_NO_SPACE;
-  }
-  const size_t read = file.read(data, size);
-  file.close();
-  if (read != size) {
-    free(data);
-    return SCRIPTRES_IO;
+    if (read != size) {
+      free(data);
+      return SCRIPTRES_IO;
+    }
   }
   const bool ok = saveScript(name, data, size);
   free(data);
