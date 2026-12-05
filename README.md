@@ -264,6 +264,14 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 6.8.0 (2026-12-05)
+
+**Web**
+- Общий device-слой `vuesp-components/device`: GPIO, serial, storage, settings, Modbus.
+- Общий `vuesp-components/script`: core компилятора и `BytecodeEditor`.
+- `modbusMap` добавлен в `default.json` при `features.modbus: true`.
+- Hub и device-проекты используют те же компоненты и профиль скриптов.
+
 ### 6.7.2 (2026-12-03)
 
 **Fix**

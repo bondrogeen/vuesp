@@ -51,6 +51,10 @@
   "on": "ON",
   "off": "OFF",
   "system": "System",
+  "settings": {
+    "auth": "Authentication",
+    "system": "System"
+  },
   "used": "Used",
   "available": "Available",
   "total": "Total",
@@ -153,6 +157,13 @@
   },
   "modbus": {
     "role": "Mode",
+    "baudRate": "Baud rate",
+    "stopBits": "Stop bits",
+    "txPin": "TX pin",
+    "rxPin": "RX pin",
+    "dePin": "DE pin",
+    "settingsAria": "Address, baud, role, errors",
+    "deAutoShort": "DE -1 — auto-direction",
     "off": "Off",
     "address": "Address",
     "parity": "Parity",
@@ -277,7 +288,10 @@
     "bankHint": "Raw bank registers. Enable Modbus writes in the script with mbWritable().",
     "local": "Bank address"
   },
+  "noScripts": "No scripts",
+  "logs": "Logs",
   "scriptStudio": {
+    "stack": "Stack",
     "id": "Name",
     "newScript": "New script",
     "editName": "Edit",
