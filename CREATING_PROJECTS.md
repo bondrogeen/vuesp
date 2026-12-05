@@ -19,6 +19,8 @@ vuesp-devices/
 npx vuesp-create@latest vuesp.my-project
 ```
 
+Генератор также создаёт `vuesp.content.json` и `content/images/` — заготовку статьи для каталога.
+
 CLI клонирует шаблон вместе с git-историей, позволяет выбрать плату, задаёт имя проекта и при необходимости ставит зависимости. `--no-fork` создаёт независимую копию без общего шаблона.
 
 CLI не правит `vuesp.config.yaml`. Сразу после создания проекта выставьте
@@ -80,17 +82,60 @@ vuesp.<board>/
 │   ├── src/           # pages, components, stores, generated
 │   └── public/
 ├── data/              # LittleFS: www, tmp
+├── content/
+│   └── images/        # WebP-изображения статьи
 ├── github/            # скриншоты и изображения
 ├── platformio.ini     # shell
 ├── platformio.generated.ini # default_envs, [common], build_src_filter
 ├── package.json
 ├── README.md
 ├── DOCS.md
-└── vuesp.json         # метаданные каталога
+├── vuesp.json         # метаданные каталога
+└── vuesp.content.json # статья для каталога
 ```
 
 Не добавлять в git `build/`, `data/www`, `node_modules/`, `.pio/`,
 `*.tsbuildinfo`, локальные `docs/` и `AGENTS.md`, если они исключены.
+
+## 2.1. Контент статьи
+
+Каталог Vuesp читает статью из `vuesp.content.json` в корне репозитория. Файл опционален: если его нет, ЛК может собрать черновик из `README.md`/`DOCS.md` и полей `vuesp.json`.
+
+Структура:
+
+```text
+content/
+  images/
+    logo.webp
+    cover.webp
+    board-top.webp
+    screen.webp
+vuesp.content.json
+```
+
+Правила:
+
+- все изображения — **WebP**; PNG/JPEG допустимы только как исходники и конвертируются при загрузке в ЛК;
+- в `vuesp.json` укажите `"content": "vuesp.content.json"`;
+- в `vuesp.content.json` используйте блоки `gallery` / `media-text` для изображений, а не markdown-картинки;
+- относительные пути в контенте должны указывать на `content/images/...`;
+- для новых проектов структура создаётся автоматически через `vuesp-create`;
+- для текущих проектов:
+
+```bash
+npx vuesp-create@latest content
+# или перезаписать существующий vuesp.content.json:
+npx vuesp-create@latest content . --force
+```
+
+`vuesp-create content`:
+
+- создаёт `content/images/`;
+- создаёт `vuesp.content.json`, если его нет;
+- обновляет `"content"` в `vuesp.json`;
+- не перезаписывает существующий контент без `--force`.
+
+Минимальная статья, которую создаёт генератор: обзор, блок «Коротко», подсказка про изображения и источники. Дальше её редактируют в ЛК или вручную.
 
 ## 3. Плата, модули и PlatformIO
 
@@ -607,6 +652,9 @@ github/images/
       `descriptionEn` заполнены.
 - [ ] `logo`, `cover` и `screenshots` — относительные PNG/JPEG/WebP внутри
       `github/images/`; SVG только в `github/images/<board>/` для `DOCS.md`.
+- [ ] `vuesp.content.json` добавлен или статью можно собрать из README/DOCS;
+- [ ] изображения статьи лежат в `content/images/` и имеют формат WebP;
+- [ ] в `vuesp.json` указан `content` (если используется отдельный файл статьи);
 - [ ] `links` содержит только HTTPS-ссылки.
 - [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
       проходит.
