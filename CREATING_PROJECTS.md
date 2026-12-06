@@ -106,7 +106,6 @@ vuesp.<board>/
 ```text
 content/
   images/
-    logo.webp
     cover.webp
     board-top.webp
     screen.webp
@@ -601,18 +600,17 @@ npm run screen
 - `README.md` — что это, возможности, сборка, ссылки;
 - `DOCS.md` — характеристики, распиновка, интерфейсы, API, ScriptRunner, ограничения, источники;
 - `vuesp.json` — метаданные каталога: `name`, `summary`, `description`,
-  `descriptionEn`, `logo`, `cover`, `screenshots`, `firmware`, `links`,
+  `descriptionEn`, `cover`, `screenshots`, `firmware`, `links`,
   `license`;
 - `vuesp.config.yaml` — конфигурация платы, модулей и web-композиции;
 - источники — официальная схема/мануал, ESPHome, форумы.
 
 Не писать в документации неподтверждённые пины и характеристики. Если ревизия платы неясна — указать это и дать способ проверки.
 
-### Логотип, обложка и скриншоты
+### Обложка и скриншоты
 
 ```text
 github/images/
-├── logo.png           # логотип карточки, квадратный, лучше с прозрачным фоном
 ├── cover.png          # обложка карточки, широкая
 ├── screen/            # скриншоты для каталога: PNG/JPEG/WebP, до 12
 │   ├── dashboard.png
@@ -623,9 +621,8 @@ github/images/
 ```
 
 - `vuesp.json` принимает только относительные пути внутри репозитория:
-  `github/images/logo.png`, `github/images/cover.png`,
-  `github/images/screen/dashboard.png`.
-- `logo`, `cover` и `screenshots` — только PNG/JPEG/WebP. SVG в манифесте
+  `github/images/cover.png`, `github/images/screen/dashboard.png`.
+- `cover` и `screenshots` — только PNG/JPEG/WebP. SVG в манифесте
   запрещён.
 - SVG-схемы кладите в `github/images/<board>/` и вставляйте в `DOCS.md`, а не
   в `vuesp.json`.
@@ -650,7 +647,7 @@ github/images/
 - [ ] `vuesp.json` лежит в корне default branch, `version: 1`,
       `repository` совпадает с URL; `summary`, `description` и
       `descriptionEn` заполнены.
-- [ ] `logo`, `cover` и `screenshots` — относительные PNG/JPEG/WebP внутри
+- [ ] `cover` и `screenshots` — относительные PNG/JPEG/WebP внутри
       `github/images/`; SVG только в `github/images/<board>/` для `DOCS.md`.
 - [ ] `vuesp.content.json` добавлен или статью можно собрать из README/DOCS;
 - [ ] изображения статьи лежат в `content/images/` и имеют формат WebP;
