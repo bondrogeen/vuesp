@@ -25,7 +25,7 @@ description: Use when creating a new Vuesp device project, porting a board to th
 ## Порядок работы
 
 1. **Зафиксировать базу**
-   - имя `vuesp.<board>`, версия 6.2.0;
+   - имя `vuesp.<board>`, версия шаблона — актуальная из `vuesp.config.yaml`;
    - `npx vuesp-create@latest` или чистая копия `vuesp`;
    - при миграции старого проекта — backup рабочего дерева и `git diff`.
 
@@ -60,8 +60,9 @@ description: Use when creating a new Vuesp device project, porting a board to th
    - file-зависимость `vuesp-components` требует `npm run build` библиотеки и маппинга `vue`/`@vue/*` в `tsconfig.app.json`.
 
 6. **Проверка**
-   - `npm ci`, `npm run protocol`, typecheck, lint, build-web;
-   - `pio run`, `pio run -t buildfs`;
+   - `npm ci`, `npm run typecheck`, `npm run lint`, `npm run build-web`, `npm run test:script`, `npm run default-scripts:check`;
+   - `pio run -e <env>`, `pio run -e <env> -t buildfs`;
+   - CI: `matrix.platform` содержит только реальные env, `release` скачивает только реально собираемые артефакты;
    - mock UI и скриншоты;
    - на железе: входы/выходы, ADC, Ethernet DHCP/static, Wi-Fi+Ethernet, RS485/Modbus, OTA, сохранение настроек;
    - фиксировать, что проверено, а что нет.
@@ -69,7 +70,9 @@ description: Use when creating a new Vuesp device project, porting a board to th
 7. **Документация**
    - `README.md` — кратко;
    - `DOCS.md` — пины, интерфейсы, API, ScriptRunner, ограничения, источники;
-   - `.vuesp.json` — метаданные;
+   - `vuesp.json` — метаданные каталога, актуальные `logo`/`cover`/`screenshots`;
+   - все изображения — WebP, сжатые (качество 78–86, скриншоты 80–85); без больших PNG/JPG;
+   - один-два ключевых скриншота, старые файлы удалять;
    - не добавлять неподтверждённые характеристики.
 
 ## Частые ошибки
@@ -81,6 +84,9 @@ description: Use when creating a new Vuesp device project, porting a board to th
 - забыть `npm run protocol`;
 - `ETH.config` всегда статический при наличии DHCP;
 - `data/www`, `build`, `node_modules` в git;
+- матрица CI с env, которых нет в `platformio.ini` (например, esp32-c3/esp8266/pico32 в одноплатном проекте);
+- `release` скачивает артефакты несуществующих env;
+- большие PNG/JPG в документации вместо сжатого WebP;
 - отдельная страница I/O вместо dashboard-карточек серии;
 - дублирование глобальных suggestions (`fade`, `udp`) в проекте;
 - примеры с устаревшими `$v0` вместо `$u0`;

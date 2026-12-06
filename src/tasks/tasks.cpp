@@ -126,10 +126,15 @@ static void scanWiFiStart() {
   if (scanPending) return;
 
 #if defined(ESP32)
+  // Scanning is not available in pure AP mode. Switch to AP+STA so the setup
+  // page can list networks while the device is still reachable over its AP.
+  if (WiFi.getMode() == WIFI_MODE_AP) WiFi.mode(WIFI_MODE_APSTA);
   // max_ms_per_chan × 20 = core scan timeout; the default 300 ms gives 6 s,
   // which is too short for a busy 2.4 GHz band.
   const int started = WiFi.scanNetworks(true, false, false, 1000);
 #else
+  // ESP8266 also cannot scan in pure AP mode; keep the AP alive and add STA.
+  if (WiFi.getMode() == WIFI_AP) WiFi.mode(WIFI_AP_STA);
   const int started = WiFi.scanNetworks(true);
 #endif
   if (started == WIFI_SCAN_RUNNING || started >= 0) {
