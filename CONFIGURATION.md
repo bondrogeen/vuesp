@@ -109,7 +109,9 @@ project:
 Что произойдёт:
 
 - `firmwareVersion` попадёт в generated `[common]` и в `DEF_DEVICE_FIRMWARE`;
-- `deviceName` попадёт в `DEF_DEVICE_NAME`;
+- `deviceName` попадёт в `DEF_DEVICE_NAME` и в `Info.name` без суффикса;
+- chip ID хранится отдельно в `Info.id`;
+- setup-AP и hostname получают `<deviceName>-<ID>` (например, `vuesp.kc868-a6-C49279`), чтобы несколько плат одной модели различались;
 - web UI в demo-режиме тоже возьмёт версию из YAML.
 
 `project.name` — это имя проекта, а не имя устройства. Для прошивки используй `deviceName`.

@@ -100,7 +100,18 @@ void initWiFi() {
     esp_wifi_set_max_tx_power(WIFI_POWER_8_5dBm);
 #endif
     WiFi.onEvent(WiFiEvent);
-    WiFi.setHostname(settings.wifiSsid);
+    // The display name stays clean; AP SSID and hostname get the chip id so
+    // several boards of the same model stay distinguishable.
+    char apName[33];
+    snprintf(apName, sizeof(apName), "%s-%02X",
+             infoFS.name[0] ? infoFS.name : DEF_DEVICE_NAME, (unsigned)infoFS.id);
+    char hostName[sizeof(apName)];
+    strncpy(hostName, apName, sizeof(hostName) - 1);
+    hostName[sizeof(hostName) - 1] = 0;
+    for (char* p = hostName; *p; ++p) {
+      if (*p == '.') *p = '-';
+    }
+    WiFi.setHostname(hostName);
     if (settings.wifiMode == WIFI_STA)
       WiFi.mode(WIFI_STA);
     else if (settings.wifiMode == WIFI_AP)
@@ -114,10 +125,10 @@ void initWiFi() {
       WiFi.config(settings.wifiIp, settings.wifiGateway, settings.wifiSubnet, settings.wifiDns);
     }
     if (settings.wifiMode == WIFI_STA) WiFi.begin(settings.wifiSsid, settings.wifiPass);
-    if (settings.wifiMode == WIFI_AP) WiFi.softAP(settings.wifiSsid, settings.wifiPass);
+    if (settings.wifiMode == WIFI_AP) WiFi.softAP(apName, settings.wifiPass);
     if (settings.wifiMode == WIFI_AP_STA) {
       // Keep the setup AP alive and connect to the configured STA network.
-      WiFi.softAP("", "");
+      WiFi.softAP(apName, "");
       if (settings.wifiSsid[0]) WiFi.begin(settings.wifiSsid, settings.wifiPass);
     }
   }

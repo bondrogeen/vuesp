@@ -108,6 +108,7 @@ void initGPIO() {
   dallasCount = 0;
 
   for (uint8_t i = 0; i < ports_len; i++) {
+    if (ports[i].mode == PORT_NONE) continue;
     if (ports[i].mode == PORT_ONEWIRE) {
       if (oneWireCount >= MAX_ONEWIRE_BUSES) {
 #if VUESP_LOG_LEVEL >= 1
@@ -146,6 +147,10 @@ void initGPIO() {
 
 void getAll() {
   for (int i = 0; i < ports_len; i++) {
+    if (ports[i].mode == PORT_NONE) {
+      wsSendAll((uint8_t*)&ports[i], sizeof(ports[i]));
+      continue;
+    }
     if (ports[i].mode == PORT_PWM || ports[i].mode == PORT_ONEWIRE || ports[i].mode == PORT_DAC) {
     } else if (ports[i].mode == PORT_ADC) {
       ports[i].value = analogRead(ports[i].gpio);

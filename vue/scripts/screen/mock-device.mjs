@@ -111,10 +111,13 @@ const buildPort = (gpio, overrides = {}) => ({
 export const startMockDevice = async ({ port = 4173, silent = false, root = DEFAULT_ROOT } = {}) => {
   const defaultJsonText = await readFile(join(root, 'public/default.json'), 'utf8');
   const defaultJson = JSON.parse(defaultJsonText);
+  const keyNames = Object.fromEntries(
+    Object.entries(defaultJson?.struct?.enums?.KEY ?? {}).map(([name, value]) => [value, name])
+  );
   const dashboardJson = await readOptional(join(root, 'json/dashboard.json'), '[]');
   const scriptsTxt = await readOptional(join(root, 'public/scripts.txt'), '');
   const firmwareVersion = await parseFirmwareVersion(root);
-  const deviceFields = defaultJson?.struct?.structs?.Device ?? [];
+  const deviceFields = defaultJson?.struct?.structs?.Device?.fields ?? [];
 
   const struct = new VuespStruct();
   struct.init(defaultJson.struct);
@@ -127,7 +130,7 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
       usedBytes: 214 * 1024,
       id: 0xda129b,
       uptime: 4 * 3600 + 45 * 60 + 19,
-      name: 'VUESP-DA129B',
+      name: 'vuesp.hw364',
       board: 1,
     },
     settings: {
@@ -161,17 +164,12 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
       { comm: 1, comm2: 0, address: [0x28, 0xbb, 0x11, 0x22, 0x33, 0x44, 0x55, 0x77], temp: 18.7 },
     ],
     ports: new Map([
-      [2, buildPort(2, { mode: 2, value: 1, interrupt: 2, isButton: 1 })],
-      [4, buildPort(4, { value: 1 })],
-      [5, buildPort(5, { value: 1 })],
-      [12, buildPort(12, { value: 0 })],
-      [13, buildPort(13, { value: 0 })],
-      [14, buildPort(14, { mode: 128, value: 0 })],
-      [15, buildPort(15, { mode: 0, value: 1, interrupt: 3, isButton: 1 })],
-      [16, buildPort(16, { mode: 130, value: 512 })],
-      [17, buildPort(17, { mode: 130, value: 23 })],
-      [18, buildPort(18, { mode: 131, value: 128 })],
-      [19, buildPort(19, { mode: 129, value: 0 })],
+      [4, buildPort(4, { mode: 2, value: 1, interrupt: 3, isButton: 1 })],
+      [5, buildPort(5, { mode: 2, value: 1, interrupt: 3, isButton: 1 })],
+      [12, buildPort(12, { mode: 0, disabled: 1 })],
+      [13, buildPort(13, { mode: 16, value: 128 })],
+      [14, buildPort(14, { mode: 0, disabled: 1 })],
+      [17, buildPort(17, { mode: 64, value: 512 })],
     ]),
   };
 
@@ -281,7 +279,17 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
 
     socket.on('message', (raw) => {
       const buffer = Buffer.isBuffer(raw) ? raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) : raw;
-      const message = struct.get(buffer);
+      let message = null;
+      if (buffer.byteLength > 1) {
+        try {
+          message = struct.get(buffer);
+        } catch {
+          message = null;
+        }
+      }
+      if (!message && buffer.byteLength === 1) {
+        message = { key: keyNames[new Uint8Array(buffer)[0]] };
+      }
       if (!message?.key) return;
 
       switch (message.key) {
