@@ -11,9 +11,12 @@ const VuespStruct = VuespStructModule.default ?? VuespStructModule;
 const DEFAULT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const parseFirmwareVersion = async (root) => {
-  const text = await readOptional(join(root, '..', 'platformio.ini'), '');
-  const match = /firmware_version\s*=\s*'\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}'/.exec(text);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [4, 0, 0];
+  for (const file of ['platformio.generated.ini', 'platformio.ini']) {
+    const text = await readOptional(join(root, '..', file), '');
+    const match = /firmware_version\s*=\s*'\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}'/.exec(text);
+    if (match) return [Number(match[1]), Number(match[2]), Number(match[3])];
+  }
+  return [4, 0, 0];
 };
 
 const buildDeviceSample = (fields, now) => {
@@ -128,7 +131,7 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
       firmware: firmwareVersion,
       totalBytes: 1024 * 1024,
       usedBytes: 214 * 1024,
-      id: 0xda129b,
+      id: 0xe45039,
       uptime: 4 * 3600 + 45 * 60 + 19,
       name: 'vuesp.hw364',
       board: 1,

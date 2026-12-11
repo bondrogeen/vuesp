@@ -642,6 +642,10 @@ github/images/
 ## 10. Чек-лист нового проекта
 
 - [ ] Проект создан через `vuesp-create` или чистую копию `vuesp`.
+- [ ] `.gitignore` взят из актуального `vuesp`, при необходимости дополнен
+      проектными исключениями (`.opencode/`, `openspec/`, `/mklittlefs`);
+      `git status` и `git ls-files` не показывают `build/`, `data/www`,
+      `.pio`, `node_modules`, `firmware`, `docs/`, `AGENTS.md`.
 - [ ] Репозиторий и `vuesp.json.name` начинаются с `vuesp.`, для нового
       проекта — lowercase, имена совпадают.
 - [ ] `vuesp.json` лежит в корне default branch, `version: 1`,
@@ -658,6 +662,10 @@ github/images/
 - [ ] Версия `vuesp-components` из `vuesp` (сейчас `6.2.3`), версии
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
+- [ ] Проект чист под целевой MCU: один env/`project.board`, нет веток и
+      файлов других архитектур (`ESP8266`/`ESP32C3`/`pico32`/`ESP32S3`),
+      лишних `boards/*.json`, `partitions*.csv`, `lib_deps`, `build_flags`;
+      модули вне `features` не тянут код.
 - [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`gpio.cpp` и `DOCS.md`.
 - [ ] `protocol.h` обновлён, `npm run protocol` выполнен.
 - [ ] `ConfigStore`/`Settings` версии подняты.
@@ -674,6 +682,113 @@ github/images/
 - [ ] Владение подтверждено через `ownerVerify`; после проверки код удалён.
 - [ ] Старый проект/резервная копия сохранены.
 
+## 10.1. Чек-лист обновления и миграции
+
+Для обновления существующего проекта на актуальный шаблон. Пройти целиком;
+неприменимый пункт отметить с причиной, а не пропускать.
+
+### Backup и инвентаризация
+
+- [ ] `git status --porcelain`; backup рабочего дерева (diff + tar без
+      `node_modules`, `.pio`, `build`, `data/www`).
+- [ ] Зафиксирована база (`.vuesp-sync.json → commit`,
+      `vuesp.json → template.commit`) и целевой commit `vuesp`.
+- [ ] Список локальных отличий от базы:
+      `git diff --stat <base>..HEAD -- src scripts/defaults vue/json vue/src/pages vue/src/components vue/src/composables vue/src/lib README.md DOCS.md vuesp.json .github platformio.ini`.
+- [ ] Понятно, какие файлы принадлежат проекту и не должны быть перетёрты:
+      `vuesp.config.yaml`, `src/` (device/gpio/display/protocol), `scripts/defaults`,
+      `vue/json`, `vue/src/pages/index.vue`, кастомные компоненты,
+      `examples.ts`, README/DOCS/`vuesp.json`, CI, `platformio.ini`, boards.
+
+### Обновление
+
+- [ ] `npm run sync:check` — прочитан план (`add`/`update`/`delete`/`conflict`).
+- [ ] `conflict` — это локальные доработки; `sync --force` не используется.
+- [ ] `npm run sync` → `git diff --stat`, просмотрено каждое изменение.
+- [ ] При миграции чистой копией project-owned файлы сохранены и перенесены
+      по одному с адаптацией под новое API.
+- [ ] Кастомные пути защищены через `.vuesp-sync.json → exclude`
+      (например, `vue/src/pages/index.vue`, `vue/src/components/<board>`).
+
+### Чистота под целевой MCU
+
+- [ ] `project.board` и env в `platformio.ini` — одна целевая платформа;
+      env других MCU (`esp8266`, `pico32`, `esp32-c3-*`) удалены.
+- [ ] В `src` нет веток и файлов чужих архитектур:
+      `grep -rn "defined(ESP8266)\|ARDUINO_ESP32C3_DEV\|pico32\|ARDUINO_ARCH_AVR\|ESP32S3" src`.
+      В платовых файлах (`src/device`, `src/gpio`, `src/display`, `src/bms`,
+      `src/setup`) остаётся только целевая ветка; в общих файлах шаблона
+      чужие ветки тоже удаляются. Если без ветки ломается сборка — оставить и
+      отметить в отчёте.
+- [ ] Удалены `boards/*.json`, `partitions*.csv`, `lib_deps` и `build_flags`
+      для неиспользуемых плат/модулей.
+- [ ] Модули, выключенные в `features` (display, modbus, ethernet, serial,
+      discovery), не тянут код и зависимости.
+- [ ] README/DOCS называют только фактический MCU и ревизию платы.
+- [ ] CI-матрица содержит только эту платформу.
+
+### `.gitignore`
+
+- [ ] `.gitignore` из актуального `vuesp`, строки шаблона не удалены.
+- [ ] Добавлены проектные исключения: `.opencode/`, `openspec/`,
+      `/mklittlefs` при наличии бинаря.
+- [ ] `git ls-files` не содержит `build/`, `data/www`, `.pio`,
+      `node_modules`, `firmware`, `docs/`, `AGENTS.md`, `openspec/`,
+      `.opencode/`.
+
+### Dashboard и главная
+
+- [ ] `vue/json/dashboard.json` содержит все пользовательские I/O и ADC;
+      `id`/`args` ссылаются на актуальные gpio, нет устаревших `ports.N`.
+- [ ] Служебные пины (дисплей, SD, тач, Ethernet, flash/PSRAM, UART) не
+      выведены в dashboard.
+- [ ] Read-only входы — `opts.disabled: 1`.
+- [ ] `web.dashboard.cards` покрывает используемые типы; новые подписи есть в
+      `ru.json`/`en.json`.
+- [ ] Кастомная `index.vue` восстановлена и совместима с новым `IDevice`.
+- [ ] Проверено через `npm run dev:mock` (+ `npm run screen`), `typecheck`,
+      `build-web`.
+
+### Скрипты
+
+- [ ] `scripts/defaults/*.js` актуальны (id, полярность, порты).
+- [ ] `vue/json/suggestions.json` содержит только платовые функции/события;
+      глобальные (`fade`, `udp`, `btn*`) не дублируются.
+- [ ] `constants.json` и `examples.ts` соответствуют YAML и новому API.
+- [ ] Выполнены `npm run manifest`, `default-scripts`, `protocol` и их
+      `:check`; `vue/public/default.json` обновлён.
+
+### Порты и пины
+
+- [ ] `ports[]` соответствует ревизии платы; `hardware.pins` — только для
+      пинов из `ports[]`.
+- [ ] Занятые пины помечены `PORT_NONE` + `GPIO_DISABLED_ON` и описаны в DOCS
+      как «служебные».
+- [ ] Вынесенные на клеммы/разъёмы пины есть в `ports[]` и в распиновке.
+- [ ] После изменения состава/нумерации — `CONFIG_PORTS_VERSION` или сброс
+      `ConfigStore`; сохранённые порты не перекрывают новые.
+- [ ] Распиновка в DOCS совпадает с `ports[]` и `hardware.pins`.
+
+### Генерация, CI и доки
+
+- [ ] `config`, `protocol`, `data-schema`, `manifest` и `*:check` прошли;
+      версии `SETTINGS_VERSION`/`CONFIG_*_VERSION` подняты при изменении
+      формата.
+- [ ] `platformio.ini` — только реальные env; CI-матрица и release
+      соответствуют проекту.
+- [ ] `vuesp-components`/`vuesp-struct` актуальны.
+- [ ] README/DOCS/`vuesp.json`/`vuesp.content.json` обновлены; изображения
+      WebP; битые пути удалены.
+
+### Проверки и отчёт
+
+- [ ] `npm ci`, все `*:check`, `typecheck`, `lint`, `test:script`,
+      `build-web`, `pio run -e <env>`, `pio run -e <env> -t buildfs`.
+- [ ] `git diff --stat` без build-мусора и generated-файлов, правленных
+      руками.
+- [ ] В ответе — отчёт по блокам ✅/⚠️/❌, что восстановлено вручную, что
+      проверено на железе, что не коммитилось.
+
 ## 11. Типичные ошибки
 
 - `sync` поверх грязного дерева без backup;
@@ -688,4 +803,14 @@ github/images/
 - отдельная страница I/O, когда вся серия использует dashboard-карточки;
 - дублирование глобальных suggestions (`fade`, `udp`, `btn*`) в каждом проекте;
 - устаревшие примеры с `$v0` вместо `$u0`;
-- примеры, которые при `boot` сразу включают выходы или реле.
+- примеры, которые при `boot` сразу включают выходы или реле;
+- `sync --force` или копирование шаблона поверх проекта: теряются главная,
+  dashboard, скрипты и пины;
+- `hardware.pins` для пина, которого нет в `ports[]` (override не добавит порт);
+- занятый пин оставлен пользовательским или выведен в dashboard;
+- после перенумерации пинов остались `ports.N` в dashboard и старый
+  `ConfigStore`;
+- `.gitignore` переписан с нуля: в репозиторий попали `build/`, `data/www`,
+  `.opencode/`, `openspec/`, бинарь `mklittlefs`;
+- в одноплатном проекте остались env и ветки кода других MCU
+  (`ESP8266`/`ESP32C3`/`pico32`), их `boards/partitions/lib_deps`.

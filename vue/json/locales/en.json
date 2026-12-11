@@ -115,7 +115,20 @@
     "dashboard": "Dashboard",
     "settings": "Settings",
     "fs": "File system",
-    "script": "Script"
+    "script": "Script",
+    "widgets": "Widgets"
+  },
+  "widgetsDemo": {
+    "bmsSubtitle": "Demo data",
+    "device": "Device",
+    "firmware": "Firmware",
+    "uptime": "Uptime",
+    "heap": "Free heap",
+    "info": "Information",
+    "power": "Power",
+    "switch": "Relay",
+    "button": "Action",
+    "pressed": "Widget action triggered"
   },
   "dialog": {
     "doRestart": "Do you want to restart your device?",

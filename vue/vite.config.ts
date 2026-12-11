@@ -135,6 +135,9 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       Components(),
     ],
+    optimizeDeps: {
+      exclude: ['vuesp-components'],
+    },
     resolve: {
       dedupe: ['vue', 'vue-router', 'pinia'],
       extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.vue'],

@@ -16,8 +16,8 @@ void loadConfig(Settings& settings, uint32_t id) {
     EEPROM.get(CONFIG_START, settings);
     // Older builds stored the AP name in the STA SSID, which made AP+STA
     // reconnect to itself. Clear only that exact value.
-    char nameDevice[20];
-    sprintf(nameDevice, "%s%02X", DEF_DEVICE_NAME, id);
+    char nameDevice[32];
+    snprintf(nameDevice, sizeof(nameDevice), "%s%02X", DEF_DEVICE_NAME, id);
     if (strcmp(settings.wifiSsid, nameDevice) == 0) {
       settings.wifiSsid[0] = 0;
       saveSettings(settings);
