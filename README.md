@@ -36,7 +36,7 @@ The CLI clones this template with its git history, keeps the selected board, set
 - 🖥️ Browser demo with a mock device — no hardware required
 - 🔒 Optional HTTP Basic Authentication
 - ⚡ Binary WebSocket for efficient communication
-- 💾 LittleFS file system support
+- 💾 File manager for LittleFS and optional SD card, with drag & drop and recursive delete
 - 📱 Responsive design with Tailwind CSS
 - 🔌 Support for ESP32, ESP32-C3 and ESP8266
 - 🛠️ Development server with hot reload and mock device
@@ -90,7 +90,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete setup and development workfl
 All project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml) in the repository root:
 
 - board, firmware version and device name;
-- enabled modules (`script`, `modbus`, `serial`, `discovery`, `dashboard`, `ethernet`);
+- enabled modules (`script`, `modbus`, `serial`, `discovery`, `dashboard`, `ethernet`, `storage`);
 - Wi-Fi, auth and discovery defaults;
 - script limits, events and external functions;
 - pin overrides;

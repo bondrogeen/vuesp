@@ -371,5 +371,31 @@
     "vmUnavailableHint": "The script module is disabled in the firmware or the VM is unavailable. Save and run are disabled.",
     "nameHint": "1–15 chars: a-z, 0-9, _ and -, first is a letter or _",
     "nameTaken": "A script with this name already exists"
+  },
+  "storage": {
+    "title": "Internal storage",
+    "empty": "No files",
+    "noSpace": "Not enough space",
+    "uploadError": "Failed to upload file",
+    "createError": "Failed to create folder",
+    "createFolder": "Create folder",
+    "exists": "A folder with this name already exists",
+    "deleteError": "Failed to delete",
+    "deleteDir": "Delete the folder “{name}” with all its contents?",
+    "moveError": "Failed to move",
+    "copyError": "Failed to copy",
+    "formatError": "Failed to format",
+    "formatFat16": "Format FAT16 (up to 2 GB)",
+    "formatFat32": "Format FAT32 (2 GB and up)",
+    "formatFat16Unavailable": "FAT16 is limited to 2 GiB. Use FAT32 for this card.",
+    "formatFat32Unavailable": "This card is under 2 GiB. The device formats such cards as FAT16; use a PC to create FAT32."
+  },
+  "sd": {
+    "title": "SD card",
+    "delete": "Delete “{name}” from the SD card?",
+    "removed": "Card not found",
+    "insertHint": "Insert a microSD card into the board",
+    "format": "Format the SD card as FAT{fat}? All data will be deleted.",
+    "formatError": "Failed to format the SD card"
   }
 }

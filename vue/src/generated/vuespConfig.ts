@@ -16,7 +16,8 @@ export const VUESP_CONFIG = {
     "ethernet": false,
     "modbus": false,
     "script": true,
-    "serial": false
+    "serial": false,
+    "storage": true
   },
   "network": {
     "wifi": {
@@ -89,6 +90,13 @@ export const VUESP_CONFIG = {
   },
   "logging": {
     "level": 3
+  },
+  "storage": {
+    "fs": true,
+    "sd": {
+      "enabled": false,
+      "cs": 0
+    }
   },
   "script": {
     "maxCodeBytes": 512,
@@ -295,5 +303,6 @@ export const VUESP_CONFIG = {
 } as const;
 
 export const VUESP_FEATURES = VUESP_CONFIG.features;
+export const VUESP_STORAGE = VUESP_CONFIG.storage;
 export const VUESP_PAGES = VUESP_CONFIG.web.pages;
 export const VUESP_MENU = VUESP_CONFIG.web.menu;

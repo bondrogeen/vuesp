@@ -24,8 +24,8 @@ web       app shell, router, stores, composables, base pages
 
 ## Modules
 
-There are exactly six modules: `script`, `modbus`, `serial`, `discovery`,
-`dashboard` and `ethernet`.
+There are exactly seven modules: `script`, `modbus`, `serial`, `discovery`,
+`dashboard`, `ethernet` and `storage`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
@@ -35,6 +35,7 @@ There are exactly six modules: `script`, `modbus`, `serial`, `discovery`,
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
 | `ethernet` | `src/init` | Settings → Ethernet card | off |
+| `storage` | `src/storage` | `/device/storage/` file manager, LittleFS and optional SD card | on |
 
 Disable a module in YAML:
 

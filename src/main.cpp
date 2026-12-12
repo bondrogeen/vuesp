@@ -20,6 +20,9 @@
 #if VUESP_MODBUS
 #include "./modbus/modbus.h"
 #endif
+#if VUESP_STORAGE
+#include "./storage/sd_manager.h"
+#endif
 #include "./setup/serialSetup.h"
 #include "./tasks/tasks.h"
 #include "./webserver/webserver.h"
@@ -66,6 +69,9 @@ void setupDelay() {
   initEthernet();
   setupGPIO();
   setupDevice();
+#if VUESP_STORAGE
+  setupStorage();
+#endif
 #if VUESP_MODBUS
   setupModbus();
 #endif

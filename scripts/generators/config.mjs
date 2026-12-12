@@ -53,7 +53,7 @@ const FUNCTION_RETURNS = ['int', 'uint', 'float', 'string', 'array', 'none', 'an
 
 const SERVICE_PAGE_COMPONENTS = {
   settings: { name: 'ServiceSettings', from: '@/components/service/ServiceSettings.vue' },
-  storage: { name: 'ServiceStorage', from: '@/components/service/ServiceStorage.vue' },
+  storage: { name: 'ServiceStorage', from: '@/components/service/ServiceStorage.vue', requires: 'storage' },
   gpio: { name: 'ServiceGPIO', from: '@/components/service/ServiceGPIO.vue' },
   modbus: { name: 'ServiceModbus', from: '@/components/service/ServiceModbus.vue', requires: 'modbus' },
   serial: { name: 'ServiceSerial', from: '@/components/service/ServiceSerial.vue', requires: 'serial' },
@@ -365,6 +365,22 @@ for (const id of FEATURES) {
   }
 }
 
+const rawStorage = config.storage ?? {};
+const storage = {
+  fs: features.storage && boolean(rawStorage.fs, true, 'storage.fs'),
+  sd: { enabled: false, cs: 0 },
+};
+if (features.storage) {
+  const rawSd = rawStorage.sd ?? {};
+  storage.sd.enabled = boolean(rawSd.enabled, false, 'storage.sd.enabled');
+  if (storage.sd.enabled) {
+    storage.sd.cs = integer(rawSd.cs, 0, 'storage.sd.cs', 0, 48);
+  }
+}
+if (features.storage && !storage.fs && !storage.sd.enabled) {
+  fail('storage: enable storage.fs or storage.sd.enabled when features.storage is on');
+}
+
 const rawNetwork = config.network ?? {};
 const rawWifi = rawNetwork.wifi ?? {};
 const rawEthernet = rawNetwork.ethernet ?? {};
@@ -639,7 +655,7 @@ if (menuAuto) {
   if (features.dashboard) addMenu({ name: 'menu.dashboard', icon: 'dashboard', path: '/dashboard/' });
   if (features.script) addMenu({ name: 'menu.script', icon: 'script', path: '/script/' });
   if (pages.settings) addMenu({ name: 'menu.settings', icon: 'settings', path: '/device/settings/' });
-  if (pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
+  if (features.storage && pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
   if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
   if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });
 }
@@ -653,7 +669,7 @@ const web = {
 };
 
 const enabledServicePages = Object.entries(SERVICE_PAGE_COMPONENTS).filter(([id, meta]) => {
-  if (meta.requires) return features[meta.requires];
+  if (meta.requires && !features[meta.requires]) return false;
   return pages[id] !== false;
 });
 
@@ -671,6 +687,26 @@ if (errors.length > 0) {
 // Renderers
 // ---------------------------------------------------------------------------
 
+const featureMacros = FEATURES.map((id) => {
+  const macro = `VUESP_${id.toUpperCase().replace(/-/g, '_')}`;
+  return `#ifndef ${macro}\n#define ${macro} ${features[id] ? 1 : 0}\n#endif`;
+}).join('\n');
+
+const storageMacros = [
+  `#ifndef VUESP_STORAGE_FS`,
+  `#define VUESP_STORAGE_FS ${storage.fs ? 1 : 0}`,
+  `#endif`,
+  `#ifndef VUESP_STORAGE_SD`,
+  `#define VUESP_STORAGE_SD ${storage.sd.enabled ? 1 : 0}`,
+  `#endif`,
+  `#ifndef VUESP_SD_CS`,
+  `#define VUESP_SD_CS ${storage.sd.cs}`,
+  `#endif`,
+  `#ifndef VUESP_STORAGE_SD_FORMAT`,
+  `#define VUESP_STORAGE_SD_FORMAT ${storage.sd.enabled && project.board === 'esp8266' ? 1 : 0}`,
+  `#endif`,
+].join('\n');
+
 const renderConfigHeader = () => `#ifndef VUESP_GENERATED_CONFIG_H
 #define VUESP_GENERATED_CONFIG_H
 
@@ -685,24 +721,10 @@ const renderConfigHeader = () => `#ifndef VUESP_GENERATED_CONFIG_H
 #define VUESP_FIRMWARE_PATCH ${project.firmwarePatch}
 
 // Features. Build flags may override these values.
-#ifndef VUESP_SCRIPT
-#define VUESP_SCRIPT ${features.script ? 1 : 0}
-#endif
-#ifndef VUESP_MODBUS
-#define VUESP_MODBUS ${features.modbus ? 1 : 0}
-#endif
-#ifndef VUESP_SERIAL
-#define VUESP_SERIAL ${features.serial ? 1 : 0}
-#endif
-#ifndef VUESP_DISCOVERY
-#define VUESP_DISCOVERY ${features.discovery ? 1 : 0}
-#endif
-#ifndef VUESP_DASHBOARD
-#define VUESP_DASHBOARD ${features.dashboard ? 1 : 0}
-#endif
-#ifndef VUESP_ETHERNET
-#define VUESP_ETHERNET ${features.ethernet ? 1 : 0}
-#endif
+${featureMacros}
+
+// Storage sub-features (LittleFS browser and optional SD card).
+${storageMacros}
 
 // Logging and network defaults.
 #ifndef VUESP_LOG_LEVEL
@@ -975,6 +997,7 @@ const configSnapshot = {
     discovery: network.discovery,
   },
   logging,
+  storage,
   script: {
     maxCodeBytes: scriptLimits.maxCodeBytes,
     cacheSlots: scriptLimits.cacheSlots,
@@ -1013,6 +1036,7 @@ const renderTsConfig = () => `// AUTO-GENERATED from vuesp.config.yaml — do no
 export const VUESP_CONFIG = ${JSON.stringify(configSnapshot, null, 2)} as const;
 
 export const VUESP_FEATURES = VUESP_CONFIG.features;
+export const VUESP_STORAGE = VUESP_CONFIG.storage;
 export const VUESP_PAGES = VUESP_CONFIG.web.pages;
 export const VUESP_MENU = VUESP_CONFIG.web.menu;
 `;
@@ -1076,15 +1100,17 @@ const renderDashboardCards = () => {
 };
 
 const disabledPages = [];
-if (!features.script) disabledPages.push('src/pages/script/**');
-if (!features.dashboard) disabledPages.push('src/pages/dashboard/**');
+for (const id of FEATURES) {
+  if (features[id]) continue;
+  for (const page of MODULES[id]?.web?.pages ?? []) disabledPages.push(`src/pages/${page}/**`);
+}
 const renderPagesJson = () => `${JSON.stringify({ disabled: disabledPages }, null, 2)}\n`;
 
 const droppedLocaleSections = [];
-if (!features.script) droppedLocaleSections.push('script', 'scriptStudio');
-if (!features.serial) droppedLocaleSections.push('serial');
-if (!features.modbus) droppedLocaleSections.push('modbus');
-if (!features.ethernet) droppedLocaleSections.push('eth');
+for (const id of FEATURES) {
+  if (features[id]) continue;
+  for (const section of MODULES[id]?.web?.locales ?? []) droppedLocaleSections.push(section);
+}
 const renderLocaleSections = () => `${JSON.stringify({ drop: droppedLocaleSections }, null, 2)}\n`;
 
 const disabledSrcExcludes = [];
@@ -1258,6 +1284,28 @@ const renderSchema = () => {
           buses: { type: 'object', additionalProperties: true },
         },
         additionalProperties: true,
+      },
+      storage: {
+        type: 'object',
+        title: 'Файловый менеджер',
+        properties: {
+          fs: {
+            type: 'boolean',
+            default: true,
+            title: 'Внутренняя память',
+            description: 'Показывать карточку LittleFS в файловом менеджере.',
+          },
+          sd: {
+            type: 'object',
+            title: 'SD-карта',
+            properties: {
+              enabled: { type: 'boolean', default: false, title: 'SD-карта' },
+              cs: { type: 'integer', minimum: 0, maximum: 48, title: 'CS GPIO' },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
       },
       network: {
         type: 'object',

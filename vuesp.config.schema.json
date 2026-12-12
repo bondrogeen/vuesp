@@ -150,6 +150,18 @@
             },
             "conflicts": {}
           }
+        },
+        "storage": {
+          "type": "boolean",
+          "default": true,
+          "title": "Файловый менеджер",
+          "description": "Просмотр, загрузка и удаление файлов LittleFS и SD-карты.",
+          "x-vuesp": {
+            "category": "integration",
+            "removable": true,
+            "requires": {},
+            "conflicts": {}
+          }
         }
       },
       "additionalProperties": false
@@ -284,6 +296,37 @@
         }
       },
       "additionalProperties": true
+    },
+    "storage": {
+      "type": "object",
+      "title": "Файловый менеджер",
+      "properties": {
+        "fs": {
+          "type": "boolean",
+          "default": true,
+          "title": "Внутренняя память",
+          "description": "Показывать карточку LittleFS в файловом менеджере."
+        },
+        "sd": {
+          "type": "object",
+          "title": "SD-карта",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "title": "SD-карта"
+            },
+            "cs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "title": "CS GPIO"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "network": {
       "type": "object",

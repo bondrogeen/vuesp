@@ -77,7 +77,11 @@
           "src/init"
         ]
       },
-      "web": {}
+      "web": {
+        "locales": [
+          "eth"
+        ]
+      }
     },
     {
       "id": "modbus",
@@ -193,6 +197,41 @@
         ],
         "locales": [
           "serial"
+        ]
+      }
+    },
+    {
+      "id": "storage",
+      "label": {
+        "ru": "Файловый менеджер",
+        "en": "File manager"
+      },
+      "description": {
+        "ru": "Просмотр, загрузка и удаление файлов LittleFS и SD-карты.",
+        "en": "Browse, upload and delete LittleFS and SD card files."
+      },
+      "category": "integration",
+      "default": true,
+      "removable": true,
+      "requires": {},
+      "conflicts": {},
+      "firmware": {
+        "files": [
+          "src/storage"
+        ],
+        "srcFilter": {
+          "exclude": [
+            "storage/*"
+          ]
+        }
+      },
+      "web": {
+        "servicePages": [
+          "storage"
+        ],
+        "locales": [
+          "storage",
+          "sd"
         ]
       }
     }

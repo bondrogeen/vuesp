@@ -20,6 +20,8 @@ features:
   serial: false
   discovery: true
   dashboard: true
+  # File manager page: LittleFS browser and optional SD card.
+  storage: true
   # Wired network. Enable only on ESP32 boards with an RMII PHY.
   ethernet: false
 
@@ -46,6 +48,14 @@ hardware:
   #   mdio: 18
   #   power: -1
   #   clock: gpio17_out
+
+storage:
+  # Show the LittleFS card in the file manager.
+  fs: true
+  # Optional SD card on the hardware SPI bus.
+  sd:
+    enabled: false
+    # cs: 4
 
 network:
   wifi:

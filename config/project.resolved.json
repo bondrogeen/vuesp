@@ -14,17 +14,20 @@
     "ethernet": false,
     "modbus": false,
     "script": true,
-    "serial": false
+    "serial": false,
+    "storage": true
   },
   "enabledModules": [
     "dashboard",
     "discovery",
-    "script"
+    "script",
+    "storage"
   ],
   "firmware": {
     "files": [
       "src/discovery",
-      "src/runner"
+      "src/runner",
+      "src/storage"
     ],
     "srcFilter": "+<*> -<tests/*> -<modbus/*> -<serial/*>"
   },
@@ -86,9 +89,9 @@
     ],
     "disabledPages": [],
     "droppedLocaleSections": [
-      "serial",
+      "eth",
       "modbus",
-      "eth"
+      "serial"
     ]
   },
   "warnings": []

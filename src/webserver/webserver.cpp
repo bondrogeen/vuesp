@@ -1,6 +1,10 @@
 #include "./webserver.h"
 
 #include "../const/features.h"
+#include "../files/files_web.h"
+#if VUESP_STORAGE && VUESP_STORAGE_SD
+#include "../storage/storage_web.h"
+#endif
 #if VUESP_SCRIPT
 #include "../runner/bytecode/BytecodeService.h"
 #include "../runner/bytecode/BytecodePack.h"
@@ -76,7 +80,7 @@ void wsSendTo(uint32_t id, uint8_t* message, size_t len) {
   if (ws.hasClient(id)) ws.binary(id, message, len);
 }
 
-void sendProgress(bool force = false) {
+void sendProgress(bool force) {
   if (ws.count() == 0) return;
 
   const uint32_t now = millis();
@@ -193,66 +197,6 @@ void onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client, AwsEventTyp
     }
 #endif
   }
-}
-
-void onReqUpload(AsyncWebServerRequest* request) {
-  uint8_t method = request->method();
-  if (request->hasParam("file")) {
-    const AsyncWebParameter* p = request->getParam("file");
-    if (method == HTTP_GET)
-      if (LittleFS.exists(p->value())) return request->send(LittleFS, p->value(), String(), true);
-    if (method == HTTP_DELETE)
-      if (LittleFS.exists(p->value()) && (LittleFS.remove(p->value()) || LittleFS.rmdir(p->value()))) return request->send(200, RES_TYPE_JSON, status(1));
-  }
-  if (method == HTTP_POST && request->hasParam("format"))
-    if (LittleFS.format()) return request->send(200, RES_TYPE_JSON, status(1));
-
-  if (method == HTTP_POST) {
-    progress.size = 0;
-    progress.status = 0;
-    return request->send(200, RES_TYPE_JSON, status(1));
-  }
-  request->send(404, RES_TYPE_JSON, status(0));
-}
-
-void onUpload(AsyncWebServerRequest* request, String filename, size_t index, uint8_t* data, size_t len, bool final) {
-  const uint32_t MAX_FILE_SIZE = 5 * 1024 * 1024;
-
-  progress.size += len;
-  progress.status = !index ? 1 : 2;
-
-  if (progress.size > MAX_FILE_SIZE) {
-    if (request->_tempFile) {
-      request->_tempFile.close();
-      LittleFS.remove(filename);
-    }
-    progress.status = 0;
-    request->send(413, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  if (!index) {
-    progress.size = 0;
-    progress.length = request->contentLength();
-    if (request->contentLength() > MAX_FILE_SIZE) {
-      request->send(413, RES_TYPE_JSON, status(0));
-      return;
-    }
-
-    if (request->_tempFile) request->_tempFile.close();
-    request->_tempFile = LittleFS.open(filename, "w");
-    if (!request->_tempFile) {
-      request->send(500, RES_TYPE_JSON, status(0));
-      return;
-    }
-  }
-  if (len && request->_tempFile) {
-    if (progress.size <= MAX_FILE_SIZE) request->_tempFile.write(data, len);
-  }
-  if (final) {
-    if (request->_tempFile) request->_tempFile.close();
-  }
-  sendProgress(final);
 }
 
 void onReqUpdate(AsyncWebServerRequest* request) {
@@ -582,7 +526,16 @@ void setupServer() {
   server.serveStatic("/assets/", LittleFS, "/www/assets/").setCacheControl("public, max-age=31536000, immutable");
   server.serveStatic("/", LittleFS, "/www/").setCacheControl("no-store");
 
-  server.on("/fs", HTTP_ANY, onReqUpload, onUpload);
+  server.on("/fs", HTTP_ANY, onFsRequest, onFsUpload);
+#if VUESP_STORAGE && VUESP_STORAGE_SD
+  server.on("/sd/info", HTTP_GET, onSdInfo);
+  server.on("/sd/list", HTTP_GET, onSdList);
+  server.on("/sd/mkdir", HTTP_POST, onSdMkdir);
+  server.on("/sd/rename", HTTP_POST, onSdRename);
+  server.on("/sd/format", HTTP_POST, onSdFormat);
+  server.on("/sd", HTTP_ANY, onSdRequest, onSdUpload);
+  server.on("/copy", HTTP_ANY, onCopyFile);
+#endif
   server.on("/update", HTTP_POST, onReqUpdate, onUpdate);
   server.on("/recovery", HTTP_GET, onRecovery);
 

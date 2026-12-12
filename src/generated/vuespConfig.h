@@ -12,23 +12,40 @@
 #define VUESP_FIRMWARE_PATCH 0
 
 // Features. Build flags may override these values.
-#ifndef VUESP_SCRIPT
-#define VUESP_SCRIPT 1
-#endif
-#ifndef VUESP_MODBUS
-#define VUESP_MODBUS 0
-#endif
-#ifndef VUESP_SERIAL
-#define VUESP_SERIAL 0
+#ifndef VUESP_DASHBOARD
+#define VUESP_DASHBOARD 1
 #endif
 #ifndef VUESP_DISCOVERY
 #define VUESP_DISCOVERY 1
 #endif
-#ifndef VUESP_DASHBOARD
-#define VUESP_DASHBOARD 1
-#endif
 #ifndef VUESP_ETHERNET
 #define VUESP_ETHERNET 0
+#endif
+#ifndef VUESP_MODBUS
+#define VUESP_MODBUS 0
+#endif
+#ifndef VUESP_SCRIPT
+#define VUESP_SCRIPT 1
+#endif
+#ifndef VUESP_SERIAL
+#define VUESP_SERIAL 0
+#endif
+#ifndef VUESP_STORAGE
+#define VUESP_STORAGE 1
+#endif
+
+// Storage sub-features (LittleFS browser and optional SD card).
+#ifndef VUESP_STORAGE_FS
+#define VUESP_STORAGE_FS 1
+#endif
+#ifndef VUESP_STORAGE_SD
+#define VUESP_STORAGE_SD 0
+#endif
+#ifndef VUESP_SD_CS
+#define VUESP_SD_CS 0
+#endif
+#ifndef VUESP_STORAGE_SD_FORMAT
+#define VUESP_STORAGE_SD_FORMAT 0
 #endif
 
 // Logging and network defaults.

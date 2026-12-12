@@ -1,7 +1,7 @@
 {
   "drop": [
-    "serial",
+    "eth",
     "modbus",
-    "eth"
+    "serial"
   ]
 }

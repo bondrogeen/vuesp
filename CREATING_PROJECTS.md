@@ -187,6 +187,16 @@ features:
 Не смешивать пины разных ревизий платы. Если есть R/C/N-варианты, зафиксировать
 в `DOCS.md`, для какой именно ревизии проект.
 
+### 4.1. Чистка протокола под плату
+
+Перед первой сборкой сверь `vuesp.config.yaml` (`features`, `hardware.pins`).
+Структуры и `KEY_*` для выключенных подсистем (modbus, serial, buffer/demo,
+OneWire/Dallas, ADC/DAC/PWM, Ethernet, display) удаляются из `protocol.h`,
+UI-типов, stores, сервисных страниц, generated-карт и `lib_deps`. Не оставляй
+их «на всякий случай» под `#if`. После чистки перегенерируй protocol,
+data-schema, manifest и default-scripts; проверь `typecheck`, `lint`,
+`build-web`, `pio run`, `buildfs`.
+
 ## 4. Протокол
 
 `src/const/protocol.h` — единственный источник структуры обмена.

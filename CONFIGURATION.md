@@ -125,6 +125,7 @@ features:
   serial: true
   discovery: true
   dashboard: true
+  storage: true
 ```
 
 После изменения:
@@ -144,6 +145,7 @@ pio run
 | `serial` | `src/serial` не компилируется, страница `/device/serial/`, меню и локаль исчезают |
 | `discovery` | `src/discovery` не компилируется, `DEF_DISCOVERY=0`, карточка Discovery скрывается в настройках |
 | `dashboard` | страница `/dashboard/` и меню исчезают |
+| `storage` | `src/storage` не компилируется, страница `/device/storage/`, меню и локали `storage`/`sd` исчезают; базовый `/fs` остаётся для dashboard и GPIO |
 
 Файлы физически не удаляются. Модуль просто исключается из сборки и веб-композиции.
 
@@ -247,6 +249,34 @@ hardware:
   `VUESP:SET`, `VUESP:ETH*`;
 - адрес, скорость, чётность и стоп-биты настраиваются в UI и хранятся в
   `ConfigStore`.
+
+### 5.3. Файловый менеджер и SD-карта
+
+Модуль `storage` показывает файловый менеджер: внутреннюю память LittleFS и,
+если включено, SD-карту на аппаратном SPI.
+
+```yaml
+features:
+  storage: true
+
+storage:
+  fs: true
+  sd:
+    enabled: true
+    cs: 4
+```
+
+- `fs` — карточка LittleFS; `sd.enabled` — карточка SD-карты, `sd.cs` обязателен
+  при включении;
+- при `features.storage: false` не компилируется `src/storage`, исчезают
+  страница, меню и локали `storage`/`sd`;
+- базовый endpoint `/fs` остаётся всегда: его используют загрузка dashboard и
+  файлы GPIO;
+- SD-адаптер берёт состояние из `/sd/info`, поэтому общая структура `Device`
+  не меняется;
+- форматирование SD доступно на ESP8266 (SdFat); на ESP32 кнопка скрыта;
+- drag & drop переносит файлы между внутренней памятью и SD-картой, `/copy`
+  копирует каталоги рекурсивно.
 
 ### 6. Сменить уровень логов
 
