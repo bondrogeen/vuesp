@@ -234,7 +234,7 @@ Binary WebSocket messages at `/esp` endpoint:
 
 ## Bytecode script studio
 
-The template ships example sources in [`vue/src/lib/script/examples.ts`](./vue/src/lib/script/examples.ts). The studio at `/script/` compiles them in the browser and stores the pack in LittleFS as `/www/scripts.bc`:
+The template ships example sources as `BYTECODE_EXAMPLES` from the `vuesp-components/script/core` package. The studio at `/script/` compiles them in the browser and stores the pack in LittleFS as `/www/scripts.bc`:
 
 - `boot` — logs a message and sets a port;
 - `blink` — `while` loop with `wait()`;
@@ -263,6 +263,16 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 6.9.0 (2026-12-13)
+
+**Прошивка и web**
+- Рефакторинг: единый логгер, разрыв цикла `tasks` ↔ `webserver`, вынос Modbus script-хендлеров и bytecode-HTTP, JSON без `String`-конкатенаций, `ConfigStore` → `ConfigFormat`, разбивка `BytecodeVM` на `VariablePool`/`OpMath`.
+- Компилятор bytecode унифицирован на `vuesp-components/script/core`; локальный дубль `vue/src/lib/script/*` удалён.
+- Полный CI: `npm ci` и все генераторные проверки (`config`, `manifest`, `default-scripts`, `data-schema`, `protocol`, `bytecode`).
+- Тесты: 212 web-тестов и 6 C++-сьютов (`test_bytecode`, `test_bytecode_pack`, `test_data`, `test_bytecode_json`, `test_modbus`, `test_config_format`).
+- Фикс `mbEncode`: `BYTE_LITTLE`/`WORD_LITTLE` для 2- и 4-регистровых значений.
+- Проверка на живом железе: KC868-A6 (полный цикл) и Modbus A6 ↔ relay-x2 (U32 `0x12345678` → `305419896`).
 
 ### 6.8.0 (2026-12-05)
 

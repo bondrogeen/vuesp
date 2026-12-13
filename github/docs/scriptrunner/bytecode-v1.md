@@ -136,8 +136,9 @@ profile дают одинаковый контейнер. Декомпилято
 - Верификатор проверяет CRC, границы, jump-цели, стек, переменные, константы,
   функции и события до исполнения.
 
-Полный список опкодов — `src/runner/bytecode/opcodes.yaml`; C++/TS таблицы
-генерируются `scripts/generators/opcodes.mjs`.
+Полный список опкодов — `src/runner/bytecode/opcodes.yaml`. `scripts/generators/opcodes.mjs`
+генерирует C++-таблицу `src/runner/bytecode/Opcode.h`; TypeScript-таблица
+приходит из пакета `vuesp-components/script/core`.
 
 ## Хранение
 

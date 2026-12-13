@@ -2,6 +2,7 @@
 
 #include "../const/features.h"
 #include "../files/storage.h"
+#include "../utils/log.h"
 
 #if defined(ESP8266)
 #include <SDFS.h>
@@ -31,7 +32,7 @@ bool mount() {
   mounted = SD.begin((uint8_t)VUESP_SD_CS, SPI, (uint32_t)VUESP_SD_FREQ * 1000);
 #endif
 #if VUESP_LOG_LEVEL >= 2
-  Serial.printf("[sd] mount %s: %s\n", VUESP_SD_MMC ? "mmc" : "spi", mounted ? "ok" : "failed");
+  VUESP_LOG(2, "[sd] mount %s: %s\n", VUESP_SD_MMC ? "mmc" : "spi", mounted ? "ok" : "failed");
 #endif
   return mounted;
 }
@@ -131,7 +132,7 @@ bool sdFormat(uint8_t fatType) {
   used = 0;
   mount();
 #if VUESP_LOG_LEVEL >= 2
-  Serial.printf("[sd] format: %s\n", ok ? "ok" : "failed");
+  VUESP_LOG(2, "[sd] format: %s\n", ok ? "ok" : "failed");
 #endif
   return ok;
 #else

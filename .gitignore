@@ -35,6 +35,8 @@ src/tests/test_runner
 src/tests/test_bytecode
 src/tests/test_bytecode_pack
 src/tests/test_data
+src/tests/test_bytecode_json
+src/tests/test_modbus
 
 # OS
 .DS_Store

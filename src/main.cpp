@@ -25,6 +25,7 @@
 #endif
 #include "./setup/serialSetup.h"
 #include "./tasks/tasks.h"
+#include "./utils/log.h"
 #include "./webserver/webserver.h"
 
 #if defined(ESP8266)
@@ -128,7 +129,7 @@ void loop() {
     const TConfigStatus status = configStore.flush();
     if (status != TConfigStatus::Ok && status != TConfigStatus::Deferred) {
 #if VUESP_LOG_LEVEL >= 1
-      Serial.printf("[config] flush: %d\n", (int)status);
+      VUESP_LOG(1, "[config] flush: %d\n", (int)status);
 #endif
     }
   }

@@ -374,7 +374,8 @@ npm run protocol
 
 `protocol-and-json.js` собирает `vue/json/*.json` в `vue/public/default.json`, откуда suggestions читает веб-интерфейс. Без этого шага изменения не попадут в сборку.
 
-Стартовые примеры лежат в `vue/src/lib/script/examples.ts`. После `build-web`
+Стартовые примеры — `BYTECODE_EXAMPLES` из пакета `vuesp-components/script/core`;
+примеры конфигурации модулей лежат в `config/modules/*/examples/`. После `build-web`
 они доступны в студии `/script/`, а пользовательский pack сохраняется в
 LittleFS как `/www/scripts.bc`.
 
@@ -683,7 +684,7 @@ github/images/
 - [ ] Dashboard отражает все пользовательские I/O и ADC.
 - [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`.
 - [ ] `npm run config:check` и `npm run protocol` выполнены после правки YAML и suggestions.
-- [ ] `vue/src/lib/script/examples.ts` содержит рабочие примеры с корректной полярностью.
+- [ ] Стартовые примеры (`BYTECODE_EXAMPLES` из `vuesp-components/script/core` и `config/modules/*/examples/`) рабочие, с корректной полярностью.
 - [ ] Ethernet/Modbus/RS485 проверены, если есть.
 - [ ] `npm ci`, config:check, typecheck, lint, build-web, pio run, buildfs — успешно.
 - [ ] Прошивка и FS залиты, железо проверено.
@@ -708,7 +709,7 @@ github/images/
 - [ ] Понятно, какие файлы принадлежат проекту и не должны быть перетёрты:
       `vuesp.config.yaml`, `src/` (device/gpio/display/protocol), `scripts/defaults`,
       `vue/json`, `vue/src/pages/index.vue`, кастомные компоненты,
-      `examples.ts`, README/DOCS/`vuesp.json`, CI, `platformio.ini`, boards.
+      `config/modules`, README/DOCS/`vuesp.json`, CI, `platformio.ini`, boards.
 
 ### Обновление
 
@@ -764,7 +765,7 @@ github/images/
 - [ ] `scripts/defaults/*.js` актуальны (id, полярность, порты).
 - [ ] `vue/json/suggestions.json` содержит только платовые функции/события;
       глобальные (`fade`, `udp`, `btn*`) не дублируются.
-- [ ] `constants.json` и `examples.ts` соответствуют YAML и новому API.
+- [ ] `vue/json/constants.json` и `config/modules/*/examples/` соответствуют YAML и новому API.
 - [ ] Выполнены `npm run manifest`, `default-scripts`, `protocol` и их
       `:check`; `vue/public/default.json` обновлён.
 

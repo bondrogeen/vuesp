@@ -2,6 +2,8 @@
 
 #include "../config/ConfigStore.h"
 #include "../const/features.h"
+#include "../tasks/tasks.h"
+#include "../utils/log.h"
 #if VUESP_SCRIPT
 #include "../data/DataSchema.h"
 #include "../diag/diag.h"
@@ -15,8 +17,6 @@ Buffer myBuffer = {KEY_BUFFER};
 Device device = {KEY_DEVICE, 0, 100, 1760640900, 2, "text"};
 uint32_t lastTimeDevice = 0;
 uint32_t lastTimeInfo = 0;
-
-// CircularBuffer<int8_t, 256> buffer(myBuffer);
 
 void onWsEventDevice(void* arg, uint8_t* data, size_t len, uint32_t clientId, uint8_t task) {
   AwsFrameInfo* info = (AwsFrameInfo*)arg;
@@ -32,29 +32,20 @@ void onSendDevice() {
 // only port.interrupt == GPIO_INTERRUPT_CHANGE
 void deviceGPIO(Port* port, uint8_t type) {
 #if VUESP_LOG_LEVEL >= 2
-  Serial.printf("gpio:%d, value:%d", port->gpio, port->value);
+  VUESP_LOG(2, "gpio:%d, value:%d", port->gpio, port->value);
   if (type == EVENT_LONG_PRESS) {
-    Serial.print(", type:long");
+    VUESP_LOG(2, ", type:long");
   } else if (type == EVENT_REPEAT) {
-    Serial.print(", type:repeat");
+    VUESP_LOG(2, ", type:repeat");
   } else if (type == EVENT_CLICK) {
-    Serial.printf(", type:click, count:%d", port->count);
-  } else {
-    // Serial.print(port->gpio);
+    VUESP_LOG(2, ", type:click, count:%d", port->count);
   }
-  Serial.println("");
+  VUESP_LOGLN(2, "");
 #else
   (void)port;
   (void)type;
 #endif
 }
-
-// void sendNotification(const char* text) {
-//   message.type = MESSAGE_TYPE_NOTIFICATION;
-//   memset(message.text, 0, sizeof(message.text));
-//   strcpy(message.text, text);
-//   wsSendAll((uint8_t*)&message, sizeof(message));
-// }
 
 void setupDevice() {
 #if VUESP_SCRIPT
@@ -71,7 +62,7 @@ void setupFirstDevice() {
   }
 #if VUESP_LOG_LEVEL >= 1
   else if (status != TConfigStatus::NotFound) {
-    Serial.printf("[config] device read: %d\n", (int)status);
+    VUESP_LOG(1, "[config] device read: %d\n", (int)status);
   }
 #endif
 }
@@ -104,7 +95,7 @@ void loopDevice(uint32_t now) {
           configStore.write("device", &device, sizeof(device), CONFIG_DEVICE_VERSION);
 #if VUESP_LOG_LEVEL >= 1
       if (status != TConfigStatus::Ok) {
-        Serial.printf("[config] device write: %d\n", (int)status);
+        VUESP_LOG(1, "[config] device write: %d\n", (int)status);
       }
 #endif
     }

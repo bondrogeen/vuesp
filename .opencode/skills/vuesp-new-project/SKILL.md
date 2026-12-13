@@ -56,7 +56,7 @@ description: Use when creating a new Vuesp device project, porting a board to th
    - `VCard`/`VButton`/`VIcon`, Tailwind 4 px, `title`/`aria-label`;
    - `vue/json/suggestions.json` — только платовые функции и события; глобальные (`fade`, `udp`, `btn*`) живут в `vuesp-components/src/components/script/editor/suggestions.ts`;
    - следить за `script.maxExternalFunctions` в `src/generated/vuespConfig.h`: лишние `registerFunction()` молча не регистрируются;
-   - стартовые примеры — в `vue/src/lib/script/examples.ts` и `scripts/defaults/*.js`; пользовательский пакет сохраняется как `/www/scripts.bc`;
+   - стартовые примеры — `BYTECODE_EXAMPLES` из `vuesp-components/script/core` и `scripts/defaults/*.js`; пользовательский пакет сохраняется как `/www/scripts.bc`;
    - file-зависимость `vuesp-components` требует `npm run build` библиотеки и маппинга `vue`/`@vue/*` в `tsconfig.app.json`.
 
 6. **Проверка**

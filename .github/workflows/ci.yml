@@ -34,16 +34,34 @@ jobs:
           cache-dependency-path: "./vue/package-lock.json"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Config check
+        run: npm run config:check
+
+      - name: Script manifest check
+        run: npm run manifest:check
+
+      - name: Default scripts check
+        run: npm run default-scripts:check
 
       - name: Data schema check
         run: npm run data-schema:check
+
+      - name: Protocol check
+        run: npm run protocol:check
+
+      - name: Bytecode fixtures check
+        run: npm run bytecode:check
 
       - name: Type check
         run: npm run typecheck
 
       - name: Lint
         run: npm run lint
+
+      - name: Script compiler tests
+        run: npm run test:script
 
       - name: Build web
         run: npm run build-web
@@ -166,40 +184,10 @@ jobs:
         run: sudo apt-get install -y g++ clang
 
       - name: Build tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: >-
-          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
-          -o test_bytecode test_bytecode.cpp arduino_stub.cpp
-          ../runner/bytecode/BytecodeFormat.cpp
-          ../runner/bytecode/BytecodeInstruction.cpp
-          ../runner/bytecode/BytecodeVerifier.cpp
-          ../runner/bytecode/BytecodeVM.cpp
+        run: make -C src/tests CXX=${{ matrix.compiler }} all
 
       - name: Run tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: ./test_bytecode
-
-      - name: Build pack tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: >-
-          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
-          -o test_bytecode_pack test_bytecode_pack.cpp
-          ../runner/bytecode/BytecodeFormat.cpp
-          ../runner/bytecode/BytecodePack.cpp
-
-      - name: Run pack tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: ./test_bytecode_pack
-
-      - name: Build data registry tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: >-
-          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
-          -o test_data test_data.cpp ../data/DataRegistry.cpp
-
-      - name: Run data registry tests (${{ matrix.compiler }})
-        working-directory: src/tests
-        run: ./test_data
+        run: make -C src/tests CXX=${{ matrix.compiler }} run
 
   script-compiler:
     name: Script Compiler - TS Tests

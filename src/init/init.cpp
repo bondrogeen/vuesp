@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "../utils/log.h"
+
 #if defined(ARDUINO_ESP32C3_DEV)
 #include "esp_wifi.h"
 #endif
@@ -12,7 +14,6 @@
 uint8_t isFirstWifi = 0;
 
 Info infoFS = {KEY_INFO, DEF_DEVICE_FIRMWARE, 0, 0, 0};
-Event event = {KEY_EVENT, 0, 0, 0, 0, ""};
 
 Settings settings = {
     KEY_SETTINGS,
@@ -78,17 +79,17 @@ void reboot() {
 
 void WiFiEvent(WiFiEvent_t event) {
 #if VUESP_LOG_LEVEL >= 2
-  Serial.printf("[WiFi-event] event: %d\n", event);
+  VUESP_LOG(2, "[WiFi-event] event: %d\n", event);
 #endif
   if (event == 7 || event == 3 || event == 115) {
 #if VUESP_LOG_LEVEL >= 1
-    Serial.println(WiFi.localIP());
+    VUESP_LOGLN(1, WiFi.localIP());
 #endif
     isConnected = 1;
   }
   if (event == 8 || event == 5 || event == 116) {
 #if VUESP_LOG_LEVEL >= 1
-    Serial.println("WiFi disconnected");
+    VUESP_LOGLN(1, "WiFi disconnected");
 #endif
     isConnected = 0;
   }
