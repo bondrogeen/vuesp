@@ -51,7 +51,7 @@
 
 All Phase 3–4 tails are closed in 6.9.0 (W3/W5/F10, `ConfigStore` host tests, the `mbEncode` fix with its live check). Still open, tracked as separate future work:
 
-- [ ] Port the `mbEncode` `BYTE_LITTLE`/`WORD_LITTLE` fix to the device projects (they keep their own codec copies).
+- [x] Port the `mbEncode` `BYTE_LITTLE`/`WORD_LITTLE` fix to the device projects (they keep their own codec copies). Done per explicit request: patched in the four projects with `modbus: true` — `vuesp.kc868-a16`, `vuesp.kc868-a2`, `vuesp.kc868-a6`, `vuesp.relay-x2-modbus1-1`. Each got the mirrored encode (byte swap per register for `BYTE_LITTLE`, word reversal for 2 and 4 registers for `WORD_LITTLE`) and a new host test `src/tests/test_modbus_encode.cpp` wired into `npm run tests`; the test was verified to fail (28-30 checks) with the old `mbEncode` and pass with the fix, and `pio run -e esp32` + `buildfs` are green in all four. The remaining device projects keep the old copy but have `modbus: false`, so it is dead code there and will be replaced on their next sync. Open follow-up: the new test is not yet wired into those projects' CI `bytecode` job (it builds only `test_bytecode*`/`test_data`), so CI does not run it yet.
 - [ ] `features.json` — kept as a scaffold manifest; the `lib/script` references remain on purpose.
 - [ ] Optional regression check for demo markers in `build-web` (suggested in W4).
 
