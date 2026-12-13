@@ -163,8 +163,10 @@ generated structs and builds firmware for the selected board.
 
 The device exposes:
 
-- HTTP endpoints: `/`, `/assets`, `/fs`, `/update`, `/recovery`, `/vm/bytecode`,
-  `/vm/capabilities` and `/vm/list`; dashboard and settings work over WebSocket;
+- HTTP endpoints: `/` (SPA, static files served from `/www`), `/api/fs`,
+  `/api/update`, `/recovery` and, when the `script` feature is enabled,
+  `/api/vm/bytecode`, `/api/vm/capabilities` and `/api/vm/list`; dashboard and
+  settings work over WebSocket;
 - a binary WebSocket for device state and commands;
 - a serial setup protocol (`VUESP:PING`, `VUESP:SCAN`, `VUESP:SET`) used by the
   browser flasher to configure Wi-Fi over USB.

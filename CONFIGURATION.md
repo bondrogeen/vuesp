@@ -140,12 +140,12 @@ pio run
 
 | Модуль | Если выключить |
 |---|---|
-| `script` | `src/runner` не компилируется, `/vm/*` отключаются, страница `/script/` и `scriptStudio`-локали исчезают |
+| `script` | `src/runner` не компилируется, `/api/vm/*` отключаются, страница `/script/` и `scriptStudio`-локали исчезают |
 | `modbus` | `src/modbus` не компилируется, `/device/modbus/` исчезает, `modbus`-локаль исчезает |
 | `serial` | `src/serial` не компилируется, страница `/device/serial/`, меню и локаль исчезают |
 | `discovery` | `src/discovery` не компилируется, `DEF_DISCOVERY=0`, карточка Discovery скрывается в настройках |
 | `dashboard` | страница `/dashboard/` и меню исчезают |
-| `storage` | `src/storage` не компилируется, страница `/device/storage/`, меню и локали `storage`/`sd` исчезают; базовый `/fs` остаётся для dashboard и GPIO |
+| `storage` | `src/storage` не компилируется, SD-блок, `/api/sd/*` и локали `sd` исчезают; файловый менеджер LittleFS остаётся — страница `/device/storage/`, локали `storage.*` и `/api/fs` работают всегда |
 
 Файлы физически не удаляются. Модуль просто исключается из сборки и веб-композиции.
 
@@ -252,8 +252,9 @@ hardware:
 
 ### 5.3. Файловый менеджер и SD-карта
 
-Модуль `storage` показывает файловый менеджер: внутреннюю память LittleFS и,
-если включено, SD-карту на аппаратном SPI.
+Модуль `storage` включает SD-карту на аппаратном SPI. Файловый менеджер
+LittleFS — базовая страница (по `web.pages.storage`): его настройка `storage.fs`
+от фичи не зависит и по умолчанию включена.
 
 ```yaml
 features:
@@ -271,17 +272,21 @@ storage:
     # frequency: 4000
 ```
 
-- `fs` — карточка LittleFS; `sd.enabled` — карточка SD-карты;
+- `fs` — карточка LittleFS (работает и без фичи `storage`, по умолчанию `true`);
+  `sd.enabled` — карточка SD-карты (требует `features.storage: true`);
 - `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32, пины `clk`/`cmd`/`d0`);
 - `sd.frequency` — частота SD_MMC в кГц, по умолчанию 4000;
-- при `features.storage: false` не компилируется `src/storage`, исчезают
-  страница, меню и локали `storage`/`sd`;
-- базовый endpoint `/fs` остаётся всегда: его используют загрузка dashboard и
+- `storage.sd.enabled: true` при `features.storage: false` — ошибка конфигурации;
+  при включённой фиче нужно включить хотя бы `storage.fs` или `storage.sd.enabled`;
+- при `features.storage: false` не компилируется `src/storage`, исчезают SD-блок
+  и локали `sd`; файловый менеджер LittleFS остаётся — страница, локали
+  `storage.*` и `/api/fs` работают всегда;
+- базовый endpoint `/api/fs` остаётся всегда: его используют загрузка dashboard и
   файлы GPIO;
-- SD-адаптер берёт состояние из `/sd/info`, поэтому общая структура `Device`
+- SD-адаптер берёт состояние из `/api/sd/info`, поэтому общая структура `Device`
   не меняется;
 - форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32 и SD_MMC кнопка скрыта;
-- drag & drop переносит файлы между внутренней памятью и SD-картой, `/copy`
+- drag & drop переносит файлы между внутренней памятью и SD-картой, `/api/copy`
   копирует каталоги рекурсивно.
 
 ### 6. Сменить уровень логов
@@ -484,7 +489,7 @@ pio run
 bytecodeService.vm().registerFunction(6, tempHandler);
 ```
 
-Проверка: `/vm/capabilities` показывает функцию, редактор подсказывает её,
+Проверка: `/api/vm/capabilities` показывает функцию, редактор подсказывает её,
 скрипт компилируется и запускается.
 
 ### 9.1. Константы скриптов
@@ -740,7 +745,7 @@ vue/json/locales/*.json      # тексты локалей
   иконка `Logs` становится циановой и коротко дёргается; при открытии панели
   индикатор сбрасывается.
 - Количество сохранённых скриптов и число слотов кэша показывается в
-  метриках настроек. Значения берутся из `/vm/capabilities`, fallback — из
+  метриках настроек. Значения берутся из `/api/vm/capabilities`, fallback — из
   `script.maxSavedScripts` и `script.cacheSlots` в YAML.
 - Максимальная длина имени скрипта — 15 символов; вкладки сохраняют
   гибкую ширину, а тулбар использует фиксированную, чтобы заголовок не «прыгал».
@@ -1236,7 +1241,7 @@ VueRouter({
    типизированный build-time снимок YAML.
 3. `useProjectConfig()` — единая точка доступа для Vue-кода:
    `features`, `project`, `web`, `script`, `menu`, `pages`, лимиты.
-4. Runtime-значения устройства (`/vm/capabilities`, `/vm/list`) имеют
+4. Runtime-значения устройства (`/api/vm/capabilities`, `/api/vm/list`) имеют
    приоритет там, где пересекаются с build-time: например,
    `manifest.maxScripts` важнее `SCRIPT_LIMITS.maxSavedScripts`.
 5. Презентационные компоненты получают значения через props от страницы,

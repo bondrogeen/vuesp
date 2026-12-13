@@ -275,10 +275,18 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 **Web**
 - В `default.json` и `protocol.ts` появилась маска включённых модулей; при рассинхроне схемы `WebSocket` пишет одноразовое предупреждение вместо молчаливого пропуска кадров (`compareSchemaMask` + 7 тестов).
 - `vue/src/generated/protocol.ts` намеренно остаётся полным: изоляция веб-модулей — отдельная задача.
+- HTTP API переехал под `/api` (`/api/fs`, `/api/sd/*`, `/api/update`, `/api/vm/*`), WebSocket остался `/esp`; неизвестный `/api/*` отвечает 404 JSON, а не SPA-страницей.
+- Файлы сборки лежат в корне `/www` без каталога `assets`; хешированные js/css отдаются с `Cache-Control: immutable`, `index.html` и `default.json` — `no-store`.
 
 **Чистка**
 - Удалён `features.json`; единственный реестр модулей — `config/modules/*.yaml` (сгенерированное зеркало — `config/modules.generated.json`).
 - `data-schema` компилирует host-код с `-I src`; восстановлен пропущенный `#include "../webserver/webserver.h"` в `src/tasks/tasks.cpp`.
+
+**Сборка и релиз**
+- Файловый менеджер LittleFS стал базой, модуль `storage` теперь означает только SD-карту (`src/storage`, `/api/sd/*`, блок SD); страница `/device/storage/` и `/api/fs` есть всегда.
+- Новые эндпоинты добавляются только под `/api` и больше не требуют правки Vite-прокси (в конфиге две записи: `/esp` и `/api`).
+- `scripts/script.sh` собирает все env из `platformio.ini` (firmware и buildfs для каждого) и падает при ошибке вместо копирования того, что нашлось.
+- CI: frontend на Node 24, `engines.node >=22.18.0` — иначе `default-scripts:check` и `test:script` падают на импорте `.ts`.
 
 ### 6.9.0 (2026-12-13)
 

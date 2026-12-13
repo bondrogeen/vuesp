@@ -49,7 +49,7 @@ ScriptRunner позволяет управлять портами, переме�
 2048 B).
 
 `$name` (например, `$info.firmware`) — переменная данных устройства. Доступные имена
-и их типы приходят из `/vm/capabilities` и подсказок устройства. `$info.date`
+и их типы приходят из `/api/vm/capabilities` и подсказок устройства. `$info.date`
 доступна для записи, остальные поля `info` — только чтение.
 
 ## Работа с портами
@@ -79,7 +79,7 @@ on('btn_c', (gpio, value, count) => {
 
 Список событий и функций генерируется из `vuesp.config.yaml`:
 `src/generated/scriptManifest.h` — C++, `vue/src/generated/scriptManifest.ts` —
-редактор; для запущенного устройства авторитетен `/vm/capabilities`.
+редактор; для запущенного устройства авторитетен `/api/vm/capabilities`.
 
 ## Управляющие конструкции
 
@@ -154,7 +154,7 @@ $s1 = chr(65);
 - `var(id [, value])` — переменная Modbus-профиля (если Modbus включён);
 - `modbus(device, point [, value])` — точка Modbus-профиля (если Modbus включён).
 
-Список функций и их аргументов всегда доступен в `/vm/capabilities`;
+Список функций и их аргументов всегда доступен в `/api/vm/capabilities`;
 описания для подсказок — в `vue/json/suggestions.json` проекта устройства.
 
 ## Примеры скриптов

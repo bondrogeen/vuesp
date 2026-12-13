@@ -17,7 +17,7 @@ Include:
 ### 1. Enable Authentication
 
 In your device settings, enable HTTP Basic Authentication:
-- Applies to all HTTP routes, not only `/update` and `/fs`
+- Applies to all HTTP routes, not only `/api/update` and `/api/fs`
 - Protects against remote firmware modification
 - Required for production deployments
 

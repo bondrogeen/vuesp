@@ -171,10 +171,10 @@ Code blobs
 
 | Метод | Путь | Назначение |
 |---|---|---|
-| GET | `/vm/capabilities` | JSON: VM, лимиты, слоты, функции, события |
-| GET | `/vm/list` | JSON: `[{"name":"boot","state":10}]` |
-| GET | `/vm/bytecode?name=boot` | скачать контейнер (потоково) |
-| POST | `/vm/bytecode?name=boot&request=1&run=1` | загрузить контейнер (тело запроса) |
+| GET | `/api/vm/capabilities` | JSON: VM, лимиты, слоты, функции, события |
+| GET | `/api/vm/list` | JSON: `[{"name":"boot","state":10}]` |
+| GET | `/api/vm/bytecode?name=boot` | скачать контейнер (потоково) |
+| POST | `/api/vm/bytecode?name=boot&request=1&run=1` | загрузить контейнер (тело запроса) |
 
 Загрузка возвращает `202 Accepted` и `requestId`; результат сохранения
 приходит сообщением `KEY_SCRIPTSTATUS`. Тело запроса пишется сразу во временный
@@ -186,7 +186,7 @@ Code blobs
 curl -u admin:admin \
   -H 'Content-Type: application/octet-stream' \
   --data-binary @out.vbc \
-  'http://<device>/vm/bytecode?name=boot&request=1&run=1'
+  'http://<device>/api/vm/bytecode?name=boot&request=1&run=1'
 ```
 
 ## WebSocket
@@ -202,7 +202,7 @@ curl -u admin:admin \
   `errorPc`, `name[16]` (до 15 символов + NUL).
 
 Статус приходит после каждой команды и после завершения HTTP-загрузки;
-`requestId` связывает ответ с загрузкой. Отдельного `/vm/status` нет.
+`requestId` связывает ответ с загрузкой. Отдельного `/api/vm/status` нет.
 
 ## Аргументы событий
 
@@ -302,7 +302,7 @@ on('btn_c', (gpio, value, count) => {
 руками: манифест описывает контракт, а не поведение.
 
 Веб — надмножество всех сборок: генератор всегда включает Modbus-записи.
-На конкретном устройстве авторитетен ответ `/vm/capabilities`.
+На конкретном устройстве авторитетен ответ `/api/vm/capabilities`.
 
 Заполнение RAM/flash — см. актуальный отчёт сборки.
 

@@ -48,7 +48,7 @@ scripts means different variables. `$p` is shared hardware. Local variable
 memory is limited by `script.varPoolBytes` (default 3072 B, minimum 2048 B).
 
 `$name` (for example `$info.firmware`) is a device data variable. Available names and
-types come from `/vm/capabilities` and the device suggestions. `$info.date` is
+types come from `/api/vm/capabilities` and the device suggestions. `$info.date` is
 writable; the other `info` fields are read-only.
 
 ## Working with Ports
@@ -77,7 +77,7 @@ supported. `time` passes `hours, minutes` from the device uptime clock.
 
 The event and function list is generated from `vuesp.config.yaml`:
 `src/generated/scriptManifest.h` is C++, `vue/src/generated/scriptManifest.ts`
-is for the editor; `/vm/capabilities` is authoritative for a running device.
+is for the editor; `/api/vm/capabilities` is authoritative for a running device.
 
 ## Control Structures
 
@@ -151,7 +151,7 @@ Strings are concatenated with `+`. A `$sN` variable holds up to 31 characters.
 - `var(id [, value])` — Modbus profile variable (when Modbus is enabled);
 - `modbus(device, point [, value])` — Modbus profile point (when Modbus is enabled).
 
-The authoritative function/event list is `/vm/capabilities`; hint descriptions
+The authoritative function/event list is `/api/vm/capabilities`; hint descriptions
 live in the device project's `vue/json/suggestions.json`.
 
 ## Example Scripts

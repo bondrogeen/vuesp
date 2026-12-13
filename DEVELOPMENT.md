@@ -130,7 +130,7 @@ npm run screen:install   # once: downloads the Playwright Chromium build
 npm run screen           # all screens, dark theme, English UI
 ```
 
-The command starts a mock device (binary WebSocket protocol + `/fs` endpoints),
+The command starts a mock device (binary WebSocket protocol + `/api/fs` endpoints),
 starts Vite in `screen` mode and captures the main pages:
 
 ```bash
@@ -282,7 +282,7 @@ Example:
 feat(webserver): add authentication to update endpoint
 
 - Implement isAuthenticated() helper
-- Apply to /update, /fs, /recovery endpoints
+- Apply to /api/update, /api/fs, /recovery endpoints
 - Respect settings.authMode flag
 ```
 

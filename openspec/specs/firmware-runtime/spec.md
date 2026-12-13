@@ -60,7 +60,7 @@
 
 ### Requirement: HTTP endpoints and access control
 
-Устройство SHALL отдавать SPA по `/`, статику из `/www`, файловые операции и OTA по `/fs` и `/update`, управление скриптами по `/vm/list`, `/vm/bytecode` и `/vm/capabilities`, recovery-страницу по `/recovery`. При включённой аутентификации все HTTP-маршруты SHALL требовать HTTP Basic credentials.
+Устройство SHALL отдавать SPA по `/`, статику из `/www`, файловые операции по `/api/fs` и OTA по `/api/update`, управление скриптами по `/api/vm/list`, `/api/vm/bytecode` и `/api/vm/capabilities`, recovery-страницу по `/recovery`. При включённой аутентификации все HTTP-маршруты SHALL требовать HTTP Basic credentials. Неизвестные пути под `/api/*` SHALL отвечать `404` с JSON-статусом, а не отдавать SPA.
 
 #### Scenario: Authorization is enforced
 
@@ -77,27 +77,27 @@
 - **WHEN** запрошен `/recovery?force`
 - **THEN** устройство отдаёт встроенную recovery-страницу даже при наличии web UI
 
+#### Scenario: Unknown API path returns 404
+
+- **WHEN** запрошен несуществующий путь под `/api/*`
+- **THEN** устройство отвечает `404` с JSON-статусом, а не отдаёт SPA
+
 ### Requirement: Script HTTP API
 
-Устройство SHALL управлять сохранёнными скриптами только через `/vm/list`,
-`/vm/bytecode` и `/vm/capabilities`. `/vm/bytecode` SHALL принимать VBC1-контейнер,
-сохранять его по имени и при `run=1` запускать; `/vm/list` SHALL возвращать имена
-и состояние, `/vm/capabilities` — функции, события и лимиты.
+Устройство SHALL управлять сохранёнными скриптами только через `/api/vm/list`,
+`/api/vm/bytecode` и `/api/vm/capabilities`. `/api/vm/bytecode` SHALL принимать VBC1-контейнер,
+сохранять его по имени и при `run=1` запускать; `/api/vm/list` SHALL возвращать имена
+и состояние, `/api/vm/capabilities` — функции, события и лимиты.
 
 #### Scenario: Script is uploaded and run
 
-- **WHEN** валидный VBC1-контейнер отправлен на `/vm/bytecode` с именем и `run=1`
+- **WHEN** валидный VBC1-контейнер отправлен на `/api/vm/bytecode` с именем и `run=1`
 - **THEN** устройство сохраняет скрипт и запускает его
 
 #### Scenario: Script capabilities are available
 
-- **WHEN** запрошен `/vm/capabilities`
+- **WHEN** запрошен `/api/vm/capabilities`
 - **THEN** ответ содержит функции, события и лимиты текущей прошивки
-
-#### Scenario: Legacy command endpoint is absent
-
-- **WHEN** запрошен `/cmd`
-- **THEN** устройство не выполняет текстовый скрипт и отвечает как на неизвестный маршрут
 
 ### Requirement: Script data and handlers
 
@@ -124,7 +124,7 @@
 
 ### Requirement: Firmware and filesystem updates
 
-`/update` SHALL принимать образ прошивки и `littlefs.bin`, сообщать прогресс и перезагружать устройство после успешной записи; при ошибке SHALL возвращать ошибку и не нарушать работу текущего образа.
+`/api/update` SHALL принимать образ прошивки и `littlefs.bin`, сообщать прогресс и перезагружать устройство после успешной записи; при ошибке SHALL возвращать ошибку и не нарушать работу текущего образа.
 
 #### Scenario: Successful update reboots
 
