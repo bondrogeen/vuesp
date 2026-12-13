@@ -48,6 +48,12 @@
           "exclude": [
             "discovery/*"
           ]
+        },
+        "protocol": {
+          "file": "src/discovery/protocol/structs.h",
+          "structs": [
+            "Discovery"
+          ]
         }
       },
       "web": {}
@@ -115,6 +121,17 @@
         },
         "defines": {
           "VUESP_MODBUS": 1
+        },
+        "protocol": {
+          "file": "src/modbus/protocol.h",
+          "structs": [
+            "ModbusDevice",
+            "ModbusPoint",
+            "ModbusProfile",
+            "ModbusBank",
+            "ModbusRaw",
+            "Modbus"
+          ]
         }
       },
       "web": {
@@ -148,6 +165,13 @@
         "srcFilter": {
           "exclude": [
             "runner/*"
+          ]
+        },
+        "protocol": {
+          "file": "src/runner/protocol.h",
+          "structs": [
+            "ScriptCmd",
+            "ScriptStatus"
           ]
         }
       },
@@ -189,6 +213,12 @@
           "exclude": [
             "serial/*"
           ]
+        },
+        "protocol": {
+          "file": "src/serial/protocol.h",
+          "structs": [
+            "SerialPort"
+          ]
         }
       },
       "web": {
@@ -203,12 +233,12 @@
     {
       "id": "storage",
       "label": {
-        "ru": "Файловый менеджер",
-        "en": "File manager"
+        "ru": "SD-карта",
+        "en": "SD card"
       },
       "description": {
-        "ru": "Просмотр, загрузка и удаление файлов LittleFS и SD-карты.",
-        "en": "Browse, upload and delete LittleFS and SD card files."
+        "ru": "Дополнительная SD-карта. Файловый менеджер LittleFS работает всегда.",
+        "en": "Optional SD card. The LittleFS file manager is always available."
       },
       "category": "integration",
       "default": true,
@@ -226,11 +256,7 @@
         }
       },
       "web": {
-        "servicePages": [
-          "storage"
-        ],
         "locales": [
-          "storage",
           "sd"
         ]
       }

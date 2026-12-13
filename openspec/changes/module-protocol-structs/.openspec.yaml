@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-13
+skip_specs: true
+goal: Modules own their protocol structs; disabled modules leave no structs in
+  C++, protocol.ts or default.json

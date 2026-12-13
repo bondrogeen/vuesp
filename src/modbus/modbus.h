@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "../const/protocol.h"
+#include "protocol.h"
 #include "../generated/modbusMapConfig.h"
 
 #define MODBUS_DEFAULT_TX_PIN MODBUS_MAP_DEFAULT_TX

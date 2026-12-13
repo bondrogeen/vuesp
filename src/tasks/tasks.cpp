@@ -5,6 +5,7 @@
 #include "../diag/diag.h"
 #include "../utils/log.h"
 #include "../utils/text.h"
+#include "../webserver/webserver.h"
 
 uint8_t tasks[KEY_END];
 

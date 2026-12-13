@@ -19,7 +19,7 @@
 
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const requireFromWeb = createRequire(new URL('../../vue/package.json', import.meta.url));
@@ -53,7 +53,7 @@ const FUNCTION_RETURNS = ['int', 'uint', 'float', 'string', 'array', 'none', 'an
 
 const SERVICE_PAGE_COMPONENTS = {
   settings: { name: 'ServiceSettings', from: '@/components/service/ServiceSettings.vue' },
-  storage: { name: 'ServiceStorage', from: '@/components/service/ServiceStorage.vue', requires: 'storage' },
+  storage: { name: 'ServiceStorage', from: '@/components/service/ServiceStorage.vue' },
   gpio: { name: 'ServiceGPIO', from: '@/components/service/ServiceGPIO.vue' },
   modbus: { name: 'ServiceModbus', from: '@/components/service/ServiceModbus.vue', requires: 'modbus' },
   serial: { name: 'ServiceSerial', from: '@/components/service/ServiceSerial.vue', requires: 'serial' },
@@ -149,6 +149,25 @@ const loadModules = () => {
         fail(`config/modules/${file}: firmware.srcFilter.exclude must be an array of strings`);
       }
     }
+    if (module.firmware?.protocol !== undefined) {
+      const protocol = module.firmware.protocol;
+      if (!protocol || typeof protocol !== 'object' || Array.isArray(protocol)) {
+        fail(`config/modules/${file}: firmware.protocol must be an object`);
+      } else {
+        if (typeof protocol.file !== 'string' || protocol.file.length === 0) {
+          fail(`config/modules/${file}: firmware.protocol.file is required`);
+        } else if (!protocol.file.startsWith('src/')) {
+          fail(`config/modules/${file}: firmware.protocol.file must start with "src/" (got "${protocol.file}")`);
+        } else if (!existsSync(join(root, protocol.file))) {
+          fail(`config/modules/${file}: firmware.protocol.file "${protocol.file}" does not exist`);
+        }
+        if (!Array.isArray(protocol.structs) || protocol.structs.length === 0) {
+          fail(`config/modules/${file}: firmware.protocol.structs must be a non-empty array`);
+        } else if (protocol.structs.some((item) => typeof item !== 'string' || item.length === 0)) {
+          fail(`config/modules/${file}: firmware.protocol.structs must be an array of non-empty strings`);
+        }
+      }
+    }
     if (module.web?.pages !== undefined && !Array.isArray(module.web.pages)) {
       fail(`config/modules/${file}: web.pages must be an array`);
     }
@@ -163,6 +182,19 @@ const loadModules = () => {
     }
     if (result[module.id]) fail(`config/modules/${file}: duplicate module id "${module.id}"`);
     result[module.id] = module;
+  }
+  const structOwners = {};
+  for (const [id, module] of Object.entries(result)) {
+    const structs = module.firmware?.protocol?.structs;
+    if (!Array.isArray(structs)) continue;
+    for (const name of structs) {
+      if (typeof name !== 'string' || name.length === 0) continue;
+      if (structOwners[name] !== undefined) {
+        fail(`config/modules: protocol struct "${name}" is declared by both "${structOwners[name]}" and "${id}"`);
+      } else {
+        structOwners[name] = id;
+      }
+    }
   }
   return result;
 };
@@ -367,9 +399,12 @@ for (const id of FEATURES) {
 
 const rawStorage = config.storage ?? {};
 const storage = {
-  fs: features.storage && boolean(rawStorage.fs, true, 'storage.fs'),
+  fs: boolean(rawStorage.fs, true, 'storage.fs'),
   sd: { enabled: false, bus: 'spi', cs: 0, clk: 0, cmd: 0, d0: 0, frequency: 4000 },
 };
+if (!features.storage && rawStorage.sd?.enabled === true) {
+  fail('storage.sd.enabled requires features.storage: true');
+}
 if (features.storage) {
   const rawSd = rawStorage.sd ?? {};
   storage.sd.enabled = boolean(rawSd.enabled, false, 'storage.sd.enabled');
@@ -672,7 +707,7 @@ if (menuAuto) {
   if (features.dashboard) addMenu({ name: 'menu.dashboard', icon: 'dashboard', path: '/dashboard/' });
   if (features.script) addMenu({ name: 'menu.script', icon: 'script', path: '/script/' });
   if (pages.settings) addMenu({ name: 'menu.settings', icon: 'settings', path: '/device/settings/' });
-  if (features.storage && pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
+  if (pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
   if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
   if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });
 }
@@ -1194,6 +1229,20 @@ const renderGpioConfig = () => {
   return lines.join('\n');
 };
 
+const renderProtocolModulesHeader = () => {
+  const lines = [
+    '// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.',
+    '// Run: node scripts/generators/config.mjs',
+    '#pragma once',
+  ];
+  for (const id of FEATURES.filter((item) => features[item]).sort()) {
+    const file = MODULES[id]?.firmware?.protocol?.file;
+    if (typeof file !== 'string' || file.length === 0) continue;
+    lines.push(`#include "${posix.relative('src/generated', file)}"`);
+  }
+  return `${lines.join('\n')}\n`;
+};
+
 const renderPlatformioIni = () => {
   const filters = ['+<*>', '-<tests/*>', ...disabledSrcExcludes.map((pattern) => `-<${pattern}>`)];
   return `; AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.\n; Run: node scripts/generators/config.mjs\n\n[common]\nfirmware_version = '{${project.firmwareMajor}, ${project.firmwareMinor}, ${project.firmwarePatch}}'\ndevice_name = '${JSON.stringify(project.deviceName)}'\n\n[platformio]\ndefault_envs = ${project.board}\n\n[env]\nbuild_src_filter = ${filters.join(' ')}\n`;
@@ -1581,6 +1630,7 @@ writeOrCheck('vue/src/generated/pages.json', renderPagesJson());
 writeOrCheck('vue/src/generated/localeSections.json', renderLocaleSections());
 writeOrCheck('vue/src/generated/dashboardTypes.json', `${JSON.stringify({ types: dashboardCards }, null, 2)}\n`);
 writeOrCheck('src/generated/gpioConfig.h', renderGpioConfig());
+writeOrCheck('src/generated/protocol.modules.h', renderProtocolModulesHeader());
 writeOrCheck('platformio.generated.ini', renderPlatformioIni());
 writeOrCheck('config/project.resolved.json', `${JSON.stringify(resolved, null, 2)}\n`);
 writeOrCheck('config/modules.generated.json', `${JSON.stringify({
