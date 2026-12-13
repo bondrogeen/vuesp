@@ -41,8 +41,23 @@
 #ifndef VUESP_STORAGE_SD
 #define VUESP_STORAGE_SD 0
 #endif
+#ifndef VUESP_SD_MMC
+#define VUESP_SD_MMC 0
+#endif
 #ifndef VUESP_SD_CS
 #define VUESP_SD_CS 0
+#endif
+#ifndef VUESP_SD_CLK
+#define VUESP_SD_CLK 0
+#endif
+#ifndef VUESP_SD_CMD
+#define VUESP_SD_CMD 0
+#endif
+#ifndef VUESP_SD_D0
+#define VUESP_SD_D0 0
+#endif
+#ifndef VUESP_SD_FREQ
+#define VUESP_SD_FREQ 4000
 #endif
 #ifndef VUESP_STORAGE_SD_FORMAT
 #define VUESP_STORAGE_SD_FORMAT 0

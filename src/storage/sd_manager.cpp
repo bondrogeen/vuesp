@@ -1,10 +1,18 @@
 #include "./sd_manager.h"
 
-#include <SD.h>
-#include <SPI.h>
-
 #include "../const/features.h"
 #include "../files/storage.h"
+
+#if defined(ESP8266)
+#include <SDFS.h>
+#else
+#include <SD.h>
+#include <SPI.h>
+#endif
+
+#if VUESP_STORAGE_SD && VUESP_SD_MMC
+#include <SD_MMC.h>
+#endif
 
 #if VUESP_STORAGE_SD
 
@@ -14,13 +22,16 @@ bool mounted = false;
 
 bool mount() {
   if (mounted) return true;
-#if defined(ESP8266)
+#if VUESP_SD_MMC
+  SD_MMC.setPins((uint8_t)VUESP_SD_CLK, (uint8_t)VUESP_SD_CMD, (uint8_t)VUESP_SD_D0);
+  mounted = SD_MMC.begin("/sdm", true, false, (uint32_t)VUESP_SD_FREQ * 1000);
+#elif defined(ESP8266)
   mounted = SD.begin((uint8_t)VUESP_SD_CS, SD_SCK_MHZ(4));
 #else
-  mounted = SD.begin((uint8_t)VUESP_SD_CS, SPI, 4000000);
+  mounted = SD.begin((uint8_t)VUESP_SD_CS, SPI, (uint32_t)VUESP_SD_FREQ * 1000);
 #endif
 #if VUESP_LOG_LEVEL >= 2
-  Serial.printf("[sd] mount cs=%u: %s\n", (unsigned)VUESP_SD_CS, mounted ? "ok" : "failed");
+  Serial.printf("[sd] mount %s: %s\n", VUESP_SD_MMC ? "mmc" : "spi", mounted ? "ok" : "failed");
 #endif
   return mounted;
 }
@@ -52,7 +63,9 @@ bool sdReady() {
 }
 
 fs::FS& sdFs() {
-#if defined(ESP8266)
+#if VUESP_SD_MMC
+  return SD_MMC;
+#elif defined(ESP8266)
   return SDFS;
 #else
   return SD;
@@ -65,7 +78,10 @@ bool sdInfo(uint64_t& total, uint64_t& used) {
 
   total = 0;
   used = 0;
-#if defined(ESP8266)
+#if VUESP_SD_MMC
+  total = SD_MMC.totalBytes();
+  used = SD_MMC.usedBytes();
+#elif defined(ESP8266)
   fs::FSInfo64 info;
   if (SDFS.info64(info) && info.usedBytes <= info.totalBytes) {
     total = info.totalBytes;

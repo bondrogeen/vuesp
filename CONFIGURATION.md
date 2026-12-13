@@ -263,18 +263,24 @@ storage:
   fs: true
   sd:
     enabled: true
-    cs: 4
+    bus: spi        # spi | mmc (SD_MMC, только ESP32)
+    cs: 4           # для spi
+    # clk: 14       # для mmc
+    # cmd: 15
+    # d0: 2
+    # frequency: 4000
 ```
 
-- `fs` — карточка LittleFS; `sd.enabled` — карточка SD-карты, `sd.cs` обязателен
-  при включении;
+- `fs` — карточка LittleFS; `sd.enabled` — карточка SD-карты;
+- `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32, пины `clk`/`cmd`/`d0`);
+- `sd.frequency` — частота SD_MMC в кГц, по умолчанию 4000;
 - при `features.storage: false` не компилируется `src/storage`, исчезают
   страница, меню и локали `storage`/`sd`;
 - базовый endpoint `/fs` остаётся всегда: его используют загрузка dashboard и
   файлы GPIO;
 - SD-адаптер берёт состояние из `/sd/info`, поэтому общая структура `Device`
   не меняется;
-- форматирование SD доступно на ESP8266 (SdFat); на ESP32 кнопка скрыта;
+- форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32 и SD_MMC кнопка скрыта;
 - drag & drop переносит файлы между внутренней памятью и SD-картой, `/copy`
   копирует каталоги рекурсивно.
 

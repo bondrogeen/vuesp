@@ -52,10 +52,16 @@ hardware:
 storage:
   # Show the LittleFS card in the file manager.
   fs: true
-  # Optional SD card on the hardware SPI bus.
+  # Optional SD card: SPI (CS) or SD_MMC 1-bit (CLK/CMD/D0, ESP32 only).
   sd:
     enabled: false
+    bus: spi
     # cs: 4
+    # bus: mmc
+    # clk: 14
+    # cmd: 15
+    # d0: 2
+    # frequency: 4000
 
 network:
   wifi:

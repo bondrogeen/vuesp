@@ -173,7 +173,13 @@ export const createSdAdapter = (): IStorageAdapter => {
     download,
     confirmRemove: (_path, file) => (file.isDir ? 'storage.deleteDir' : 'sd.delete'),
     init(api: IStorageBrowserApi) {
-      void api.refresh();
+      const attempt = async (count: number) => {
+        await api.refresh();
+        if (!ready.value && count < 4) {
+          window.setTimeout(() => void attempt(count + 1), 1000);
+        }
+      };
+      void attempt(0);
     },
   };
 };

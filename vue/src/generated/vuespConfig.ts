@@ -95,7 +95,12 @@ export const VUESP_CONFIG = {
     "fs": true,
     "sd": {
       "enabled": false,
-      "cs": 0
+      "bus": "spi",
+      "cs": 0,
+      "clk": 0,
+      "cmd": 0,
+      "d0": 0,
+      "frequency": 4000
     }
   },
   "script": {

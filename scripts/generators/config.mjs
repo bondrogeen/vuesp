@@ -368,13 +368,30 @@ for (const id of FEATURES) {
 const rawStorage = config.storage ?? {};
 const storage = {
   fs: features.storage && boolean(rawStorage.fs, true, 'storage.fs'),
-  sd: { enabled: false, cs: 0 },
+  sd: { enabled: false, bus: 'spi', cs: 0, clk: 0, cmd: 0, d0: 0, frequency: 4000 },
 };
 if (features.storage) {
   const rawSd = rawStorage.sd ?? {};
   storage.sd.enabled = boolean(rawSd.enabled, false, 'storage.sd.enabled');
   if (storage.sd.enabled) {
-    storage.sd.cs = integer(rawSd.cs, 0, 'storage.sd.cs', 0, 48);
+    const bus = optionalString(rawSd.bus, 'spi', 'storage.sd.bus');
+    if (!['spi', 'mmc'].includes(bus)) fail('storage.sd.bus: expected "spi" or "mmc"');
+    storage.sd.bus = bus;
+
+    if (bus === 'spi') {
+      storage.sd.cs = integer(rawSd.cs, 0, 'storage.sd.cs', 0, 48);
+    } else {
+      if (project.board !== 'esp32' && project.board !== 'pico32' && project.board !== 'esp32-c3-devkitm-1') {
+        fail('storage.sd.bus: "mmc" is supported only on ESP32 boards');
+      }
+      for (const pin of ['clk', 'cmd', 'd0']) {
+        if (rawSd[pin] === undefined) fail(`storage.sd.${pin} is required when storage.sd.bus is "mmc"`);
+      }
+      storage.sd.clk = integer(rawSd.clk, 0, 'storage.sd.clk', 0, 48);
+      storage.sd.cmd = integer(rawSd.cmd, 0, 'storage.sd.cmd', 0, 48);
+      storage.sd.d0 = integer(rawSd.d0, 0, 'storage.sd.d0', 0, 48);
+      storage.sd.frequency = integer(rawSd.frequency, 4000, 'storage.sd.frequency', 400, 40000);
+    }
   }
 }
 if (features.storage && !storage.fs && !storage.sd.enabled) {
@@ -699,11 +716,26 @@ const storageMacros = [
   `#ifndef VUESP_STORAGE_SD`,
   `#define VUESP_STORAGE_SD ${storage.sd.enabled ? 1 : 0}`,
   `#endif`,
+  `#ifndef VUESP_SD_MMC`,
+  `#define VUESP_SD_MMC ${storage.sd.bus === 'mmc' ? 1 : 0}`,
+  `#endif`,
   `#ifndef VUESP_SD_CS`,
   `#define VUESP_SD_CS ${storage.sd.cs}`,
   `#endif`,
+  `#ifndef VUESP_SD_CLK`,
+  `#define VUESP_SD_CLK ${storage.sd.clk}`,
+  `#endif`,
+  `#ifndef VUESP_SD_CMD`,
+  `#define VUESP_SD_CMD ${storage.sd.cmd}`,
+  `#endif`,
+  `#ifndef VUESP_SD_D0`,
+  `#define VUESP_SD_D0 ${storage.sd.d0}`,
+  `#endif`,
+  `#ifndef VUESP_SD_FREQ`,
+  `#define VUESP_SD_FREQ ${storage.sd.frequency}`,
+  `#endif`,
   `#ifndef VUESP_STORAGE_SD_FORMAT`,
-  `#define VUESP_STORAGE_SD_FORMAT ${storage.sd.enabled && project.board === 'esp8266' ? 1 : 0}`,
+  `#define VUESP_STORAGE_SD_FORMAT ${storage.sd.enabled && storage.sd.bus === 'spi' && project.board === 'esp8266' ? 1 : 0}`,
   `#endif`,
 ].join('\n');
 
@@ -1300,7 +1332,17 @@ const renderSchema = () => {
             title: 'SD-карта',
             properties: {
               enabled: { type: 'boolean', default: false, title: 'SD-карта' },
-              cs: { type: 'integer', minimum: 0, maximum: 48, title: 'CS GPIO' },
+              bus: {
+                enum: ['spi', 'mmc'],
+                default: 'spi',
+                enumDescriptions: ['SPI (CS + общая SPI-шина)', 'SD_MMC 1-bit (CLK/CMD/D0, только ESP32)'],
+                title: 'Шина карты',
+              },
+              cs: { type: 'integer', minimum: 0, maximum: 48, title: 'CS GPIO (SPI)' },
+              clk: { type: 'integer', minimum: 0, maximum: 48, title: 'CLK GPIO (SD_MMC)' },
+              cmd: { type: 'integer', minimum: 0, maximum: 48, title: 'CMD GPIO (SD_MMC)' },
+              d0: { type: 'integer', minimum: 0, maximum: 48, title: 'D0 GPIO (SD_MMC)' },
+              frequency: { type: 'integer', minimum: 400, maximum: 40000, default: 4000, title: 'Частота, кГц' },
             },
             additionalProperties: false,
           },
