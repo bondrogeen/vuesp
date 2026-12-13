@@ -3,6 +3,8 @@ import type { TStorageSource } from 'vuesp-components/storage';
 import { onUnmounted } from 'vue';
 import { useFetch } from '@vueuse/core';
 
+import { API } from '@/utils/const';
+
 export const STORAGE_DRAG_MIME = 'application/x-vuesp-storage';
 export const STORAGE_RELOAD_EVENT = 'vuesp:storage-reload';
 
@@ -31,6 +33,6 @@ export const copyStorage = async (drag: IStorageDrag, target: { source: TStorage
     file: drag.path,
     dir: target.dir,
   });
-  const { data } = await useFetch(`/copy?${query.toString()}`).post().json();
+  const { data } = await useFetch(`${API}/copy?${query.toString()}`).post().json();
   return Boolean(data.value?.state);
 };

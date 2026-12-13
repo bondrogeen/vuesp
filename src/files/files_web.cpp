@@ -16,8 +16,14 @@ void onFsRequest(AsyncWebServerRequest* request) {
   const uint8_t method = request->method();
   if (request->hasParam("file")) {
     const AsyncWebParameter* p = request->getParam("file");
-    if (method == HTTP_GET)
-      if (LittleFS.exists(p->value())) return request->send(LittleFS, p->value(), String(), true);
+    if (method == HTTP_GET) {
+      File file = LittleFS.open(p->value(), "r");
+      if (file && !file.isDirectory()) {
+        file.close();
+        return request->send(LittleFS, p->value(), String(), true);
+      }
+      if (file) file.close();
+    }
     if (method == HTTP_DELETE) {
       const String target = p->value();
       if (LittleFS.exists(target)) {

@@ -154,8 +154,8 @@
         "storage": {
           "type": "boolean",
           "default": true,
-          "title": "Файловый менеджер",
-          "description": "Просмотр, загрузка и удаление файлов LittleFS и SD-карты.",
+          "title": "SD-карта",
+          "description": "Дополнительная SD-карта. Файловый менеджер LittleFS работает всегда.",
           "x-vuesp": {
             "category": "integration",
             "removable": true,

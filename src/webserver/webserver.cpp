@@ -4,7 +4,7 @@
 #include "../files/files_web.h"
 #include "../tasks/tasks.h"
 #include "../utils/log.h"
-#if VUESP_STORAGE && VUESP_STORAGE_SD
+#if VUESP_STORAGE_SD
 #include "../storage/storage_web.h"
 #endif
 #if VUESP_SCRIPT
@@ -197,20 +197,19 @@ void onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client, AwsEventTyp
 }
 
 void onReqUpdate(AsyncWebServerRequest* request) {
-  uint8_t isReboot = !Update.hasError();
+  // A POST without a file body never starts Update: hasError() is false, but nothing
+  // was written. Only treat the upload as successful when data actually arrived.
+  const bool ok = !Update.hasError() && progress.size > 0;
 #if VUESP_LOG_LEVEL >= 1
-  VUESP_LOG(1, "[ota] result: %s, bytes=%u\n", isReboot ? "ok" : "error", (unsigned)progress.size);
+  VUESP_LOG(1, "[ota] result: %s, bytes=%u\n", ok ? "ok" : "error", (unsigned)progress.size);
 #endif
-  AsyncWebServerResponse* response = request->beginResponse(200, RES_TYPE_JSON, status(isReboot));
+  AsyncWebServerResponse* response = request->beginResponse(200, RES_TYPE_JSON, status(ok ? 1 : 0));
   response->addHeader("Connection", "close");
   request->send(response);
-  tasks[KEY_REBOOT] = true;
+  if (ok) tasks[KEY_REBOOT] = true;
 }
 
 void onUpdate(AsyncWebServerRequest* request, String filename, size_t index, uint8_t* data, size_t len, bool final) {
-  progress.size += len;
-  progress.status = !index ? 1 : 2;
-
   if (!index) {
     progress.size = 0;
     progress.length = request->contentLength();
@@ -229,6 +228,9 @@ void onUpdate(AsyncWebServerRequest* request, String filename, size_t index, uin
               (unsigned)request->contentLength());
 #endif
   }
+
+  progress.size += len;
+  progress.status = !index ? 1 : 2;
 
   if (!Update.hasError()) {
     size_t written = Update.write(data, len);
@@ -281,31 +283,86 @@ void onRedirectHome(AsyncWebServerRequest* request) {
   request->redirect("/");
 }
 
+// Hashed Vite build files (<name><hash>.js|css) are content-addressed: they can be cached
+// forever. LittleFS keeps them gzip-compressed, so the handler serves the .gz variant with
+// Content-Encoding. No directory split and no regex matcher (std::regex is too large for
+// ESP8266). Everything else falls through to the no-store static handler.
+class CachedAssetHandler : public AsyncWebHandler {
+ public:
+  bool canHandle(AsyncWebServerRequest* request) const override {
+    if (request->method() != HTTP_GET) return false;
+    const String url = request->url();
+    return url.endsWith(".js") || url.endsWith(".css");
+  }
+
+  void handleRequest(AsyncWebServerRequest* request) override {
+    const String url = request->url();
+    const char* type = url.endsWith(".js") ? "application/javascript" : "text/css";
+    const String plain = String("/www") + url;
+    const String packed = plain + ".gz";
+
+    if (LittleFS.exists(packed)) {
+      AsyncWebServerResponse* response = request->beginResponse(LittleFS, packed, type);
+      response->addHeader("Content-Encoding", "gzip");
+      response->addHeader("Cache-Control", "public, max-age=31536000, immutable");
+      request->send(response);
+      return;
+    }
+    if (LittleFS.exists(plain)) {
+      AsyncWebServerResponse* response = request->beginResponse(LittleFS, plain, type);
+      response->addHeader("Cache-Control", "public, max-age=31536000, immutable");
+      request->send(response);
+      return;
+    }
+    request->send(404);
+  }
+};
+
+// Unknown /api/* paths are a client error, not SPA navigation.
+class ApiNotFoundHandler : public AsyncWebHandler {
+ public:
+  bool canHandle(AsyncWebServerRequest* request) const override {
+    const String url = request->url();
+    return url == "/api" || url.startsWith("/api/");
+  }
+  void handleRequest(AsyncWebServerRequest* request) override {
+    request->send(404, RES_TYPE_JSON, status(0));
+  }
+};
+
 void setupServer() {
 
   ws.onEvent(onWsEvent);
   server.addHandler(&ws);
 
   server.on("/", HTTP_GET, onRoot);
-  server.serveStatic("/assets/", LittleFS, "/www/assets/").setCacheControl("public, max-age=31536000, immutable");
+  // Content-addressed build files get an immutable cache; index.html and default.json keep
+  // no-store through the static handler below.
+  static CachedAssetHandler cachedAssets;
+  server.addHandler(&cachedAssets);
   server.serveStatic("/", LittleFS, "/www/").setCacheControl("no-store");
 
-  server.on("/fs", HTTP_ANY, onFsRequest, onFsUpload);
-#if VUESP_STORAGE && VUESP_STORAGE_SD
-  server.on("/sd/info", HTTP_GET, onSdInfo);
-  server.on("/sd/list", HTTP_GET, onSdList);
-  server.on("/sd/mkdir", HTTP_POST, onSdMkdir);
-  server.on("/sd/rename", HTTP_POST, onSdRename);
-  server.on("/sd/format", HTTP_POST, onSdFormat);
-  server.on("/sd", HTTP_ANY, onSdRequest, onSdUpload);
-  server.on("/copy", HTTP_ANY, onCopyFile);
+  server.on("/api/fs", HTTP_ANY, onFsRequest, onFsUpload);
+#if VUESP_STORAGE_SD
+  server.on("/api/sd/info", HTTP_GET, onSdInfo);
+  server.on("/api/sd/list", HTTP_GET, onSdList);
+  server.on("/api/sd/mkdir", HTTP_POST, onSdMkdir);
+  server.on("/api/sd/rename", HTTP_POST, onSdRename);
+  server.on("/api/sd/format", HTTP_POST, onSdFormat);
+  server.on("/api/sd", HTTP_ANY, onSdRequest, onSdUpload);
+  server.on("/api/copy", HTTP_ANY, onCopyFile);
 #endif
-  server.on("/update", HTTP_POST, onReqUpdate, onUpdate);
+  server.on("/api/update", HTTP_POST, onReqUpdate, onUpdate);
   server.on("/recovery", HTTP_GET, onRecovery);
 
 #if VUESP_SCRIPT
   setupBytecodeHttp(server);
 #endif
+
+  // Unknown /api/* paths are a client error, not SPA navigation: this handler sits
+  // after every API route and before the wildcard SPA fallback.
+  static ApiNotFoundHandler apiNotFound;
+  server.addHandler(&apiNotFound);
 
   server.on("*", HTTP_ANY, onRoot);
 

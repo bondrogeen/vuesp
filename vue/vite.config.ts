@@ -123,10 +123,11 @@ export default defineConfig(({ mode }) => {
           // Firmware ships a single JS file from SPIFFS (scripts/compress.mjs); the demo build is
           // served over HTTP and keeps `@/demo/runtime` (guarded by MODE === 'demo' in main.ts)
           // plus the routes as separate chunks.
+          // Files go to the output root: each LittleFS directory costs 16 KB of metadata blocks.
           inlineDynamicImports: mode !== 'demo',
-          entryFileNames: `assets/[name][hash].js`,
-          chunkFileNames: `assets/[name][hash].js`,
-          assetFileNames: `assets/[name][hash].[ext]`,
+          entryFileNames: `[name][hash].js`,
+          chunkFileNames: `[name][hash].js`,
+          assetFileNames: `[name][hash].[ext]`,
         },
       },
     },
@@ -157,27 +158,7 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           headers: authHeader ? { Authorization: authHeader } : undefined,
         },
-        '/fs': {
-          target: `http://${ip}`,
-          changeOrigin: true,
-          headers: authHeader ? { Authorization: authHeader } : undefined,
-        },
-        '/sd': {
-          target: `http://${ip}`,
-          changeOrigin: true,
-          headers: authHeader ? { Authorization: authHeader } : undefined,
-        },
-        '/copy': {
-          target: `http://${ip}`,
-          changeOrigin: true,
-          headers: authHeader ? { Authorization: authHeader } : undefined,
-        },
-        '/update': {
-          target: `http://${ip}`,
-          changeOrigin: true,
-          headers: authHeader ? { Authorization: authHeader } : undefined,
-        },
-        '/vm': {
+        '/api': {
           target: `http://${ip}`,
           changeOrigin: true,
           headers: authHeader ? { Authorization: authHeader } : undefined,

@@ -249,10 +249,10 @@ static void onBytecodeList(AsyncWebServerRequest* request) {
 }  // namespace
 
 void setupBytecodeHttp(AsyncWebServer& server) {
-  server.on("/vm/bytecode", HTTP_POST, onBytecodePost, nullptr, onBytecodeBody);
-  server.on("/vm/bytecode", HTTP_GET, onBytecodeGet);
-  server.on("/vm/capabilities", HTTP_GET, onBytecodeCapabilities);
-  server.on("/vm/list", HTTP_GET, onBytecodeList);
+  server.on("/api/vm/bytecode", HTTP_POST, onBytecodePost, nullptr, onBytecodeBody);
+  server.on("/api/vm/bytecode", HTTP_GET, onBytecodeGet);
+  server.on("/api/vm/capabilities", HTTP_GET, onBytecodeCapabilities);
+  server.on("/api/vm/list", HTTP_GET, onBytecodeList);
 }
 
 #endif

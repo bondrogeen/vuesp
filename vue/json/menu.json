@@ -5,16 +5,6 @@
     "path": "/"
   },
   {
-    "name": "menu.dashboard",
-    "icon": "dashboard",
-    "path": "/dashboard/"
-  },
-  {
-    "name": "menu.script",
-    "icon": "script",
-    "path": "/script/"
-  },
-  {
     "name": "menu.settings",
     "icon": "settings",
     "path": "/device/settings/"

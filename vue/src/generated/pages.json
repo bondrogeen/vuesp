@@ -1,3 +1,6 @@
 {
-  "disabled": []
+  "disabled": [
+    "src/pages/dashboard/**",
+    "src/pages/script/**"
+  ]
 }

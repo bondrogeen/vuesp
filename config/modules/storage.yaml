@@ -2,12 +2,12 @@ id: storage
 version: 1
 
 label:
-  ru: Файловый менеджер
-  en: File manager
+  ru: SD-карта
+  en: SD card
 
 description:
-  ru: Просмотр, загрузка и удаление файлов LittleFS и SD-карты.
-  en: Browse, upload and delete LittleFS and SD card files.
+  ru: Дополнительная SD-карта. Файловый менеджер LittleFS работает всегда.
+  en: Optional SD card. The LittleFS file manager is always available.
 
 category: integration
 default: true
@@ -21,8 +21,5 @@ firmware:
       - storage/*
 
 web:
-  servicePages:
-    - storage
   locales:
-    - storage
     - sd

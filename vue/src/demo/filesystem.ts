@@ -70,12 +70,9 @@ const createInitialTree = (): Record<string, IDemoFileEntry[]> => ({
 		file('device.json', 1536),
 	],
 	'/www': [
-		dir('assets'),
 		file('index.html.gz', 1352),
 		file('default.json.gz', 5383),
 		file('favicon.ico', 1150),
-	],
-	'/www/assets': [
 		file('index.a1b2c3.js.gz', 286720),
 		file('style.d4e5f6.css.gz', 42118),
 	],

@@ -11,15 +11,15 @@
 namespace vuesp {
 namespace bytecode {
 
-// /vm/capabilities and /vm/list are formatted into caller-owned buffers. Both
-// documents are small and bounded, so String concatenation only bought heap
-// reallocations and fragmentation on ESP8266 (F9).
+// /api/vm/capabilities and /api/vm/list are formatted into caller-owned
+// buffers. Both documents are small and bounded, so String concatenation only
+// bought heap reallocations and fragmentation on ESP8266 (F9).
 //
-// Worst case for /vm/capabilities: 292 bytes of fixed text (3-5 digit limits),
-// a function entry takes 55 bytes plus its name, an event entry 33 bytes plus
-// its name. The generated manifest keeps names short; the 72/48 bytes per entry
-// leave room for names up to 17/15 chars. Current manifest: 728 of 968 bytes,
-// 938 bytes if every number and name hits that bound.
+// Worst case for /api/vm/capabilities: 292 bytes of fixed text (3-5 digit
+// limits), a function entry takes 55 bytes plus its name, an event entry 33
+// bytes plus its name. The generated manifest keeps names short; the 72/48
+// bytes per entry leave room for names up to 17/15 chars. Current manifest:
+// 728 of 968 bytes, 938 bytes if every number and name hits that bound.
 static constexpr size_t kCapabilitiesJsonBytes =
     320 + (size_t)kScriptFunctionCount * 72 + (size_t)kScriptEventCount * 48;
 
@@ -29,7 +29,7 @@ static constexpr size_t kCapabilitiesJsonBytes =
 static constexpr size_t kListJsonBytes =
     8 + (size_t)kPackMaxEntries * (kPackNameLen + 24);
 
-// One script as listed by /vm/list; the name is already decoded to text.
+// One script as listed by /api/vm/list; the name is already decoded to text.
 struct ScriptListEntry {
   char name[kPackNameLen + 1];
   uint8_t state;

@@ -6,6 +6,7 @@ import { useFetch } from '@vueuse/core';
 import { createDownloadLink } from 'vuesp-components/helpers';
 
 import { useLocale } from '@/composables/useLocale';
+import { API } from '@/utils/const';
 
 import { dirPath, filePath } from './paths';
 import { buildUpload } from './upload';
@@ -34,7 +35,7 @@ export const createSdAdapter = (): IStorageAdapter => {
   const disabledMessage = computed(() => $t('sd.removed'));
 
   const info = async () => {
-    const { data } = await useFetch('/sd/info', { cache: 'no-store' }).get().json();
+    const { data } = await useFetch(`${API}/sd/info`, { cache: 'no-store' }).get().json();
     const value = data.value as ISdInfo | null;
     ready.value = Boolean(value?.state && value.ready);
     total.value = value?.total ?? 0;
@@ -54,7 +55,7 @@ export const createSdAdapter = (): IStorageAdapter => {
     await info();
     if (!ready.value) return;
 
-    const { data } = await useFetch(`/sd/list?path=${encodeURIComponent(dirPath(path))}`, {
+    const { data } = await useFetch(`${API}/sd/list?path=${encodeURIComponent(dirPath(path))}`, {
       cache: 'no-store',
     })
       .get()
@@ -75,7 +76,7 @@ export const createSdAdapter = (): IStorageAdapter => {
     if (!(await guard())) return null;
 
     const { body, files } = buildUpload(path, list);
-    const { data } = await useFetch('/sd', { body }).post().json();
+    const { data } = await useFetch(`${API}/sd`, { body }).post().json();
     if (!data.value?.state) return null;
 
     await info();
@@ -86,7 +87,7 @@ export const createSdAdapter = (): IStorageAdapter => {
     if (!(await guard())) return false;
 
     const full = `${dirPath(path)}${name}`;
-    const { data } = await useFetch(`/sd/mkdir?path=${encodeURIComponent(full)}`).post().json();
+    const { data } = await useFetch(`${API}/sd/mkdir?path=${encodeURIComponent(full)}`).post().json();
     if (!data.value?.state) return false;
 
     await info();
@@ -97,7 +98,7 @@ export const createSdAdapter = (): IStorageAdapter => {
     if (!(await guard())) return false;
 
     const { data } = await useFetch(
-      `/sd/rename?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      `${API}/sd/rename?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
     )
       .post()
       .json();
@@ -111,7 +112,7 @@ export const createSdAdapter = (): IStorageAdapter => {
     if (!(await guard())) return false;
 
     const suffix = file.isDir ? '&recursive=1' : '';
-    const { data } = await useFetch(`/sd?file=${encodeURIComponent(filePath(path, file))}${suffix}`)
+    const { data } = await useFetch(`${API}/sd?file=${encodeURIComponent(filePath(path, file))}${suffix}`)
       .delete()
       .json();
     if (!data.value?.state) return false;
@@ -123,7 +124,7 @@ export const createSdAdapter = (): IStorageAdapter => {
   const format = async (fatType: 16 | 32 = 16): Promise<boolean> => {
     if (!(await guard())) return false;
 
-    const { data } = await useFetch(`/sd/format?fat=${fatType}`).post().json();
+    const { data } = await useFetch(`${API}/sd/format?fat=${fatType}`).post().json();
     await info();
     return Boolean(data.value?.state);
   };
@@ -147,7 +148,7 @@ export const createSdAdapter = (): IStorageAdapter => {
   });
 
   const download = (path: string[], file: IStorageFile) => {
-    createDownloadLink(`/sd?file=${encodeURIComponent(filePath(path, file))}`, file.name);
+    createDownloadLink(`${API}/sd?file=${encodeURIComponent(filePath(path, file))}`, file.name);
   };
 
   return {

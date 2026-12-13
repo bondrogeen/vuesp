@@ -3,8 +3,8 @@
 
 #include <ESPAsyncWebServer.h>
 
-// Optional SD card API: /sd, /sd/list, /sd/info, /sd/mkdir, /sd/rename,
-// /sd/format and /copy between LittleFS and the card.
+// Optional SD card API: /api/sd, /api/sd/list, /api/sd/info, /api/sd/mkdir,
+// /api/sd/rename, /api/sd/format and /api/copy between LittleFS and the card.
 void onSdInfo(AsyncWebServerRequest* request);
 void onSdList(AsyncWebServerRequest* request);
 void onSdRequest(AsyncWebServerRequest* request);

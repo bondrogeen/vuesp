@@ -183,13 +183,10 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
     ],
     '/www': [
       { isDir: 0, isFile: 1, size: 3600, name: 'index.html' },
-      { isDir: 1, isFile: 0, size: 0, name: 'assets' },
-      { isDir: 0, isFile: 1, size: 6640, name: 'default.json' },
+      { isDir: 0, isFile: 1, size: 6116, name: 'default.json.gz' },
+      { isDir: 0, isFile: 1, size: 118553, name: 'indexDEfl7lvH.js.gz' },
+      { isDir: 0, isFile: 1, size: 17316, name: 'styleDasqmvlA.css.gz' },
       { isDir: 0, isFile: 1, size: 1280, name: 'scripts.txt' },
-    ],
-    '/www/assets': [
-      { isDir: 0, isFile: 1, size: 114560, name: 'index.js' },
-      { isDir: 0, isFile: 1, size: 13550, name: 'style.css' },
     ],
     '/tmp': [
       { isDir: 0, isFile: 1, size: 2140, name: 'dashboard.json' },
@@ -231,7 +228,7 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
       return;
     }
 
-    if (url.pathname === '/fs') {
+    if (url.pathname === '/api/fs') {
       if (request.method === 'GET') {
         const file = url.searchParams.get('file') ?? '';
         if (file === '/tmp/dashboard.json') {
@@ -257,7 +254,7 @@ export const startMockDevice = async ({ port = 4173, silent = false, root = DEFA
       return;
     }
 
-    if (url.pathname === '/update') {
+    if (url.pathname === '/api/update') {
       sendJson(200, { state: 1 });
       return;
     }

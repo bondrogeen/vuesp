@@ -4,10 +4,9 @@
 #include "../files/storage.h"
 #include "../utils/log.h"
 
-#if defined(ESP8266)
-#include <SDFS.h>
-#else
+// ESP8266: SD.h даёт extern SDClass SD поверх SDFS/SdFat. ESP32: SD + SPI.
 #include <SD.h>
+#if !defined(ESP8266)
 #include <SPI.h>
 #endif
 
