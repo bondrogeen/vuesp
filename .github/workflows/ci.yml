@@ -128,7 +128,7 @@ jobs:
           path: data/www
 
       - name: List data folder
-        run: ls -la data/www/ && ls -la data/www/assets/ || true
+        run: ls -la data/www/
 
       - name: Build firmware for ${{ matrix.platform }}
         run: pio run -e ${{ matrix.platform }}

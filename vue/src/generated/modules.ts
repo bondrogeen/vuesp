@@ -1,13 +1,23 @@
 // AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.
 // Run: node scripts/generators/config.mjs
 
-export const ENABLED_MODULES = [] as const;
+export const ENABLED_MODULES = ["dashboard","discovery","script","storage"] as const;
 
 export const VUESP_MENU = [
   {
     "name": "menu.home",
     "icon": "home",
     "path": "/"
+  },
+  {
+    "name": "menu.dashboard",
+    "icon": "dashboard",
+    "path": "/dashboard/"
+  },
+  {
+    "name": "menu.script",
+    "icon": "script",
+    "path": "/script/"
   },
   {
     "name": "menu.settings",

@@ -252,7 +252,7 @@ The template ships example sources as `BYTECODE_EXAMPLES` from the `vuesp-compon
 - `pwm_dimmer` — PWM dimmer;
 - `heartbeat` — periodic `wait()` and logging.
 
-Device projects add board-specific hints in `vue/json/suggestions.json`. Events, external functions and limits are declared once in [`vuesp.config.yaml`](./vuesp.config.yaml); `npm run config` генерирует C++-заголовки, `npm run manifest` — `vue/src/generated/scriptManifest.ts` для студии; `/vm/capabilities` — runtime-авторитет.
+Device projects add board-specific hints in `vue/json/suggestions.json`. Events, external functions and limits are declared once in [`vuesp.config.yaml`](./vuesp.config.yaml); `npm run config` генерирует C++-заголовки, `npm run manifest` — `vue/src/generated/scriptManifest.ts` для студии; `/api/vm/capabilities` — runtime-авторитет.
 
 ## Документация / Documentation ScriptRunner
 
@@ -263,6 +263,22 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 6.10.0 (2026-12-13)
+
+**Протокол и модули**
+- Структуры протокола принадлежат модулю: в `config/modules/*.yaml` появилась секция `firmware.protocol { file, structs }`, генератор пишет `src/generated/protocol.modules.h` только для включённых модулей.
+- `Modbus*`, `ScriptCmd`/`ScriptStatus`, `SerialPort` и `Discovery` переехали в каталоги своих модулей; `src/const/protocol.h` подключает их внутри `#pragma pack(push, 1)` после глобальных структур.
+- Выключенный модуль больше не оставляет структур в `src/const/protocol.generated.h` и `vue/public/default.json`: на текущем профиле схема занимает 31 375 B вместо 37 323 B (16 структур вместо 23).
+- `KEY_*` и enum-ы не фильтруются: пространство ключей — контракт маршрутизации.
+
+**Web**
+- В `default.json` и `protocol.ts` появилась маска включённых модулей; при рассинхроне схемы `WebSocket` пишет одноразовое предупреждение вместо молчаливого пропуска кадров (`compareSchemaMask` + 7 тестов).
+- `vue/src/generated/protocol.ts` намеренно остаётся полным: изоляция веб-модулей — отдельная задача.
+
+**Чистка**
+- Удалён `features.json`; единственный реестр модулей — `config/modules/*.yaml` (сгенерированное зеркало — `config/modules.generated.json`).
+- `data-schema` компилирует host-код с `-I src`; восстановлен пропущенный `#include "../webserver/webserver.h"` в `src/tasks/tasks.cpp`.
 
 ### 6.9.0 (2026-12-13)
 

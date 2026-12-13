@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.9.0",
+    "firmwareVersion": "6.10.0",
     "deviceName": "vuesp."
   },
   "features": {

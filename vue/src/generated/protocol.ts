@@ -5,7 +5,7 @@
 
 export const PROTOCOL_VERSION = 2;
 
-export const MODULES = [] as const;
+export const MODULES = ['dashboard', 'discovery', 'script', 'storage'] as const;
 export type TModule = (typeof MODULES)[number];
 
 export const ENUMS = {

@@ -2,9 +2,6 @@
   "drop": [
     "eth",
     "modbus",
-    "script",
-    "scriptStudio",
-    "serial",
-    "sd"
+    "serial"
   ]
 }
