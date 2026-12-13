@@ -15,7 +15,6 @@ import {
 import type { IWidgetActionEvent, IWidgetDefinition, IWidgetGridItem, IWidgetInfoItem } from 'vuesp-components/widgets';
 import { secToTime, toByte } from 'vuesp-components/helpers';
 
-import PageHeader from '@/components/ui/PageHeader.vue';
 import { useConnection } from '@/composables/useConnection';
 import { useLocale } from '@/composables/useLocale';
 import { demoChartValues, demoDevice, demoEnvironment } from '@/demo/widgets';
@@ -115,7 +114,9 @@ const items = computed<IWidgetGridItem[]>(() => [
 
 <template>
   <div class="space-y-6 pb-10">
-    <PageHeader :title="$t('menu.widgets')" />
+    <div class="flex items-center justify-between">
+      <h1>{{ $t('menu.widgets') }}</h1>
+    </div>
 
     <WidgetGrid :items="items" />
   </div>

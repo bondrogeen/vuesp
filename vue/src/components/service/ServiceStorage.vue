@@ -17,7 +17,7 @@ const fs = showFs ? useStorageBrowser(createFsAdapter()) : null;
 const sd = showSd ? useStorageBrowser(createSdAdapter()) : null;
 
 const locale = computed(() => (getLocale() === 'en' ? 'en' : 'ru'));
-const columns = computed(() => (Number(showFs) + Number(showSd) > 1 ? 'xl:grid-cols-2' : ''));
+const columns = computed(() => (Number(showFs) + Number(showSd) > 1 ? 'lg:grid-cols-2' : ''));
 </script>
 
 <template>
