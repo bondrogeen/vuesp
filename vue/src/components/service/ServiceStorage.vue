@@ -21,7 +21,7 @@ const columns = computed(() => (Number(showFs) + Number(showSd) > 1 ? 'lg:grid-c
 </script>
 
 <template>
-  <div class="grid grid-cols-1 gap-4" :class="columns">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" :class="columns">
     <StorageCard v-if="fs" :browser="fs" :locale="locale" />
     <StorageCard v-if="sd" :browser="sd" :locale="locale" />
   </div>
