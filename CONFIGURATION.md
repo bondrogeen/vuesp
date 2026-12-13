@@ -1047,8 +1047,10 @@ firmware:
   srcFilter:
     exclude:
       - modbus/*
-  defines:
-    VUESP_MODBUS: 1
+  protocol:
+    # структуры протокола модуля; файл принадлежит только этому модулю
+    file: src/modbus/protocol.h
+    structs: [ModbusDevice, ModbusPoint, ModbusProfile, ModbusBank, ModbusRaw, Modbus]
 
 web:
   servicePages:
@@ -1057,7 +1059,18 @@ web:
     - modbus
 ```
 
-`firmware.defines` присутствует в дескрипторе, но текущий генератор его не читает; флаги формируются из `features`.
+Макросы фич (`VUESP_<ID>`) генерируются из `features`; отдельного списка определений в дескрипторе модуля нет.
+
+`firmware.protocol` — структуры протокола, которые объявляет модуль:
+
+- `file` начинается с `src/` и существует; `structs` — непустой список имён;
+- структуры лежат в каталоге модуля, одна структура — один владелец;
+- генератор пишет `src/generated/protocol.modules.h` — по одному `#include` на включённый модуль, сортировка по `id`;
+- `src/const/protocol.h` подключает этот файл внутри `#pragma pack(push, 1)`: сначала глобальные структуры, затем модульные по `id`;
+- выключенный модуль не оставляет структур в `src/const/protocol.generated.h` и `vue/public/default.json`;
+- `KEY_*` и enum-ы не фильтруются: пространство ключей — контракт маршрутизации.
+
+host-сборка `data-schema` компилирует C++ с `-I src`, иначе `protocol.h` не находит сгенерированный модульный заголовок.
 
 ### 7.1. Поля модуля
 
@@ -1072,7 +1085,7 @@ web:
 | `removable` | да | можно ли отключить модуль |
 | `requires` | нет | `board`, `features` — ограничения по плате и другим модулям |
 | `conflicts.features` | нет | несовместимые модули |
-| `firmware` | нет | `files`, `srcFilter.exclude` |
+| `firmware` | нет | `files`, `srcFilter.exclude`, `protocol` |
 | `web` | нет | `pages`, `servicePages`, `locales` |
 | `script` | нет | `events`, `functions` для скриптового API модуля |
 | `schema` | нет | зарезервировано, не используется |
