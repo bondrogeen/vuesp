@@ -39,7 +39,12 @@ const BOARDS = {
   esp32: { id: 2, label: 'ESP32' },
   pico32: { id: 2, label: 'ESP32 Pico32' },
   'esp32-c3-devkitm-1': { id: 2, label: 'ESP32-C3' },
+  'esp32-s3': { id: 2, label: 'ESP32-S3' },
 };
+
+const isReservedPin = (boardName, pin) =>
+  boardName === 'esp32-s3' &&
+  (pin === 19 || pin === 20 || (pin >= 22 && pin <= 37) || pin === 43 || pin === 44);
 
 const PROFILES = {
   basic: { maxCodeBytes: 256, cacheSlots: 12 },
@@ -48,7 +53,7 @@ const PROFILES = {
 };
 
 const PAGES = ['gpio', 'settings', 'storage'];
-const DASHBOARD_CARDS = ['button', 'date', 'dimmer', 'info', 'input', 'list', 'chart'];
+const DASHBOARD_CARDS = ['button', 'date', 'dimmer', 'info', 'input', 'list', 'chart', 'palette'];
 const FUNCTION_RETURNS = ['int', 'uint', 'float', 'string', 'array', 'none', 'any'];
 
 const SERVICE_PAGE_COMPONENTS = {
@@ -67,6 +72,7 @@ const DASHBOARD_COMPONENTS = {
   input: { name: 'CardInput', from: 'vuesp-components/components' },
   list: { name: 'CardList', from: 'vuesp-components/components' },
   chart: { name: 'CardChart', from: '@/components/dashboard/CardChart.vue', default: true },
+  palette: { name: 'CardPalette', from: 'vuesp-components/components' },
 };
 
 const PIN_MODES = {
@@ -415,8 +421,16 @@ if (features.storage) {
 
     if (bus === 'spi') {
       storage.sd.cs = integer(rawSd.cs, 0, 'storage.sd.cs', 0, 48);
+      if (isReservedPin(project.board, storage.sd.cs)) {
+        fail(`storage.sd.cs: GPIO ${storage.sd.cs} is reserved on ${project.board}`);
+      }
     } else {
-      if (project.board !== 'esp32' && project.board !== 'pico32' && project.board !== 'esp32-c3-devkitm-1') {
+      if (
+        project.board !== 'esp32' &&
+        project.board !== 'pico32' &&
+        project.board !== 'esp32-c3-devkitm-1' &&
+        project.board !== 'esp32-s3'
+      ) {
         fail('storage.sd.bus: "mmc" is supported only on ESP32 boards');
       }
       for (const pin of ['clk', 'cmd', 'd0']) {
@@ -426,6 +440,11 @@ if (features.storage) {
       storage.sd.cmd = integer(rawSd.cmd, 0, 'storage.sd.cmd', 0, 48);
       storage.sd.d0 = integer(rawSd.d0, 0, 'storage.sd.d0', 0, 48);
       storage.sd.frequency = integer(rawSd.frequency, 4000, 'storage.sd.frequency', 400, 40000);
+      for (const pin of ['clk', 'cmd', 'd0']) {
+        if (isReservedPin(project.board, storage.sd[pin])) {
+          fail(`storage.sd.${pin}: GPIO ${storage.sd[pin]} is reserved on ${project.board}`);
+        }
+      }
     }
   }
 }
@@ -505,6 +524,12 @@ if (features.serial) {
   const tx = integer(rawSerialHw.tx, null, 'hardware.serial.tx', 0, 48);
   if (rx === null) fail('hardware.serial.rx is required when features.serial is enabled');
   if (tx === null) fail('hardware.serial.tx is required when features.serial is enabled');
+  if (rx !== null && isReservedPin(project.board, rx)) {
+    fail(`hardware.serial.rx: GPIO ${rx} is reserved on ${project.board}`);
+  }
+  if (tx !== null && isReservedPin(project.board, tx)) {
+    fail(`hardware.serial.tx: GPIO ${tx} is reserved on ${project.board}`);
+  }
   hardwareSerial = { rx: rx ?? 0, tx: tx ?? 0 };
 }
 
@@ -516,8 +541,17 @@ const pins = rawPins.map((pin, index) => {
     return null;
   }
   const gpio = integer(pin.gpio, null, `${label}.gpio`, 0, 48);
+  if (gpio !== null && isReservedPin(project.board, gpio)) {
+    fail(`${label}.gpio: GPIO ${gpio} is reserved on ${project.board}`);
+  }
   const mode = pin.mode;
   if (!PIN_MODES[mode]) fail(`${label}.mode: expected one of ${Object.keys(PIN_MODES).join(', ')}`);
+  if (mode === 'dac' && project.board !== 'esp32' && project.board !== 'pico32') {
+    fail(`${label}.mode: "dac" is not supported on board "${project.board}"`);
+  }
+  if (project.board === 'esp32-s3' && mode === 'adc' && gpio !== null && (gpio < 1 || gpio > 18)) {
+    fail(`${label}.gpio: GPIO ${gpio} is not an ADC pin on esp32-s3`);
+  }
   const interrupt = pin.interrupt ?? 'off';
   if (!PIN_INTERRUPTS[interrupt]) fail(`${label}.interrupt: expected one of ${Object.keys(PIN_INTERRUPTS).join(', ')}`);
   return {

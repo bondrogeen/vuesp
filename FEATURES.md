@@ -103,13 +103,15 @@ pio run
 
 Rules:
 
-- Modbus is allowed only on `esp32`, `pico32` and `esp32-c3-devkitm-1`;
+- Modbus is allowed only on `esp32`, `pico32`, `esp32-c3-devkitm-1` and `esp32-s3`;
 - `features.modbus: true` on `esp8266` is a generation error;
 - ESP8266 can be forced for debugging with `VUESP_MODBUS_ALLOW_ESP8266=1`
   (`src/const/features.h`); this is a debug override, not a supported release
   configuration;
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
-- TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction.
+- TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction;
+- default RX/TX pins depend on the board: `esp32`/`pico32` use `rx: 27`, `tx: 14`; `esp32-s3` uses `rx: 16`, `tx: 17`;
+- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `rx`/`tx`/`de` and `adc`; `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`); invalid runtime pins fall back to board defaults.
 
 ### Modbus map
 
@@ -118,8 +120,8 @@ The fixed slave map is generated from `config/modbus/map.yaml`:
 ```yaml
 hardware:
   role: slave          # off | slave | master (default for a fresh config)
-  rx: 27
-  tx: 14
+  rx: 27               # esp32/pico32: 27; esp32-s3: 16
+  tx: 14               # esp32/pico32: 14; esp32-s3: 17
   de: -1
   coils:    { count: 6, source: output, invert: true, label: modbus.kcRelays }
   discretes: { count: 6, source: input,  invert: true, label: modbus.kcInputs }
@@ -197,7 +199,7 @@ on('modbus_write', (address, count, fc) => {
 ## Enabling the serial console
 
 The serial module is a real UART2 console (not the old demo page). It is off by
-default and available on `esp32`/`pico32`.
+default and available on `esp32`/`pico32`/`esp32-s3`.
 
 ```yaml
 project:
@@ -215,6 +217,7 @@ hardware:
 Rules:
 
 - `hardware.serial.rx` and `tx` are required when the module is enabled;
+- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.serial.rx`/`tx`;
 - `features.serial: false` excludes `src/serial`, the service page, the menu
   item and the `serial` locale section;
 - the `SerialPort` key/struct stay in the protocol even when the module is off,
@@ -255,7 +258,7 @@ network:
 
 Rules:
 
-- allowed only on `esp32` and `pico32`; on `esp8266`/`esp32-c3-devkitm-1`
+- allowed only on `esp32` and `pico32`; on `esp8266`/`esp32-c3-devkitm-1`/`esp32-s3`
   generation fails;
 - `hardware.ethernet.mdc` and `mdio` are required when the module is enabled;
 - `network.ethernet` only supplies `Settings` defaults; runtime state lives in
@@ -285,6 +288,11 @@ hardware:
 Overrides are applied at boot before `ConfigStore` is read. Saved port settings
 on the device win. If a GPIO is not present in the board table, the override is
 ignored.
+
+On `esp32-s3` these GPIOs are reserved and unavailable: 19, 20 (USB), 22–25 (no
+GPIO), 26–37 (SPI flash and OPI PSRAM), 43 and 44 (UART0/console). The config
+generator rejects them in `hardware.pins`, `hardware.serial` and `storage.sd`.
+DAC is available only on `esp32`/`pico32`; ESP32-S3 ADC pins are GPIO 1–18.
 
 ## Module registry
 

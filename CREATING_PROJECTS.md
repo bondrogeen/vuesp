@@ -154,13 +154,16 @@ features:
 ```
 
 `ethernet` доступен только для `esp32`/`pico32` и требует `hardware.ethernet`
-(см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3 `npm run config` выдаст
-ошибку.
+(см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3/ESP32-S3 `npm run config`
+выдаст ошибку.
 
-`serial` — реальная UART2-консоль (не demo-страница), тоже только для
-`esp32`/`pico32`, требует `hardware.serial.rx/tx` (см. `CONFIGURATION.md`
-§5.2). При выключении `src/serial`, страница `/device/serial/` и меню уходят
-из сборки.
+`serial` — реальная UART2-консоль (не demo-страница), доступна на
+`esp32`/`pico32`/`esp32-s3`, требует `hardware.serial.rx/tx` (см.
+`CONFIGURATION.md` §5.2). При выключении `src/serial`, страница
+`/device/serial/` и меню уходят из сборки.
+
+`modbus` доступен на `esp32`, `pico32`, `esp32-c3-devkitm-1` и `esp32-s3`;
+на ESP8266 включение — ошибка генерации.
 
 `project.board` выбирает `default_envs` в `platformio.generated.ini`. Команда
 `pio run` без `-e` собирает выбранную плату; `pio run -e <env>` переопределяет.
@@ -724,7 +727,7 @@ github/images/
 ### Чистота под целевой MCU
 
 - [ ] `project.board` и env в `platformio.ini` — одна целевая платформа;
-      env других MCU (`esp8266`, `pico32`, `esp32-c3-*`) удалены.
+      env других MCU (`esp8266`, `pico32`, `esp32-c3-*`, `esp32-s3`) удалены.
 - [ ] В `src` нет веток и файлов чужих архитектур:
       `grep -rn "defined(ESP8266)\|ARDUINO_ESP32C3_DEV\|pico32\|ARDUINO_ARCH_AVR\|ESP32S3" src`.
       В платовых файлах (`src/device`, `src/gpio`, `src/display`, `src/bms`,
@@ -824,4 +827,4 @@ github/images/
 - `.gitignore` переписан с нуля: в репозиторий попали `build/`, `data/www`,
   `.opencode/`, `openspec/`, бинарь `mklittlefs`;
 - в одноплатном проекте остались env и ветки кода других MCU
-  (`ESP8266`/`ESP32C3`/`pico32`), их `boards/partitions/lib_deps`.
+  (`ESP8266`/`ESP32C3`/`ESP32S3`/`pico32`), их `boards/partitions/lib_deps`.

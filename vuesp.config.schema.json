@@ -24,14 +24,16 @@
             "esp8266",
             "esp32",
             "pico32",
-            "esp32-c3-devkitm-1"
+            "esp32-c3-devkitm-1",
+            "esp32-s3"
           ],
           "default": "esp8266",
           "enumDescriptions": [
             "ESP8266",
             "ESP32",
             "ESP32 Pico32",
-            "ESP32-C3"
+            "ESP32-C3",
+            "ESP32-S3"
           ],
           "description": "Выбирает default_envs PlatformIO; pio run -e <env> переопределяет."
         },
@@ -116,7 +118,8 @@
               "board": [
                 "esp32",
                 "pico32",
-                "esp32-c3-devkitm-1"
+                "esp32-c3-devkitm-1",
+                "esp32-s3"
               ]
             },
             "conflicts": {}
@@ -145,7 +148,8 @@
             "requires": {
               "board": [
                 "esp32",
-                "pico32"
+                "pico32",
+                "esp32-s3"
               ]
             },
             "conflicts": {}
@@ -833,7 +837,8 @@
                   "info",
                   "input",
                   "list",
-                  "chart"
+                  "chart",
+                  "palette"
                 ]
               },
               "uniqueItems": true

@@ -106,7 +106,8 @@
         "board": [
           "esp32",
           "pico32",
-          "esp32-c3-devkitm-1"
+          "esp32-c3-devkitm-1",
+          "esp32-s3"
         ]
       },
       "conflicts": {},
@@ -198,7 +199,8 @@
       "requires": {
         "board": [
           "esp32",
-          "pico32"
+          "pico32",
+          "esp32-s3"
         ]
       },
       "conflicts": {},

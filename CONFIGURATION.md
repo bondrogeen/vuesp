@@ -79,6 +79,7 @@ esp8266
 esp32
 pico32
 esp32-c3-devkitm-1
+esp32-s3
 ```
 
 После изменения:
@@ -189,9 +190,9 @@ cd ..
 pio run
 ```
 
-### 5.1. Ethernet (только ESP32 с RMII PHY)
+### 5.1. Ethernet (только ESP32/PICO32 с RMII PHY)
 
-Ethernet — отдельный модуль. На ESP8266 и ESP32-C3 он не собирается.
+Ethernet — отдельный модуль. На ESP8266, ESP32-C3 и ESP32-S3 он не собирается.
 
 ```yaml
 features:
@@ -227,7 +228,7 @@ web собирались с одинаковой раскладкой струк
 `Settings` (Wi-Fi, auth, discovery, Ethernet) один раз сбрасывается в дефолты.
 Настройки портов в `ConfigStore` (`/tmp/config.bin`) это не затрагивает.
 
-### 5.2. Serial-консоль (UART2, только ESP32/PICO32)
+### 5.2. Serial-консоль (UART2, только ESP32/PICO32/ESP32-S3)
 
 Serial — это реальная консоль UART2 с web-терминалом, а не demo-страница.
 
@@ -241,7 +242,7 @@ hardware:
     tx: 17
 ```
 
-- `rx`/`tx` обязательны при `features.serial: true`;
+- `rx`/`tx` обязательны при `features.serial: true`; на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются генератором;
 - при выключении модуля `src/serial`, страница `/device/serial/`, пункт меню и
   секция локали `serial` исключаются;
 - `KEY_SERIALPORT`/`SerialPort` остаются в протоколе для стабильной раскладки;
@@ -264,7 +265,7 @@ storage:
   fs: true
   sd:
     enabled: true
-    bus: spi        # spi | mmc (SD_MMC, только ESP32)
+    bus: spi        # spi | mmc (SD_MMC, только ESP32-семейство)
     cs: 4           # для spi
     # clk: 14       # для mmc
     # cmd: 15
@@ -274,8 +275,9 @@ storage:
 
 - `fs` — карточка LittleFS (работает и без фичи `storage`, по умолчанию `true`);
   `sd.enabled` — карточка SD-карты (требует `features.storage: true`);
-- `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32, пины `clk`/`cmd`/`d0`);
+- `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32-семейство: `esp32`, `pico32`, `esp32-c3-devkitm-1`, `esp32-s3`; пины `clk`/`cmd`/`d0`);
 - `sd.frequency` — частота SD_MMC в кГц, по умолчанию 4000;
+- на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются в `storage.sd` (`cs`/`clk`/`cmd`/`d0`);
 - `storage.sd.enabled: true` при `features.storage: false` — ошибка конфигурации;
   при включённой фиче нужно включить хотя бы `storage.fs` или `storage.sd.enabled`;
 - при `features.storage: false` не компилируется `src/storage`, исчезают SD-блок
@@ -285,7 +287,7 @@ storage:
   файлы GPIO;
 - SD-адаптер берёт состояние из `/api/sd/info`, поэтому общая структура `Device`
   не меняется;
-- форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32 и SD_MMC кнопка скрыта;
+- форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32-семействе и SD_MMC кнопка скрыта;
 - drag & drop переносит файлы между внутренней памятью и SD-картой, `/api/copy`
   копирует каталоги рекурсивно.
 
@@ -598,7 +600,9 @@ hardware:
 - это **overrides** поверх штатной таблицы портов платы;
 - применяются при старте **до** чтения `ConfigStore`;
 - сохранённые на устройстве настройки портов имеют приоритет;
-- если такого GPIO нет в таблице платы, override игнорируется.
+- если такого GPIO нет в таблице платы, override игнорируется;
+- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (USB), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial` и `storage.sd`;
+- режим `dac` доступен только на `esp32`/`pico32`; ADC на ESP32-S3 — GPIO 1–18.
 
 Если на устройстве уже сохранены порты, YAML-изменение может не проявиться. Тогда нужно сбросить конфигурацию портов или изменить их через UI.
 
@@ -701,14 +705,14 @@ vue/json/locales/*.json      # тексты локалей
 Запусти `npm run config`.
 
 **Modbus не включается на ESP8266.**
-Это запрещено. Выбери `esp32`, `pico32` или `esp32-c3-devkitm-1`.
+Это запрещено. Выбери `esp32`, `pico32`, `esp32-c3-devkitm-1` или `esp32-s3`.
 
-**Ethernet не включается на ESP8266/ESP32-C3.**
+**Ethernet не включается на ESP8266/ESP32-C3/ESP32-S3.**
 Это запрещено: нужен ESP32 или PICO32 с RMII PHY и явные `mdc`/`mdio` в
 `hardware.ethernet`.
 
 **Serial не включается на ESP8266/ESP32-C3.**
-Модуль использует UART2 и доступен только на `esp32`/`pico32`; нужны
+Модуль использует UART2 и доступен только на `esp32`/`pico32`/`esp32-s3`; нужны
 `hardware.serial.rx/tx`.
 
 **Пин не применился.**
@@ -1039,7 +1043,7 @@ default: false
 removable: true
 
 requires:
-  board: [esp32, pico32, esp32-c3-devkitm-1]
+  board: [esp32, pico32, esp32-c3-devkitm-1, esp32-s3]
 
 firmware:
   files:
@@ -1375,6 +1379,10 @@ src/modules/my-widget/index.ts
 Поля: `id`, `gpio`, `mode`, `value`, `interrupt`, `disabled`, `button`.
 Если GPIO нет в таблице платы, override игнорируется.
 
+Для ESP32-S3 зарезервированные GPIO 19, 20, 22–25, 26–37, 43 и 44 отклоняются
+генератором в `hardware.pins`, `hardware.serial` и `storage.sd` (подробнее —
+§10). `dac` поддерживается только на `esp32`/`pico32`.
+
 ## 12. Валидация
 
 ### 12.1. JSON Schema
@@ -1392,6 +1400,7 @@ src/modules/my-widget/index.ts
 - обязательные поля module descriptors (`id`, `label`, `category`);
 - зависимости и конфликты модулей;
 - совместимость модуля с платой;
+- зарезервированные GPIO ESP32-S3 в `hardware.pins`, `hardware.serial`, `storage.sd` и Modbus-карте;
 - уникальность GPIO и конфликты назначения;
 - `hardware.pins` не содержит повторяющихся GPIO;
 - `cacheSlots * maxCodeBytes <= 12 КиБ`;

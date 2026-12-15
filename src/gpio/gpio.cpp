@@ -26,6 +26,21 @@ Port ports[5] = {
     {KEY_PORT, 3, 0, PORT_PWM, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_ON},
     {KEY_PORT, 4, 0, PORT_PWM, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_ON},
 };
+#elif defined(ARDUINO_ESP32S3_DEV)
+// Avoid strapping, USB, flash/PSRAM and UART pins on ESP32-S3.
+// No DAC on S3; GPIO21/47 have no ADC either, the other listed pins do.
+Port ports[10] = {
+    {KEY_PORT, 13, 0, PORT_INPUT_PULLUP, GPIO_INTERRUPT_CHANGE, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF, GPIO_EVENT_ON},
+    {KEY_PORT, 14, 0, PORT_INPUT, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 6, 0, PORT_OUTPUT, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 18, 0, PORT_PWM, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 21, 0, PORT_PWM, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC_AND_ADC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 47, 0, PORT_ONEWIRE, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC_AND_ADC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 1, 0, PORT_ADC, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 2, 0, PORT_ADC, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 4, 0, PORT_ADC, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+    {KEY_PORT, 5, 0, PORT_ADC, GPIO_INTERRUPT_OFF, PORT_ALL_NOT_DAC, GPIO_DISABLED_OFF},
+};
 #elif defined(ESP32)
 Port ports[10] = {
     {KEY_PORT, 13, 0, PORT_INPUT_PULLUP, GPIO_INTERRUPT_CHANGE, PORT_INPUT_PULLUP, GPIO_DISABLED_ON},
@@ -131,7 +146,7 @@ void initGPIO() {
       ports[i].value = analogRead(ports[i].gpio);
       isADC = 1;
     } else if (ports[i].mode == PORT_DAC) {
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
       dacWrite(ports[i].gpio, ports[i].value);
 #endif
     } else {
@@ -224,7 +239,7 @@ void setValueUpdate() {
   } else if (port.mode == PORT_ADC) {
     port.value = analogRead(port.gpio);
   } else if (port.mode == PORT_DAC) {
-#if defined(ARDUINO_ESP32C3_DEV)
+#if defined(ARDUINO_ESP32C3_DEV) || defined(ARDUINO_ESP32S3_DEV)
 #elif defined(ESP32)
     dacWrite(port.gpio, port.value);
 #endif

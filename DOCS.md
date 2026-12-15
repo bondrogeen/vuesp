@@ -6,14 +6,14 @@ and the README. Replace the examples below with the details of your device.
 
 ## Overview
 
-Vuesp is firmware and a local web interface for ESP32, ESP32-C3, ESP32-PICO and ESP8266.
+Vuesp is firmware and a local web interface for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266.
 The device serves the interface itself, so an account, cloud and permanent
 internet connection are not required.
 
 ## Features
 
 - GPIO inputs and outputs, PWM, inverted signals and safe values;
-- optional wired Ethernet (LAN8720) with DHCP/static IP and a runtime toggle;
+- optional wired Ethernet (LAN8720, ESP32/PICO32 only) with DHCP/static IP and a runtime toggle;
 - optional UART2 serial console with a web terminal (section, parity, stop bits);
 - Dallas temperature sensors, analog inputs and value history;
 - real-time dashboard over WebSocket;
@@ -126,11 +126,16 @@ Then build the web UI and firmware. Generated files under `src/generated` and
 | Board | PlatformIO env | Flash | Filesystem offset |
 | --- | --- | --- | --- |
 | ESP32 | `esp32` | 4 MB | `0x290000` |
+| ESP32-S3 | `esp32-s3` | 16 MB | `0xC90000` |
 | ESP32-C3 | `esp32-c3-devkitm-1` | 4 MB | `0x290000` |
 | ESP8266 | `esp8266` | 4 MB | `0x300000` |
 
 `pico32` is the ESP32-PICO environment and uses the same ESP32 (espressif32)
 settings.
+
+`esp32-s3` targets the ESP32-S3-DevKitC-1 with the N16R8 module (16 MB flash,
+8 MB OPI PSRAM); its filesystem partition `spiffs` starts at `0xC90000` and is
+`0x360000` bytes.
 
 ## Web interface
 

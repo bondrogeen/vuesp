@@ -198,6 +198,7 @@ pio run -e esp32 -t build
 ### Supported Platforms
 
 - `esp32` - ESP32
+- `esp32-s3` - ESP32-S3-DevKitC-1 (espressif32, 16 MB flash, 8 MB OPI PSRAM)
 - `esp32-c3-devkitm-1` - ESP32-C3-DevKitM-1
 - `esp8266` - ESP8266
 - `pico32` - ESP32-PICO (espressif32)
@@ -308,7 +309,7 @@ npm run build-web
 
 ```bash
 # Compile for all platforms
-for platform in esp32 esp32-c3-devkitm-1 esp8266 pico32; do
+for platform in esp32 esp32-s3 esp32-c3-devkitm-1 esp8266 pico32; do
   pio run -e $platform -t build
 done
 ```

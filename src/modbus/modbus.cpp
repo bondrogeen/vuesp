@@ -663,13 +663,37 @@ static void startUart() {
 #endif
 }
 
+static bool modbusPinAllowed(int pin) {
+  if (pin < 0 || pin > 48) return false;
+#if defined(ARDUINO_ESP32S3_DEV)
+  if (pin == 19 || pin == 20 || (pin >= 22 && pin <= 37) || pin == 43 || pin == 44) return false;
+#endif
+  return true;
+}
+
+#if defined(ARDUINO_ESP32S3_DEV)
+static constexpr uint8_t kFallbackRx = 16;
+static constexpr uint8_t kFallbackTx = 17;
+#else
+static constexpr uint8_t kFallbackRx = MODBUS_DEFAULT_RX_PIN;
+static constexpr uint8_t kFallbackTx = MODBUS_DEFAULT_TX_PIN;
+#endif
+
+static uint8_t sanitizeModbusPin(uint8_t pin, uint8_t defaultPin, uint8_t fallbackPin) {
+  if (modbusPinAllowed(pin)) return pin;
+  if (modbusPinAllowed(defaultPin)) return defaultPin;
+  return fallbackPin;
+}
+
 static void applyConfig() {
   if (modbus.dataBits != MODBUS_DATA_BITS) modbus.dataBits = MODBUS_DATA_BITS;
   if (modbus.parity > MODBUS_PARITY_ODD) modbus.parity = MODBUS_PARITY_NONE;
   if (modbus.stopBits != 1 && modbus.stopBits != 2) modbus.stopBits = 1;
-  if (modbus.txPin > 48) modbus.txPin = MODBUS_DEFAULT_TX_PIN;
-  if (modbus.rxPin > 48) modbus.rxPin = MODBUS_DEFAULT_RX_PIN;
-  if (modbus.dePin < -1 || modbus.dePin > 48) modbus.dePin = MODBUS_DEFAULT_DE_PIN;
+  modbus.txPin = sanitizeModbusPin(modbus.txPin, MODBUS_DEFAULT_TX_PIN, kFallbackTx);
+  modbus.rxPin = sanitizeModbusPin(modbus.rxPin, MODBUS_DEFAULT_RX_PIN, kFallbackRx);
+  if (modbus.dePin < -1 || (modbus.dePin >= 0 && !modbusPinAllowed(modbus.dePin))) {
+    modbus.dePin = modbusPinAllowed(MODBUS_DEFAULT_DE_PIN) ? MODBUS_DEFAULT_DE_PIN : -1;
+  }
 
   if (modbus.role == MODBUS_ROLE_SLAVE) {
     if (modbus.address < 1 || modbus.address > 247) modbus.address = MODBUS_DEFAULT_ADDRESS;

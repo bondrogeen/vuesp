@@ -86,6 +86,7 @@ jobs:
         platform:
           - esp32
           - esp32-c3-devkitm-1
+          - esp32-s3
           - esp8266
           - pico32
 
@@ -250,6 +251,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: firmware-esp32-c3-devkitm-1
+          path: release
+
+      - name: Download esp32-s3 firmware
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-esp32-s3
           path: release
 
       - name: Download esp8266 firmware

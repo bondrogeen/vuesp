@@ -38,13 +38,14 @@ The CLI clones this template with its git history, keeps the selected board, set
 - ⚡ Binary WebSocket for efficient communication
 - 💾 File manager for LittleFS and optional SD card, with drag & drop and recursive delete
 - 📱 Responsive design with Tailwind CSS
-- 🔌 Support for ESP32, ESP32-C3 and ESP8266
+- 🔌 Support for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266
 - 🛠️ Development server with hot reload and mock device
 - 🏗️ Automated GitHub Actions CI/CD and firmware releases
 
 ## Supported Platforms
 
 - ESP32
+- ESP32-S3
 - ESP32-C3
 - ESP32-PICO (`pico32`)
 - ESP8266
