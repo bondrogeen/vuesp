@@ -124,6 +124,7 @@ features:
   script: true
   modbus: false
   serial: true
+  usb: false
   discovery: true
   dashboard: true
   storage: true
@@ -144,6 +145,7 @@ pio run
 | `script` | `src/runner` не компилируется, `/api/vm/*` отключаются, страница `/script/` и `scriptStudio`-локали исчезают |
 | `modbus` | `src/modbus` не компилируется, `/device/modbus/` исчезает, `modbus`-локаль исчезает |
 | `serial` | `src/serial` не компилируется, страница `/device/serial/`, меню и локаль исчезают |
+| `usb` | `src/usb` не компилируется, страница `/device/usb/`, меню и локаль исчезают; USB-флаги в `platformio.generated.ini` возвращаются к `1/1/0/0` |
 | `discovery` | `src/discovery` не компилируется, `DEF_DISCOVERY=0`, карточка Discovery скрывается в настройках |
 | `dashboard` | страница `/dashboard/` и меню исчезают |
 | `storage` | `src/storage` не компилируется, SD-блок, `/api/sd/*` и локали `sd` исчезают; файловый менеджер LittleFS остаётся — страница `/device/storage/`, локали `storage.*` и `/api/fs` работают всегда |
@@ -290,6 +292,61 @@ storage:
 - форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32-семействе и SD_MMC кнопка скрыта;
 - drag & drop переносит файлы между внутренней памятью и SD-картой, `/api/copy`
   копирует каталоги рекурсивно.
+
+### 5.4. USB OTG (только ESP32-S3)
+
+Модуль `usb` включает native USB device-режимы на ESP32-S3: `off`, `cdc`,
+`hid_keyboard`, `hid_mouse`, `hid_keyboard_mouse`, `msc` (RAM-диск),
+`vendor` (WebUSB), `composite` (CDC + HID + MSC), `msc_littlefs` и
+`uart_bridge`.
+
+```yaml
+project:
+  board: esp32-s3
+
+features:
+  usb: true
+
+usb:
+  uartBridge:
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
+
+web:
+  pages:
+    usb: true
+```
+
+- `features.usb` доступен только на `esp32-s3`; на других платах генератор
+  выдаёт ошибку;
+- `web.pages.usb` управляет service-страницей `/device/usb/` (включайте вместе
+  с `features.usb`); пункт меню `menu.usb` добавляется при `features.usb`;
+- `usb.uartBridge.{tx,rx,en,boot}` — пины USB-UART моста, по умолчанию
+  17/18/4/5; на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются
+  генератором, а занятые пины резервируются в GPIO-таблице;
+- при включении `features.usb` генератор пишет в `platformio.generated.ini`
+  `usb_mode = 0`, `usb_cdc_on_boot = 0`, `usb_msc_on_boot = 0`,
+  `usb_dfu_on_boot = 0` (`1/1/0/0` при выключенном модуле).
+  `platformio.ini` для `esp32-s3` берёт `build_unflags` из
+  `${common.usb_unflags}` (при включённом USB это `-DARDUINO_USB_MODE=1`),
+  чтобы убрать board default и не получить дубль флага; при выключенном USB
+  остаётся board default `-DARDUINO_USB_MODE=1`;
+- при `features.usb: true` генерируются `VUESP_USB_UART_TX/RX/EN/BOOT`,
+  функции скриптов `usbType`, `usbKey`, `usbMouseMove`, `usbMouseClick`
+  (id 16–19), пример `usb_demo`, подсказки и локаль `usb`;
+- при `features.usb: false` каталог `src/usb` исключается из
+  `build_src_filter`, `VUESP_USB=0`, а UI-компоненты и API не попадают в
+  сборку;
+- `src/const/features.h` проверяет, что `VUESP_USB` используется только на
+  ESP32-S3 и только с `ARDUINO_USB_MODE=0` (TinyUSB device);
+- режим `msc_littlefs` требует PSRAM: создаётся FAT-диск 4 MiB в PSRAM и
+  синхронизация с LittleFS; настройка режима сохраняется в `ConfigStore`
+  (`CONFIG_USB_VERSION 1`) и применяется после перезагрузки;
+- USB Host не поддерживается; ESP32-S3 не выдаёт питание на VBUS, поэтому для
+  OTG-host понадобится внешний 5 В и отдельный стек;
+- HID-режимы управляют реальным ПК — проверяйте на тестовой машине.
 
 ### 6. Сменить уровень логов
 
@@ -601,7 +658,7 @@ hardware:
 - применяются при старте **до** чтения `ConfigStore`;
 - сохранённые на устройстве настройки портов имеют приоритет;
 - если такого GPIO нет в таблице платы, override игнорируется;
-- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (USB), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial` и `storage.sd`;
+- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (USB), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial`, `storage.sd` и `usb.uartBridge`;
 - режим `dac` доступен только на `esp32`/`pico32`; ADC на ESP32-S3 — GPIO 1–18.
 
 Если на устройстве уже сохранены порты, YAML-изменение может не проявиться. Тогда нужно сбросить конфигурацию портов или изменить их через UI.
@@ -620,6 +677,7 @@ web:
     gpio: true
     settings: true
     storage: true
+    usb: false
   dashboard:
     cards:
       - button
@@ -687,6 +745,7 @@ vue/json/locales/*.json      # тексты локалей
 | Другой IP | `network.wifi.ip` | `npm run config`, `pio run` |
 | Выключить Modbus | `features.modbus: false` | `npm run config`, `npm run build-web`, `pio run` |
 | Изменить карту Modbus | `config/modbus/map.yaml` | `npm run config`, `npm run build-web`, `pio run` |
+| Включить USB OTG на ESP32-S3 | `project.board: esp32-s3`, `features.usb: true`, `web.pages.usb: true`, `usb.uartBridge` | `npm run config`, `npm run build-web`, `pio run`, `pio run -t buildfs` |
 | Включить Ethernet | `features.ethernet`, `hardware.ethernet`, `network.ethernet` | `npm run config`, `npm run build-web`, `pio run` |
 | Добавить событие | `script.events` | `npm run config`, `npm run build-web` |
 | Добавить функцию | `script.functions` | `npm run config`, `npm run build-web` |
@@ -714,6 +773,12 @@ vue/json/locales/*.json      # тексты локалей
 **Serial не включается на ESP8266/ESP32-C3.**
 Модуль использует UART2 и доступен только на `esp32`/`pico32`/`esp32-s3`; нужны
 `hardware.serial.rx/tx`.
+
+**USB OTG не включается на ESP8266/ESP32/ESP32-C3.**
+Модуль `usb` доступен только на `esp32-s3`. Для сборки нужен
+`project.board: esp32-s3`, сгенерированные OTG-флаги (`ARDUINO_USB_MODE=0` и
+`CDC/MSC/DFU_ON_BOOT=0`) и сгенерированный `usb_unflags` с
+`-DARDUINO_USB_MODE=1` в `build_unflags` env.
 
 **Пин не применился.**
 Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI.
@@ -840,7 +905,7 @@ npm run default-scripts
 
 ## 4. Термины
 
-- **Модуль** — функциональный блок: `script`, `modbus`, `serial`, `discovery`, `dashboard`.
+- **Модуль** — функциональный блок: `script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`.
 - **Страница** — route и Vue-страница.
 - **Service page** — страница внутри `/device/:page`, например `settings`, `gpio`, `modbus`.
 - **Компонент** — элемент каталога: dashboard-карточка, service-блок, widget.
@@ -857,6 +922,7 @@ config/
     script.yaml                # дескриптор модуля
     modbus.yaml
     serial.yaml
+    usb.yaml
     discovery.yaml
     dashboard.yaml
 config/modules.generated.json  # каталог модулей для конструктора
@@ -906,9 +972,17 @@ features:
   script: true
   modbus: false
   serial: false
+  usb: false        # только ESP32-S3
   discovery: true
   dashboard: true
   ethernet: false  # только ESP32/pico32 с RMII PHY
+
+usb:
+  uartBridge:      # пины USB-UART моста
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
 
 hardware:
   pins:
@@ -989,6 +1063,7 @@ web:
     gpio: true
     settings: true
     storage: true
+    usb: false
   dashboard:
     cards:
       - button
@@ -1007,6 +1082,7 @@ web:
 | `version` | версия формата YAML |
 | `project` | имя, плата, профиль, версия прошивки |
 | `features` | включённые модули |
+| `usb` | пины USB-UART моста (`uartBridge.tx/rx/en/boot`) |
 | `hardware` | пины и шины |
 | `network` | Wi-Fi, auth, discovery |
 | `logging` | уровень логов |
@@ -1021,7 +1097,7 @@ web:
 
 `features` — основной переключатель модулей. Если модуль выключен, его страницы, меню, локали и компоненты не попадают в сборку, если пользователь явно не переопределил это в `web`.
 
-`web.pages` управляет только базовыми страницами (`gpio`, `settings`, `storage`). Страницы модулей включаются и выключаются через `features`; переопределить страницу модуля через `web.pages` нельзя.
+`web.pages` управляет базовыми страницами (`gpio`, `settings`, `storage`) и видимостью service-страницы `usb` (она дополнительно требует `features.usb`). Остальные страницы модулей включаются и выключаются через `features`.
 
 ## 7. Схема модуля
 
@@ -1299,7 +1375,7 @@ export const SERVICE_PAGES = {
 Меню собирается из:
 
 - базовых пунктов (`home`, `settings`, `storage`, `gpio`);
-- вкладов включённых модулей (`dashboard`, `script`, `serial`);
+- вкладов включённых модулей (`dashboard`, `script`, `serial`, `usb`);
 - `web.menu.extra` из YAML.
 
 Дубли путей и имён — ошибка генерации. Modbus — service page, не пункт меню.
@@ -1322,7 +1398,8 @@ export const SERVICE_PAGES = {
 
 - `script` и `scriptStudio` при `features.script: false`;
 - `serial` при `features.serial: false`;
-- `modbus` при `features.modbus: false`.
+- `modbus` при `features.modbus: false`;
+- `usb` при `features.usb: false`.
 
 Базовые секции (`menu`, `homePage`, `common` и т.п.) остаются всегда.
 
@@ -1354,10 +1431,11 @@ src/modules/my-widget/index.ts
   экспортируемого проекта. Пока не реализовано.
 
 `platformio.generated.ini` содержит `build_src_filter`, который исключает
-каталоги выключенных модулей. Сейчас это работает для `script`, `modbus` и
-`discovery`: `runner/*`, `modbus/*` и `discovery/*` не компилируются, а
-соответствующие include/вызовы закрыты `#if VUESP_*`. `serial` и `dashboard`
-не имеют firmware-файлов и управляют только веб-частью.
+каталоги выключенных модулей. Сейчас это работает для `script`, `modbus`,
+`discovery`, `serial` и `usb`: `runner/*`, `modbus/*`, `discovery/*`,
+`serial/*` и `usb/*` не компилируются, а соответствующие include/вызовы закрыты
+`#if VUESP_*`. `serial` и `usb` дополнительно управляют веб-частью; `dashboard`
+не имеет firmware-файлов.
 
 ### 11.3. Скриптовый манифест
 
@@ -1400,7 +1478,7 @@ src/modules/my-widget/index.ts
 - обязательные поля module descriptors (`id`, `label`, `category`);
 - зависимости и конфликты модулей;
 - совместимость модуля с платой;
-- зарезервированные GPIO ESP32-S3 в `hardware.pins`, `hardware.serial`, `storage.sd` и Modbus-карте;
+- зарезервированные GPIO ESP32-S3 в `hardware.pins`, `hardware.serial`, `storage.sd`, `usb.uartBridge` и Modbus-карте;
 - уникальность GPIO и конфликты назначения;
 - `hardware.pins` не содержит повторяющихся GPIO;
 - `cacheSlots * maxCodeBytes <= 12 КиБ`;
@@ -1469,7 +1547,7 @@ Prune — отдельный режим, не часть `build`.
 
 ### Фаза 3. Модули прошивки — реализовано, кроме `vuesp-create`
 
-- `config/modules/*.yaml` для `script`, `modbus`, `serial`, `discovery`, `dashboard`;
+- `config/modules/*.yaml` для `script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`;
 - `srcFilter`/prune;
 - `#if VUESP_*` вокруг include и вызовов;
 - `platformio.generated.ini` с `build_src_filter`;

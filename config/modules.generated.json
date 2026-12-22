@@ -259,6 +259,44 @@
           "sd"
         ]
       }
+    },
+    {
+      "id": "usb",
+      "label": {
+        "ru": "USB OTG",
+        "en": "USB OTG"
+      },
+      "description": {
+        "ru": "USB device-режимы (CDC, HID, MSC, Vendor, composite).",
+        "en": "USB device modes (CDC, HID, MSC, Vendor, composite)."
+      },
+      "category": "integration",
+      "default": false,
+      "removable": true,
+      "requires": {
+        "board": [
+          "esp32-s3"
+        ]
+      },
+      "conflicts": {},
+      "firmware": {
+        "files": [
+          "src/usb"
+        ],
+        "srcFilter": {
+          "exclude": [
+            "usb/*"
+          ]
+        }
+      },
+      "web": {
+        "servicePages": [
+          "usb"
+        ],
+        "locales": [
+          "usb"
+        ]
+      }
     }
   ]
 }

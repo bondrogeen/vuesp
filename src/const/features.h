@@ -23,4 +23,13 @@
 #error "VUESP_ETHERNET needs an ESP32 board with an RMII PHY (not ESP32-C3, ESP32-S3 or ESP8266)."
 #endif
 
+#if VUESP_USB
+#if (defined(ESP32) || defined(ESP8266)) && !defined(ARDUINO_ESP32S3_DEV)
+#error "VUESP_USB is supported only on ESP32-S3."
+#endif
+#if defined(ARDUINO_USB_MODE) && ARDUINO_USB_MODE != 0
+#error "VUESP_USB requires ARDUINO_USB_MODE=0 (TinyUSB device mode)."
+#endif
+#endif
+
 #endif

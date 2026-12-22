@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.10.0",
+    "firmwareVersion": "6.11.0",
     "deviceName": "vuesp."
   },
   "features": {
@@ -17,7 +17,8 @@ export const VUESP_CONFIG = {
     "modbus": false,
     "script": true,
     "serial": false,
-    "storage": true
+    "storage": true,
+    "usb": false
   },
   "network": {
     "wifi": {
@@ -101,6 +102,14 @@ export const VUESP_CONFIG = {
       "cmd": 0,
       "d0": 0,
       "frequency": 4000
+    }
+  },
+  "usb": {
+    "uartBridge": {
+      "tx": 17,
+      "rx": 18,
+      "en": 4,
+      "boot": 5
     }
   },
   "script": {
@@ -255,7 +264,8 @@ export const VUESP_CONFIG = {
     "pages": {
       "gpio": true,
       "settings": true,
-      "storage": true
+      "storage": true,
+      "usb": false
     },
     "dashboard": {
       "cards": [

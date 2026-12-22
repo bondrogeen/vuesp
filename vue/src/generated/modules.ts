@@ -39,7 +39,8 @@ export const VUESP_MENU = [
 export const VUESP_PAGES = {
   "gpio": true,
   "settings": true,
-  "storage": true
+  "storage": true,
+  "usb": false
 } as const;
 
 export const VUESP_DASHBOARD_CARDS = ["button","date","dimmer","info","input","list","chart"] as const;

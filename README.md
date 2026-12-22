@@ -37,6 +37,7 @@ The CLI clones this template with its git history, keeps the selected board, set
 - 🔒 Optional HTTP Basic Authentication
 - ⚡ Binary WebSocket for efficient communication
 - 💾 File manager for LittleFS and optional SD card, with drag & drop and recursive delete
+- 🔌 Optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge)
 - 📱 Responsive design with Tailwind CSS
 - 🔌 Support for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266
 - 🛠️ Development server with hot reload and mock device
@@ -91,7 +92,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete setup and development workfl
 All project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml) in the repository root:
 
 - board, firmware version and device name;
-- enabled modules (`script`, `modbus`, `serial`, `discovery`, `dashboard`, `ethernet`, `storage`);
+- enabled modules (`script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`);
 - Wi-Fi, auth and discovery defaults;
 - script limits, events and external functions;
 - pin overrides;
@@ -109,6 +110,47 @@ npm run config:preview
 `npm run build-web` and `npm run build` run the generator automatically. Generated files under `src/generated` and `vue/src/generated` must not be edited by hand.
 
 See [CONFIGURATION.md](./CONFIGURATION.md) for the full reference and step-by-step guide.
+
+## USB OTG (ESP32-S3)
+
+The optional `usb` module exposes native USB device modes on ESP32-S3: `off`,
+`cdc`, `hid_keyboard`, `hid_mouse`, `hid_keyboard_mouse`, `msc` (RAM disk),
+`vendor` (WebUSB), `composite` (CDC + HID + MSC), `msc_littlefs` and
+`uart_bridge`. It is off by default and allowed only on `esp32-s3`.
+
+```yaml
+project:
+  board: esp32-s3
+
+features:
+  usb: true
+
+web:
+  pages:
+    usb: true
+
+usb:
+  uartBridge:
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
+```
+
+After changing YAML run `cd vue && npm run config` and build with
+`pio run -e esp32-s3` (and `-t buildfs` for LittleFS). When USB is enabled the
+generator writes `ARDUINO_USB_MODE=0`, `ARDUINO_USB_CDC_ON_BOOT=0`,
+`ARDUINO_USB_MSC_ON_BOOT=0` and `ARDUINO_USB_DFU_ON_BOOT=0` into
+`platformio.generated.ini`; `build_unflags` receives `-DARDUINO_USB_MODE=1`
+from the generated `usb_unflags` so the board default does not duplicate the
+flag. With `features.usb: false` the flags stay at `1/1/0/0` and `src/usb` is
+excluded from the build.
+
+`usb.uartBridge` pins default to TX 17, RX 18, EN 4, BOOT 5; reserved ESP32-S3
+GPIOs are rejected by the generator. `msc_littlefs` requires PSRAM (4 MiB RAM
+disk). USB Host is not supported by the Arduino core, and ESP32-S3 does not
+supply VBUS, so host use needs external 5 V. HID modes control a real PC — test
+on a VM or test machine.
 
 ## Documentation
 
@@ -264,6 +306,16 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 6.11.0 (2026-12-22)
+
+**USB OTG (ESP32-S3)**
+- Новый модуль `features.usb`: native USB device-режимы на ESP32-S3 (`off` по умолчанию, `cdc`, `hid_keyboard`, `hid_mouse`, `hid_keyboard_mouse`, `msc`, `vendor`, `composite`, `msc_littlefs`, `uart_bridge`); на других платах модуль запрещён.
+- Секция `usb.uartBridge` в `vuesp.config.yaml`: пины моста `tx`/`rx`/`en`/`boot` (по умолчанию TX 17, RX 18, EN 4, BOOT 5), генератор отклоняет зарезервированные GPIO.
+- Страница `/device/usb/`, HTTP API `/api/usb`, `/api/usb/mode`, `/api/usb/msc/sync`, `/api/usb/hid/{type,mouse,click}`.
+- Функции ScriptRunner id 16–19: `usbType`, `usbKey`, `usbMouseMove`, `usbMouseClick`; пример `usb_demo` и подсказки модуля.
+- Сборка OTG: `ARDUINO_USB_MODE=0`, `ARDUINO_USB_CDC_ON_BOOT=0`, `ARDUINO_USB_MSC_ON_BOOT=0`, `ARDUINO_USB_DFU_ON_BOOT=0` и `build_unflags` с `-DARDUINO_USB_MODE=1`; генератор выводит USB-флаги и исключает `src/usb` при выключенном модуле.
+- Module suggestions/examples, обновлённая документация (`README.md`, `DOCS.md`, `FEATURES.md`, `CONFIGURATION.md`, `CREATING_PROJECTS.md`).
 
 ### 6.10.0 (2026-12-13)
 

@@ -52,7 +52,7 @@ const PROFILES = {
   pro: { maxCodeBytes: 1024, cacheSlots: 3 },
 };
 
-const PAGES = ['gpio', 'settings', 'storage'];
+const PAGES = ['gpio', 'settings', 'storage', 'usb'];
 const DASHBOARD_CARDS = ['button', 'date', 'dimmer', 'info', 'input', 'list', 'chart', 'palette'];
 const FUNCTION_RETURNS = ['int', 'uint', 'float', 'string', 'array', 'none', 'any'];
 
@@ -62,6 +62,7 @@ const SERVICE_PAGE_COMPONENTS = {
   gpio: { name: 'ServiceGPIO', from: '@/components/service/ServiceGPIO.vue' },
   modbus: { name: 'ServiceModbus', from: '@/components/service/ServiceModbus.vue', requires: 'modbus' },
   serial: { name: 'ServiceSerial', from: '@/components/service/ServiceSerial.vue', requires: 'serial' },
+  usb: { name: 'ServiceUsb', from: '@/components/service/ServiceUsb.vue', requires: 'usb' },
 };
 
 const DASHBOARD_COMPONENTS = {
@@ -533,6 +534,23 @@ if (features.serial) {
   hardwareSerial = { rx: rx ?? 0, tx: tx ?? 0 };
 }
 
+const rawUsb = config.usb ?? {};
+const rawUsbUart = rawUsb.uartBridge ?? {};
+const usb = {
+  uartBridge: {
+    tx: integer(rawUsbUart.tx, 17, 'usb.uartBridge.tx', 0, 48),
+    rx: integer(rawUsbUart.rx, 18, 'usb.uartBridge.rx', 0, 48),
+    en: integer(rawUsbUart.en, 4, 'usb.uartBridge.en', 0, 48),
+    boot: integer(rawUsbUart.boot, 5, 'usb.uartBridge.boot', 0, 48),
+  },
+};
+for (const pin of ['tx', 'rx', 'en', 'boot']) {
+  const gpio = usb.uartBridge[pin];
+  if (isReservedPin(project.board, gpio)) {
+    fail(`usb.uartBridge.${pin}: GPIO ${gpio} is reserved on ${project.board}`);
+  }
+}
+
 const rawPins = Array.isArray(config.hardware?.pins) ? config.hardware.pins : [];
 const pins = rawPins.map((pin, index) => {
   const label = `hardware.pins[${index}]`;
@@ -744,6 +762,7 @@ if (menuAuto) {
   if (pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
   if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
   if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });
+  if (features.usb) addMenu({ name: 'menu.usb', icon: 'plug', path: '/device/usb/' });
 }
 for (const item of extraMenu) addMenu(item);
 
@@ -808,6 +827,21 @@ const storageMacros = [
   `#endif`,
 ].join('\n');
 
+const usbMacros = [
+  `#ifndef VUESP_USB_UART_TX`,
+  `#define VUESP_USB_UART_TX ${usb.uartBridge.tx}`,
+  `#endif`,
+  `#ifndef VUESP_USB_UART_RX`,
+  `#define VUESP_USB_UART_RX ${usb.uartBridge.rx}`,
+  `#endif`,
+  `#ifndef VUESP_USB_UART_EN`,
+  `#define VUESP_USB_UART_EN ${usb.uartBridge.en}`,
+  `#endif`,
+  `#ifndef VUESP_USB_UART_BOOT`,
+  `#define VUESP_USB_UART_BOOT ${usb.uartBridge.boot}`,
+  `#endif`,
+].join('\n');
+
 const renderConfigHeader = () => `#ifndef VUESP_GENERATED_CONFIG_H
 #define VUESP_GENERATED_CONFIG_H
 
@@ -826,6 +860,9 @@ ${featureMacros}
 
 // Storage sub-features (LittleFS browser and optional SD card).
 ${storageMacros}
+
+// USB UART bridge pins (usb.uartBridge).
+${usbMacros}
 
 // Logging and network defaults.
 #ifndef VUESP_LOG_LEVEL
@@ -1099,6 +1136,7 @@ const configSnapshot = {
   },
   logging,
   storage,
+  usb,
   script: {
     maxCodeBytes: scriptLimits.maxCodeBytes,
     cacheSlots: scriptLimits.cacheSlots,
@@ -1279,7 +1317,17 @@ const renderProtocolModulesHeader = () => {
 
 const renderPlatformioIni = () => {
   const filters = ['+<*>', '-<tests/*>', ...disabledSrcExcludes.map((pattern) => `-<${pattern}>`)];
-  return `; AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.\n; Run: node scripts/generators/config.mjs\n\n[common]\nfirmware_version = '{${project.firmwareMajor}, ${project.firmwareMinor}, ${project.firmwarePatch}}'\ndevice_name = '${JSON.stringify(project.deviceName)}'\n\n[platformio]\ndefault_envs = ${project.board}\n\n[env]\nbuild_src_filter = ${filters.join(' ')}\n`;
+  const usbFlags = features.usb
+    ? { mode: 0, cdc: 0, msc: 0, dfu: 0 }
+    : { mode: 1, cdc: 1, msc: 0, dfu: 0 };
+  // PlatformIO build_unflags removes every matching CPPDEFINES entry, including
+  // a generated -DARDUINO_USB_MODE=1. With USB off the board default already
+  // provides =1, so only the OTG mode passes the define and removes the default.
+  const usbModeFlag = usbFlags.mode === 0 ? `-D ARDUINO_USB_MODE=${usbFlags.mode}` : '';
+  const usbUnflags = usbFlags.mode === 0 ? '-DARDUINO_USB_MODE=1' : '';
+  const usbUnflagsLine = usbUnflags ? `usb_unflags = ${usbUnflags}` : 'usb_unflags =';
+  const usbModeFlagLine = usbModeFlag ? `usb_mode_flag = ${usbModeFlag}` : 'usb_mode_flag =';
+  return `; AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.\n; Run: node scripts/generators/config.mjs\n\n[common]\nfirmware_version = '{${project.firmwareMajor}, ${project.firmwareMinor}, ${project.firmwarePatch}}'\ndevice_name = '${JSON.stringify(project.deviceName)}'\nusb_mode = ${usbFlags.mode}\nusb_cdc_on_boot = ${usbFlags.cdc}\nusb_msc_on_boot = ${usbFlags.msc}\nusb_dfu_on_boot = ${usbFlags.dfu}\n${usbUnflagsLine}\n${usbModeFlagLine}\n\n[platformio]\ndefault_envs = ${project.board}\n\n[env]\nbuild_src_filter = ${filters.join(' ')}\n`;
 };
 
 const renderSchema = () => {
@@ -1348,6 +1396,24 @@ const renderSchema = () => {
         title: 'Модули',
         description: 'Включение модулей прошивки и веб-части.',
         properties: featureProperties,
+        additionalProperties: false,
+      },
+      usb: {
+        type: 'object',
+        title: 'USB OTG',
+        properties: {
+          uartBridge: {
+            type: 'object',
+            title: 'UART-мост',
+            properties: {
+              tx: { type: 'integer', minimum: 0, maximum: 48, default: 17, title: 'TX GPIO' },
+              rx: { type: 'integer', minimum: 0, maximum: 48, default: 18, title: 'RX GPIO' },
+              en: { type: 'integer', minimum: 0, maximum: 48, default: 4, title: 'EN GPIO' },
+              boot: { type: 'integer', minimum: 0, maximum: 48, default: 5, title: 'BOOT GPIO' },
+            },
+            additionalProperties: false,
+          },
+        },
         additionalProperties: false,
       },
       hardware: {
@@ -1633,6 +1699,7 @@ const resolved = {
     defaultEnv: project.board,
   },
   features,
+  usb,
   enabledModules: FEATURES.filter((id) => features[id]),
   firmware: {
     files: FEATURES.filter((id) => features[id]).flatMap((id) => MODULES[id]?.firmware?.files ?? []),

@@ -20,6 +20,9 @@
 #if VUESP_SERIAL
 #include "../serial/serial.h"
 #endif
+#if VUESP_USB
+#include "../usb/usb.h"
+#endif
 
 AsyncWebServer server(80);
 AsyncWebSocket ws("/esp");
@@ -357,6 +360,9 @@ void setupServer() {
 
 #if VUESP_SCRIPT
   setupBytecodeHttp(server);
+#endif
+#if VUESP_USB
+  setupUsbHttp(server);
 #endif
 
   // Unknown /api/* paths are a client error, not SPA navigation: this handler sits

@@ -15,6 +15,7 @@ internet connection are not required.
 - GPIO inputs and outputs, PWM, inverted signals and safe values;
 - optional wired Ethernet (LAN8720, ESP32/PICO32 only) with DHCP/static IP and a runtime toggle;
 - optional UART2 serial console with a web terminal (section, parity, stop bits);
+- optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge);
 - Dallas temperature sensors, analog inputs and value history;
 - real-time dashboard over WebSocket;
 - bytecode scripts, events and device-side actions;
@@ -121,6 +122,50 @@ Then build the web UI and firmware. Generated files under `src/generated` and
 `vue/src/generated` must not be edited by hand. See
 [CONFIGURATION.md](./CONFIGURATION.md) for the full reference.
 
+## USB OTG
+
+The optional `usb` module turns the ESP32-S3 native USB port into a device
+(TinyUSB). It is available only on `esp32-s3` and is off by default.
+
+```yaml
+project:
+  board: esp32-s3
+
+features:
+  usb: true
+
+web:
+  pages:
+    usb: true
+
+usb:
+  uartBridge:
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
+```
+
+Available modes: `off`, `cdc`, `hid_keyboard`, `hid_mouse`,
+`hid_keyboard_mouse`, `msc`, `vendor`, `composite`, `msc_littlefs` and
+`uart_bridge`. The mode is stored in `ConfigStore` and applied after reboot.
+The page `/device/usb/` also provides HID demo actions, LittleFS sync for the
+MSC mode and UART bridge pin hints.
+
+Building for OTG requires the generated flags `ARDUINO_USB_MODE=0`,
+`ARDUINO_USB_CDC_ON_BOOT=0`, `ARDUINO_USB_MSC_ON_BOOT=0`,
+`ARDUINO_USB_DFU_ON_BOOT=0` and `build_unflags` with `-DARDUINO_USB_MODE=1` in
+the `esp32-s3` environment (`npm run config` writes them to
+`platformio.generated.ini`). When `features.usb: false`, the flags are
+`ARDUINO_USB_MODE=1` and `ARDUINO_USB_CDC_ON_BOOT=1` and `src/usb` is excluded
+from the build.
+
+`usb.uartBridge` pins default to TX 17, RX 18, EN 4, BOOT 5; reserved ESP32-S3
+GPIOs are rejected by the generator. `msc_littlefs` requires PSRAM. USB Host is
+not supported by the Arduino core, and ESP32-S3 does not supply VBUS, so host
+experiments need external 5 V and a separate USB host stack. HID modes control
+a real PC — test on a VM or test machine.
+
 ## Supported boards
 
 | Board | PlatformIO env | Flash | Filesystem offset |
@@ -169,9 +214,11 @@ generated structs and builds firmware for the selected board.
 The device exposes:
 
 - HTTP endpoints: `/` (SPA, static files served from `/www`), `/api/fs`,
-  `/api/update`, `/recovery` and, when the `script` feature is enabled,
-  `/api/vm/bytecode`, `/api/vm/capabilities` and `/api/vm/list`; dashboard and
-  settings work over WebSocket;
+  `/api/update`, `/recovery`, when the `script` feature is enabled
+  `/api/vm/bytecode`, `/api/vm/capabilities` and `/api/vm/list`, and when the
+  `usb` feature is enabled `/api/usb`, `/api/usb/mode`, `/api/usb/msc/sync`,
+  `/api/usb/hid/type`, `/api/usb/hid/mouse` and `/api/usb/hid/click`;
+  dashboard and settings work over WebSocket;
 - a binary WebSocket for device state and commands;
 - a serial setup protocol (`VUESP:PING`, `VUESP:SCAN`, `VUESP:SET`) used by the
   browser flasher to configure Wi-Fi over USB.

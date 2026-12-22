@@ -4,7 +4,7 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.10.0",
+    "firmwareVersion": "6.11.0",
     "deviceName": "vuesp.",
     "defaultEnv": "esp8266"
   },
@@ -15,7 +15,16 @@
     "modbus": false,
     "script": true,
     "serial": false,
-    "storage": true
+    "storage": true,
+    "usb": false
+  },
+  "usb": {
+    "uartBridge": {
+      "tx": 17,
+      "rx": 18,
+      "en": 4,
+      "boot": 5
+    }
   },
   "enabledModules": [
     "dashboard",
@@ -29,13 +38,14 @@
       "src/runner",
       "src/storage"
     ],
-    "srcFilter": "+<*> -<tests/*> -<modbus/*> -<serial/*>"
+    "srcFilter": "+<*> -<tests/*> -<modbus/*> -<serial/*> -<usb/*>"
   },
   "web": {
     "pages": {
       "gpio": true,
       "settings": true,
-      "storage": true
+      "storage": true,
+      "usb": false
     },
     "menu": [
       {
@@ -91,7 +101,8 @@
     "droppedLocaleSections": [
       "eth",
       "modbus",
-      "serial"
+      "serial",
+      "usb"
     ]
   },
   "warnings": []

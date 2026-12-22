@@ -166,6 +166,64 @@
             "requires": {},
             "conflicts": {}
           }
+        },
+        "usb": {
+          "type": "boolean",
+          "default": false,
+          "title": "USB OTG",
+          "description": "USB device-режимы (CDC, HID, MSC, Vendor, composite).",
+          "x-vuesp": {
+            "category": "integration",
+            "removable": true,
+            "requires": {
+              "board": [
+                "esp32-s3"
+              ]
+            },
+            "conflicts": {}
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "usb": {
+      "type": "object",
+      "title": "USB OTG",
+      "properties": {
+        "uartBridge": {
+          "type": "object",
+          "title": "UART-мост",
+          "properties": {
+            "tx": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "default": 17,
+              "title": "TX GPIO"
+            },
+            "rx": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "default": 18,
+              "title": "RX GPIO"
+            },
+            "en": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "default": 4,
+              "title": "EN GPIO"
+            },
+            "boot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48,
+              "default": 5,
+              "title": "BOOT GPIO"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -820,6 +878,11 @@
               "type": "boolean",
               "default": true,
               "title": "storage"
+            },
+            "usb": {
+              "type": "boolean",
+              "default": true,
+              "title": "usb"
             }
           },
           "additionalProperties": false

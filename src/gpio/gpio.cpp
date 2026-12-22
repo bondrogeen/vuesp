@@ -91,6 +91,23 @@ static void sanitizePort(Port& port) {
   port.pressStart = 0;
 }
 
+void gpioReservePin(uint8_t gpio) {
+  for (int i = 0; i < ports_len; i++) {
+    if (ports[i].gpio != gpio) continue;
+    const uint8_t mode = ports[i].mode;
+    const uint8_t interrupt = ports[i].interrupt;
+    sanitizePort(ports[i]);
+    ports[i].mode = PORT_NONE;
+    ports[i].disabled = GPIO_DISABLED_ON;
+    ports[i].interrupt = GPIO_INTERRUPT_OFF;
+    ports[i].isButton = 0;
+    if ((mode == PORT_INPUT || mode == PORT_INPUT_PULLUP) && interrupt != GPIO_INTERRUPT_OFF) {
+      detachInterrupt(digitalPinToInterrupt(gpio));
+    }
+    return;
+  }
+}
+
 volatile uint8_t btnStatus = 0;
 uint8_t timeDebounce = 0;
 uint32_t debounce = 0;

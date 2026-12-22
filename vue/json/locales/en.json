@@ -116,6 +116,7 @@
     "settings": "Settings",
     "fs": "File system",
     "script": "Script",
+    "usb": "USB",
     "widgets": "Widgets"
   },
   "widgetsDemo": {
@@ -397,5 +398,47 @@
     "insertHint": "Insert a microSD card into the board",
     "format": "Format the SD card as FAT{fat}? All data will be deleted.",
     "formatError": "Failed to format the SD card"
+  },
+  "usb": {
+    "title": "USB OTG",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "currentMode": "Current mode",
+    "refresh": "Refresh",
+    "mode": "USB mode",
+    "apply": "Apply and reboot",
+    "applyHint": "The mode is saved to configuration and applied on reboot: the USB interface set changes only after startup.",
+    "rebootWarning": "The device will reboot after applying. The current USB connection will be interrupted.",
+    "mscSync": "Sync LittleFS",
+    "uartBridgeHint": "UART1: TX GPIO17, RX GPIO18; auto-reset: EN GPIO4, BOOT/IO0 GPIO5. Wire TX/RX crossed, common GND and 3.3 V.",
+    "hidTitle": "HID: keyboard and mouse",
+    "hidHint": "Demo actions are sent as an HID device. Select a HID or composite mode and connect the device to a PC.",
+    "hidText": "Keyboard text",
+    "sendText": "Send text",
+    "mouseMove": "Move mouse",
+    "click": {
+      "0": "Left click",
+      "1": "Right click",
+      "2": "Middle click"
+    },
+    "hidUnavailable": "HID is unavailable in the current mode",
+    "errors": {
+      "load": "Failed to fetch USB status",
+      "apply": "Failed to apply USB mode",
+      "sync": "Failed to sync LittleFS",
+      "hid": "Command failed: HID is not ready or the device is not connected"
+    },
+    "modes": {
+      "off": "Off",
+      "cdc": "CDC (Serial)",
+      "hid_keyboard": "HID keyboard",
+      "hid_mouse": "HID mouse",
+      "hid_keyboard_mouse": "HID keyboard + mouse",
+      "msc": "MSC (RAM disk)",
+      "vendor": "Vendor (WebUSB)",
+      "composite": "Composite (CDC + HID + MSC)",
+      "msc_littlefs": "MSC (LittleFS)",
+      "uart_bridge": "UART bridge (USB CDC ↔ UART1)"
+    }
   }
 }

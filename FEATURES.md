@@ -23,14 +23,15 @@ web       app shell, router, stores, composables, base pages
 
 ## Modules
 
-There are exactly seven modules: `script`, `modbus`, `serial`, `discovery`,
-`dashboard`, `ethernet` and `storage`.
+There are exactly eight modules: `script`, `modbus`, `serial`, `usb`,
+`discovery`, `dashboard`, `ethernet` and `storage`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
 | `script` | `src/runner` | `/script/` studio, compiler, script composables | on |
 | `serial` | `src/serial` | `/device/serial/` UART2 console | off |
 | `modbus` | `src/modbus` | Modbus service page, register map, frame helpers | off |
+| `usb` | `src/usb` | `/device/usb/` USB OTG device modes | off |
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
 | `ethernet` | `src/init` | Settings → Ethernet card | off |
@@ -49,6 +50,7 @@ Disable a module in YAML:
 features:
   modbus: false
   serial: false
+  usb: false
   discovery: false
   dashboard: false
 ```
@@ -72,8 +74,8 @@ What happens:
 - disabled menu items and locale sections disappear;
 - disabled dashboard card types are filtered out of `default.json`.
 
-Menu composition: `dashboard`, `script` and `serial` add menu items; `modbus`
-adds a service page only and is not a menu item.
+Menu composition: `dashboard`, `script`, `serial` and `usb` add menu items;
+`modbus` adds a service page only and is not a menu item.
 
 Source files are **not deleted**. The module simply leaves the build and the web
 composition. A separate export/prune mode can produce a physically trimmed
@@ -226,6 +228,55 @@ Rules:
 - serial commands run over UART2 and the USB serial port:
   `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`.
 
+## Enabling USB OTG
+
+USB OTG is an ESP32-S3 device-mode module: CDC, HID keyboard/mouse, Mass Storage
+(RAM disk or LittleFS), Vendor/WebUSB, composite and USB-UART bridge. It is off
+by default.
+
+```yaml
+project:
+  board: esp32-s3
+
+features:
+  usb: true
+
+web:
+  pages:
+    usb: true
+
+usb:
+  uartBridge:
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
+```
+
+Rules:
+
+- `features.usb` is allowed only on `esp32-s3`; `features.usb: true` with
+  another board is a generation error;
+- `web.pages.usb` controls the `/device/usb/` service page (enable it together
+  with `features.usb`); the menu item is added when `features.usb` is enabled;
+- `usb.uartBridge` pins default to `tx: 17`, `rx: 18`, `en: 4`, `boot: 5`;
+  reserved ESP32-S3 GPIOs (see [Pins](#pins)) are rejected by the generator;
+- `npm run config` writes `ARDUINO_USB_MODE=0`,
+  `ARDUINO_USB_CDC_ON_BOOT=0`, `ARDUINO_USB_MSC_ON_BOOT=0` and
+  `ARDUINO_USB_DFU_ON_BOOT=0` into `platformio.generated.ini` when enabled
+  (1/1/0/0 when disabled), and `platformio.ini` removes the board default
+  `-DARDUINO_USB_MODE=1`;
+- `src/usb` is excluded from `build_src_filter` when the feature is off, and
+  `src/const/features.h` rejects `VUESP_USB` on non-S3 boards or with
+  `ARDUINO_USB_MODE != 0`;
+- the MSC LittleFS mode needs PSRAM and copies `/` into a 4 MiB RAM disk;
+- USB Host is not supported; ESP32-S3 does not supply VBUS, so OTG host use
+  would need external 5 V;
+- HID modes control a real PC keyboard/mouse; use them on a test machine;
+- script functions `usbType`, `usbKey`, `usbMouseMove`, `usbMouseClick`
+  (ids 16–19), suggestions, `usb_demo` example and the `usb` locale section are
+  provided by the module.
+
 ## Enabling Ethernet
 
 Ethernet is an optional ESP32/PICO32 module (LAN8720). It is off by default.
@@ -291,7 +342,8 @@ ignored.
 
 On `esp32-s3` these GPIOs are reserved and unavailable: 19, 20 (USB), 22–25 (no
 GPIO), 26–37 (SPI flash and OPI PSRAM), 43 and 44 (UART0/console). The config
-generator rejects them in `hardware.pins`, `hardware.serial` and `storage.sd`.
+generator rejects them in `hardware.pins`, `hardware.serial`, `storage.sd` and
+`usb.uartBridge`.
 DAC is available only on `esp32`/`pico32`; ESP32-S3 ADC pins are GPIO 1–18.
 
 ## Module registry

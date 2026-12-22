@@ -2,6 +2,7 @@
   "drop": [
     "eth",
     "modbus",
-    "serial"
+    "serial",
+    "usb"
   ]
 }

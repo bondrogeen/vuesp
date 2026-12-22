@@ -116,6 +116,7 @@
     "settings": "Настройки",
     "fs": "Файловая система",
     "script": "Сценарии",
+    "usb": "USB",
     "widgets": "Виджеты"
   },
   "widgetsDemo": {
@@ -397,5 +398,47 @@
     "insertHint": "Вставьте microSD в слот на плате",
     "format": "Форматировать SD-карту в FAT{fat}? Все данные будут удалены.",
     "formatError": "Не удалось отформатировать SD-карту"
+  },
+  "usb": {
+    "title": "USB OTG",
+    "connected": "Подключено",
+    "disconnected": "Не подключено",
+    "currentMode": "Текущий режим",
+    "refresh": "Обновить",
+    "mode": "Режим USB",
+    "apply": "Применить и перезагрузить",
+    "applyHint": "Режим сохраняется в конфигурации и применяется при перезагрузке: набор USB-интерфейсов меняется только после старта.",
+    "rebootWarning": "После применения устройство перезагрузится. Текущее USB-соединение прервётся.",
+    "mscSync": "Синхронизировать LittleFS",
+    "uartBridgeHint": "UART1: TX GPIO17, RX GPIO18; авто-сброс: EN GPIO4, BOOT/IO0 GPIO5. Подключите TX/RX перекрёстно, общий GND и 3.3 В.",
+    "hidTitle": "HID: клавиатура и мышь",
+    "hidHint": "Демо-действия отправляются как HID-устройство. Выберите режим с HID или composite и подключите устройство к ПК.",
+    "hidText": "Текст для клавиатуры",
+    "sendText": "Отправить текст",
+    "mouseMove": "Двинуть мышь",
+    "click": {
+      "0": "Левый клик",
+      "1": "Правый клик",
+      "2": "Средний клик"
+    },
+    "hidUnavailable": "HID недоступен в текущем режиме",
+    "errors": {
+      "load": "Не удалось получить статус USB",
+      "apply": "Не удалось применить режим USB",
+      "sync": "Не удалось синхронизировать LittleFS",
+      "hid": "Команда не выполнена: HID не готов или устройство не подключено"
+    },
+    "modes": {
+      "off": "Выключен",
+      "cdc": "CDC (Serial)",
+      "hid_keyboard": "HID клавиатура",
+      "hid_mouse": "HID мышь",
+      "hid_keyboard_mouse": "HID клавиатура + мышь",
+      "msc": "MSC (RAM-диск)",
+      "vendor": "Vendor (WebUSB)",
+      "composite": "Composite (CDC + HID + MSC)",
+      "msc_littlefs": "MSC (LittleFS)",
+      "uart_bridge": "UART-мост (USB CDC ↔ UART1)"
+    }
   }
 }

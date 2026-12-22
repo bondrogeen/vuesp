@@ -26,6 +26,9 @@
 #include "./setup/serialSetup.h"
 #include "./tasks/tasks.h"
 #include "./utils/log.h"
+#if VUESP_USB
+#include "./usb/usb.h"
+#endif
 #include "./webserver/webserver.h"
 
 #if defined(ESP8266)
@@ -51,6 +54,9 @@ void setup() {
 
 void setupFirst() {
   configStore.begin();
+#if VUESP_USB
+  setupFirstUsb();
+#endif
   setupFirstDevice();
   setupFirstGPIO();
 #if VUESP_MODBUS
@@ -80,6 +86,9 @@ void setupDelay() {
   setupSerial();
 #endif
   setupServer();
+#if VUESP_USB
+  setupUsb();
+#endif
 #if VUESP_DISCOVERY
   setupDiscovery();
 #endif
@@ -111,6 +120,9 @@ void loop() {
     loopTask(now);
     loopGPIO(now);
     loopDevice(now);
+#if VUESP_USB
+    loopUsb(now);
+#endif
 #if VUESP_MODBUS
     loopModbus(now);
 #endif

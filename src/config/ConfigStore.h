@@ -15,6 +15,7 @@
 #define CONFIG_PORTS_VERSION 1
 #define CONFIG_MODBUS_VERSION 5
 #define CONFIG_SERIAL_VERSION 1
+#define CONFIG_USB_VERSION 1
 
 // The binary store layout (header offsets, record offsets, CRC-32) lives in
 // ConfigFormat.h; the file is a contract fixed by CONFIG_STORE_FORMAT_VERSION.

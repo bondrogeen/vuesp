@@ -10,7 +10,7 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.10.0"
+  firmwareVersion: "6.11.0"
   deviceName: "vuesp."
 
 features:
@@ -22,8 +22,19 @@ features:
   dashboard: true
   # File manager page: LittleFS browser and optional SD card.
   storage: true
+  # USB OTG device modes (CDC/HID/MSC/Vendor/composite) on native USB.
+  # Requires project.board: esp32-s3 and PSRAM for MSC LittleFS.
+  usb: false
   # Wired network. Enable only on ESP32 boards with an RMII PHY.
   ethernet: false
+
+usb:
+  # UART bridge pins used by the uart_bridge USB mode.
+  uartBridge:
+    tx: 17
+    rx: 18
+    en: 4
+    boot: 5
 
 hardware:
   # Pin overrides are applied before saved ConfigStore ports; saved settings win.
@@ -186,6 +197,7 @@ web:
     gpio: true
     settings: true
     storage: true
+    usb: false
   dashboard:
     cards:
       - button

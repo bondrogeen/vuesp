@@ -73,6 +73,7 @@ vuesp.<board>/
 │   ├── runner/bytecode/ # Bytecode ScriptRunner
 │   ├── setup/         # serial setup
 │   ├── tasks/         # WS-задачи
+│   ├── usb/           # USB OTG (ESP32-S3, при features.usb)
 │   ├── tests/
 │   ├── utils/
 │   ├── main.cpp
@@ -148,6 +149,7 @@ features:
   script: true
   modbus: true
   serial: false
+  usb: false
   discovery: true
   dashboard: true
   ethernet: false
@@ -164,6 +166,17 @@ features:
 
 `modbus` доступен на `esp32`, `pico32`, `esp32-c3-devkitm-1` и `esp32-s3`;
 на ESP8266 включение — ошибка генерации.
+
+`usb` — USB OTG device-режимы (`off`, `cdc`, `hid_keyboard`, `hid_mouse`,
+`hid_keyboard_mouse`, `msc`, `vendor`, `composite`, `msc_littlefs`,
+`uart_bridge`) только на `esp32-s3`. Включайте вместе с `web.pages.usb: true`;
+пины моста задаются в `usb.uartBridge` (`tx`/`rx`/`en`/`boot`, по умолчанию
+17/18/4/5). Для OTG-сборки S3 нужны сгенерированные
+`ARDUINO_USB_MODE=0`, `ARDUINO_USB_CDC_ON_BOOT=0`,
+`ARDUINO_USB_MSC_ON_BOOT=0`, `ARDUINO_USB_DFU_ON_BOOT=0`, а
+`build_unflags` с `-DARDUINO_USB_MODE=1` убирает board default.
+`msc_littlefs` требует PSRAM; USB Host
+в Arduino core не поддерживается, а для OTG-host нужен внешний VBUS 5 В.
 
 `project.board` выбирает `default_envs` в `platformio.generated.ini`. Команда
 `pio run` без `-e` собирает выбранную плату; `pio run -e <env>` переопределяет.
@@ -185,7 +198,10 @@ features:
   имеют приоритет;
 - I2C/SPI/UART, реле/MOSFET/PCF8574, ADC и кнопки, которых нет в таблице
   платы, по-прежнему задаются в коде платы;
-- Ethernet PHY (пины/тип/clock) — `hardware.ethernet` в `vuesp.config.yaml`.
+- Ethernet PHY (пины/тип/clock) — `hardware.ethernet` в `vuesp.config.yaml`;
+- USB-UART мост — `usb.uartBridge` в `vuesp.config.yaml` (только ESP32-S3);
+- для ESP32-S3 с `features.usb: true` в env нужен `build_unflags` с
+  `-DARDUINO_USB_MODE=1`, а флаги USB берутся из `platformio.generated.ini`.
 
 Не смешивать пины разных ревизий платы. Если есть R/C/N-варианты, зафиксировать
 в `DOCS.md`, для какой именно ревизии проект.
@@ -688,7 +704,7 @@ github/images/
 - [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`.
 - [ ] `npm run config:check` и `npm run protocol` выполнены после правки YAML и suggestions.
 - [ ] Стартовые примеры (`BYTECODE_EXAMPLES` из `vuesp-components/script/core` и `config/modules/*/examples/`) рабочие, с корректной полярностью.
-- [ ] Ethernet/Modbus/RS485 проверены, если есть.
+- [ ] Ethernet/Modbus/RS485/USB OTG проверены, если есть (USB — только ESP32-S3; учитывать PSRAM и внешний VBUS для host).
 - [ ] `npm ci`, config:check, typecheck, lint, build-web, pio run, buildfs — успешно.
 - [ ] Прошивка и FS залиты, железо проверено.
 - [ ] README/DOCS актуальны, секреты не добавлены.
@@ -737,7 +753,7 @@ github/images/
 - [ ] Удалены `boards/*.json`, `partitions*.csv`, `lib_deps` и `build_flags`
       для неиспользуемых плат/модулей.
 - [ ] Модули, выключенные в `features` (display, modbus, ethernet, serial,
-      discovery), не тянут код и зависимости.
+      usb, discovery), не тянут код и зависимости.
 - [ ] README/DOCS называют только фактический MCU и ревизию платы.
 - [ ] CI-матрица содержит только эту платформу.
 
