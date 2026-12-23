@@ -24,7 +24,7 @@ const fixtures = [
   { name: 'log', source: "log('hello', 42, $u0);" },
   { name: 'external', source: '$u0 = fade(2, 255, 1000);' },
   { name: 'data', source: '$info.date = 1700000000;' },
-  { name: 'handler', source: "on('btn') { $u0 = $e0 + $e1; }" },
+  { name: 'handler', source: "on('btn', (gpio, value) => { $u0 = gpio + value; })" },
   { name: 'call', source: "call('callee', 10, 20);" },
   { name: 'call_missing', source: "call('missing');" },
   { name: 'recursion', source: "call('recursion');" },
@@ -46,7 +46,7 @@ const fixtures = [
   { name: 'local_vars_a', source: "$u0 = 1; $i0 = -1; $f0 = 1.5; $s0 = 'A'; $a0 = [1, 2, 3];" },
   { name: 'local_vars_b', source: "$u0 = 100; $i0 = -100; $f0 = 9.5; $s0 = 'B'; $a0 = [9];" },
   { name: 'data_read', source: '$info.date = 1800000000; $u0 = $info.date;' },
-  { name: 'handler_return', source: "on('btn') { $p2 = 1; return; $p2 = 2; }" },
+  { name: 'handler_return', source: "on('btn', () => { $p2 = 1; return; $p2 = 2; })" },
   { name: 'div_zero', source: '$u0 = 1 / 0;' },
 ];
 

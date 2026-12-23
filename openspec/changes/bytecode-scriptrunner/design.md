@@ -56,8 +56,9 @@ Alternatives considered:
 A value is an 8-byte tagged union: `type` plus int32/uint32/float/pointer+len.
 The VM uses one shared value stack of 64 entries (512 B). Variables remain
 global fixed slots, as today: `$u0..$u9`, `$i0..$i9`, `$f0..$f4`, `$s0..$s1`,
-`$a0..$a4`, `$p0..`, `$e0..$e3`, `$c0..$c3`. `$name` is resolved through the
-existing `DataProvider`; `$pN` through `PortProvider`.
+`$a0..$a4`, `$p0..`, `$e0..$e3` (internal event parameters), `$c0..$c3`.
+`$name` is resolved through the existing `DataProvider`; `$pN` through
+`PortProvider`.
 
 String and array storage stays in the shared global context. Expression
 temporaries use a small scratch arena (4 × 64 B) reset at statement boundaries.

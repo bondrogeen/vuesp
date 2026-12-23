@@ -72,6 +72,12 @@ test('slot prefix suggests slots and data vars', () => {
   assert.ok(labels('$info.').includes('$info.freeHeap'));
 });
 
+test('event slots are not suggested', () => {
+  const items = labels('$', 1, true);
+  assert.ok(!items.some((label) => label.startsWith('$e')));
+  assert.ok(!items.includes('$e0'));
+});
+
 test('completion uses the whole word under the caret', () => {
   const source = 'log';
   const result = getCompletions(source, 1, manifest, scripts);
@@ -397,4 +403,22 @@ test('time event completion inserts hours and minutes', () => {
   const item = result.items.find((entry) => entry.label === "on('time')");
   assert.ok(item);
   assert.match(item.insert, /on\('time', \(hours, minutes\) =>/);
+});
+
+test('on keyword snippet uses an empty arrow handler', () => {
+  const result = getCompletions('on', 2, manifest, scripts);
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === 'on');
+  assert.ok(item);
+  assert.equal(item.insert, "on('event', () => {\n  \n});\n");
+});
+
+test('event snippet without parameters uses an empty arrow handler', () => {
+  const result = getCompletions('cu', 2, manifest, ['custom'], false, [
+    { label: 'custom', type: 'event', description: 'no args' },
+  ]);
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === "on('custom')");
+  assert.ok(item);
+  assert.equal(item.insert, "on('custom', () => {\n  \n});\n");
 });

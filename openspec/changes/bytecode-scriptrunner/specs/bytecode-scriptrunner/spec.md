@@ -56,11 +56,11 @@ without crashing the firmware.
 ### Requirement: Language feature parity
 
 The bytecode engine SHALL support the current language features: fixed slots
-`$uN`, `$iN`, `$fN`, `$sN`, `$aN`, `$pN`, `$eN`, `$cN`; `$name` through the
+`$uN`, `$iN`, `$fN`, `$sN`, `$aN`, `$pN`, `$cN`; `$name` through the
 data provider; arithmetic, bitwise, comparison, logical and ternary
 expressions; parentheses; `if/else`; `while`; `wait`; `log`; `call`; `set`,
-`get`, `len`, `chr`, `ord`; external functions with parameters; event handlers;
-and `return`.
+`get`, `len`, `chr`, `ord`; external functions with parameters; event handlers
+with named parameters; and `return`.
 
 #### Scenario: Port write and read
 
@@ -81,7 +81,8 @@ and `return`.
 #### Scenario: Event parameters
 
 - **WHEN** an event with parameters fires and a handler is registered
-- **THEN** the handler observes the parameters in `$e0…$e3`
+- **THEN** the handler observes the parameters through its named parameters
+  (stored in internal slots `$e0…$e3`)
 
 #### Scenario: Call by name
 
@@ -146,7 +147,8 @@ Control flow, expressions, handlers and constants SHALL be preserved.
 
 #### Scenario: Round-trip event handler
 
-- **WHEN** source with `on('btn')` is compiled and decompiled
+- **WHEN** source with `on('btn', (gpio, value) => { ... })` is compiled and
+  decompiled
 - **THEN** the handler and its event id are preserved
 
 ### Requirement: Capability manifest
@@ -252,7 +254,8 @@ at compile time.
 #### Scenario: Handler runs with parameters
 
 - **WHEN** an event fires and a handler is registered
-- **THEN** the handler runs with the event parameters in `$e0…$e3`
+- **THEN** the handler runs with the event parameters as named parameters
+  (stored in internal slots `$e0…$e3`)
 
 #### Scenario: Re-upload replaces handler
 

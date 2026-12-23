@@ -18,7 +18,8 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
 - Add a stack VM with tagged values, structured control flow, `WAIT`,
   script/external calls, events and the existing providers.
 - Add a TypeScript compiler and decompiler for a JavaScript-like language with
-  fixed slots (`$uN`, `$iN`, `$fN`, `$sN`, `$aN`, `$pN`, `$eN`, `$cN`).
+  fixed slots (`$uN`, `$iN`, `$fN`, `$sN`, `$aN`, `$pN`, `$cN`) and event
+  handlers using named parameters.
 - Add a capability manifest so the web compiles against the functions and
   events actually registered on the device.
 - Add HTTP endpoints for list/download/upload/delete/run and a flash store

@@ -316,16 +316,11 @@ function slotItems(manifest: CapabilityManifest): CompletionItem[] {
   add('s', manifest.vars.s, 'string');
   add('a', manifest.vars.a, 'array');
   add('p', manifest.vars.p, 'port');
-  add('e', manifest.vars.e, 'event');
   add('c', manifest.vars.c, 'call');
   return items;
 }
 
 function eventSnippet(name: string, params: readonly string[] = []): { insert: string; caret: number } {
-  if (params.length === 0) {
-    const insert = `on('${name}') {\n  \n}\n`;
-    return { insert, caret: insert.indexOf('\n') + 3 };
-  }
   const insert = `on('${name}', (${params.join(', ')}) => {\n  \n});\n`;
   return { insert, caret: insert.indexOf('\n') + 3 };
 }

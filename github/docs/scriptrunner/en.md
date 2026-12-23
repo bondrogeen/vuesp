@@ -40,7 +40,6 @@ Highlights:
 | `$sN` | string (up to 31 chars) | 0–1 |
 | `$aN` | array (up to 64 bytes) | 0–4 |
 | `$pN` | GPIO (pin number) | 0–39 |
-| `$eN` | event parameters | 0–3, read-only |
 | `$cN` | `call()` parameters | 0–3, read-only |
 
 `$u/$i/$f/$s/$a` are local to the loaded script: the same name in different
@@ -92,10 +91,10 @@ on('btn_c', (gpio, value, count) => {
 
 Events: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp` (`peer, type, size`);
 when Modbus is enabled: `modbus_read`, `modbus_write` (`address, count, fc`)
-and `modbus_error` (`address, error`). Prefer named handler parameters:
-`on('btn_c', (gpio, value, count) => { ... })`. They are local to that handler
-and read-only. The low-level `on('btn_c') { ... $e0 ... }` form is still
-supported. `time` passes `hours, minutes` from the device uptime clock.
+and `modbus_error` (`address, error`). Arguments are declared as handler
+parameters: `on('btn_c', (gpio, value, count) => { ... })`. They are local to
+that handler and read-only. `on(...)` always uses an arrow function with named
+parameters. `time` passes `hours, minutes` from the device uptime clock.
 
 The event and function list is generated from `vuesp.config.yaml`:
 `src/generated/scriptManifest.h` is C++, `vue/src/generated/scriptManifest.ts`
