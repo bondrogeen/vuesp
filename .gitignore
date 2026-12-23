@@ -60,3 +60,5 @@ vue/.env.screen
 
 # Public demo build output
 /demo-dist/
+src/tests/test_discovery
+src/tests/test_i2c

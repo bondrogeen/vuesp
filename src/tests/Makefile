@@ -28,9 +28,11 @@ SERVICE_PINS_SOURCES := ../gpio/servicePins.cpp
 
 CONFIG_FORMAT_SOURCES := ../config/ConfigFormat.cpp
 
+DISCOVERY_SOURCES := ../discovery/protocol/DeviceProtocol.cpp
+
 BUILD := $(CXX) $(CXXFLAGS) $(INCLUDES)
 
-all: test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins
+all: test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins test_discovery
 
 test_bytecode: test_bytecode.cpp arduino_stub.cpp arduino_stub.h $(BYTECODE_SOURCES)
 	$(BUILD) -o $@ test_bytecode.cpp arduino_stub.cpp $(BYTECODE_SOURCES)
@@ -56,6 +58,9 @@ test_service_pins: test_service_pins.cpp $(SERVICE_PINS_SOURCES)
 test_config_format: test_config_format.cpp $(CONFIG_FORMAT_SOURCES)
 	$(BUILD) -o $@ test_config_format.cpp $(CONFIG_FORMAT_SOURCES)
 
+test_discovery: test_discovery.cpp arduino_stub.cpp arduino_stub.h $(DISCOVERY_SOURCES)
+	$(BUILD) -o $@ test_discovery.cpp arduino_stub.cpp $(DISCOVERY_SOURCES)
+
 run: all
 	./test_bytecode
 	./test_bytecode_pack
@@ -65,8 +70,9 @@ run: all
 	./test_i2c
 	./test_service_pins
 	./test_config_format
+	./test_discovery
 
 clean:
-	rm -f test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format
+	rm -f test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format test_discovery
 
 .PHONY: all run clean

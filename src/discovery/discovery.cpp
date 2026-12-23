@@ -301,6 +301,8 @@ void loopDiscovery(uint32_t now) {
 
   if (now - lastTimeDiscovery > settings.discoveryInterval * 1000) {
     lastTimeDiscovery = now;
+    // 8-byte broadcast announce:
+    // [0x07][device id BE][kind=1][httpPort=80 BE].
     protocol.sendAnnounce();
   }
 
