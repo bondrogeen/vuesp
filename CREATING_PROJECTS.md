@@ -56,6 +56,7 @@ CI по умолчанию не синхронизируются.
 vuesp.<board>/
 ├── vuesp.config.yaml  # плата, модули, сеть, лимиты, web-композиция
 ├── config/
+│   ├── boards/        # карты пинов плат (UART, I2C, capabilities)
 │   └── modules/       # дескрипторы модулей
 ├── src/
 │   ├── config/        # ConfigStore
@@ -66,13 +67,15 @@ vuesp.<board>/
 │   ├── discovery/     # UDP discovery
 │   ├── eeprom/        # Settings (Wi-Fi, auth, сеть)
 │   ├── files/         # LittleFS, OTA, info
-│   ├── gpio/          # порты Vuesp
+│   ├── gpio/          # порты Vuesp и служебные пины (servicePins)
+│   ├── i2c/           # шина I2C (при features.i2c)
 │   ├── init/          # Wi-Fi/Ethernet, загрузка настроек
 │   ├── modbus/        # при наличии RS485
 │   ├── pages/         # recovery
 │   ├── runner/bytecode/ # Bytecode ScriptRunner
 │   ├── setup/         # serial setup
 │   ├── tasks/         # WS-задачи
+│   ├── uart/          # менеджер UART-каналов
 │   ├── usb/           # USB OTG (ESP32-S3, при features.usb)
 │   ├── tests/
 │   ├── utils/
@@ -147,6 +150,7 @@ project:
 
 features:
   script: true
+  i2c: true
   modbus: true
   serial: false
   usb: false
@@ -159,10 +163,17 @@ features:
 (см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3/ESP32-S3 `npm run config`
 выдаст ошибку.
 
-`serial` — реальная UART2-консоль (не demo-страница), доступна на
-`esp32`/`pico32`/`esp32-s3`, требует `hardware.serial.rx/tx` (см.
-`CONFIGURATION.md` §5.2). При выключении `src/serial`, страница
-`/device/serial/` и меню уходят из сборки.
+`i2c` — общая шина I2C, доступна на всех платах (`esp8266` — программная,
+ESP32-семейство — аппаратная). Пины SDA/SCL и частота (`100/400/1000` кГц,
+по умолчанию 400) назначаются в разделе GPIO; в YAML только `features.i2c`
+(см. `CONFIGURATION.md` §5.2). Даёт страницу `/device/i2c/`, протокол `I2c`
+(`KEY_I2C`) и функции `i2cScan`/`i2cRead`/`i2cWrite`.
+
+`serial` — реальная UART-консоль (не demo-страница), доступна на
+`esp32`/`pico32`/`esp32-s3`, требует `hardware.serial.rx/tx` как стартовые
+пины канала (по умолчанию UART2); контроллер и пины RX/TX назначаются в
+разделе GPIO (см. `CONFIGURATION.md` §5.3). При выключении `src/serial`,
+страница `/device/serial/` и меню уходят из сборки.
 
 `modbus` доступен на `esp32`, `pico32`, `esp32-c3-devkitm-1` и `esp32-s3`;
 на ESP8266 включение — ошибка генерации.
@@ -192,12 +203,24 @@ features:
 
 Платовые пины:
 
-- штатные таблицы портов платы — в `src/gpio/gpio.cpp`;
+- карта доступных пинов и периферии платы — `config/boards/*.yaml`; после
+  правки — `npm run board-pins` и `npm run board-pins:check`
+  (`src/generated/boardPins.h`, `vue/src/generated/boardPins.ts`,
+  `github/docs/boards/pins.md`);
+- штатный список портов `src/gpio/gpio.cpp` должен соответствовать карте платы
+  (зарезервированные пины в `ports[]` не выводятся);
 - переопределения — `hardware.pins` в `vuesp.config.yaml`;
 - overrides применяются до чтения `ConfigStore`, сохранённые настройки портов
   имеют приоритет;
-- I2C/SPI/UART, реле/MOSFET/PCF8574, ADC и кнопки, которых нет в таблице
-  платы, по-прежнему задаются в коде платы;
+- I2C (SDA/SCL, частота) и UART-каналы (`serial`/`modbus`, RX/TX/DE) назначаются
+  в разделе GPIO; один UART-контроллер принадлежит одному владельцу; изменения
+  применяются после сохранения и перезагрузки;
+- контроллеры UART зависят от платы: ESP32 — UART1/UART2, ESP32-C3 — только
+  UART1, ESP8266 — только UART1 TX-only; системный UART0 не назначается;
+- пины `usb.uartBridge` при включённом USB заняты и read-only в GPIO; на
+  ESP32-S3 GPIO19/20 фиксированно отведены под нативный USB OTG;
+- SPI, реле/MOSFET/PCF8574 и прочие платовые расширения по-прежнему задаются в
+  коде платы;
 - Ethernet PHY (пины/тип/clock) — `hardware.ethernet` в `vuesp.config.yaml`;
 - USB-UART мост — `usb.uartBridge` в `vuesp.config.yaml` (только ESP32-S3);
 - для ESP32-S3 с `features.usb: true` в env нужен `build_unflags` с
@@ -279,8 +302,9 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 - чтение/запись дискретных входов/выходов;
 - ADC;
 - события входов;
-- ScriptRunner-функции (`fade`, `udp`, `udpData`, `ds`, `dsCount`, `var`,
-  `modbus`); регистрируются в `gpio`/`discovery`/`modbus`;
+- ScriptRunner-функции (`fade`, `udp`, `udpData`, `ds`, `dsCount`, `mbRead`,
+  `mbWrite`, `mbWritable`, `mbQuality`, `i2cScan`, `i2cRead`, `i2cWrite`);
+  регистрируются в `gpio`/`discovery`/`modbus`/`i2c`;
 - периодическая отправка `Device` только при изменении или с разумным интервалом.
 
 Не копировать платовый код A6/A16 целиком: различаются количество портов, PCF-адреса, полярность, Ethernet, RTC/DAC/RS232/LoRa.
@@ -363,7 +387,7 @@ npm run build
 `vue/json/suggestions.json` дополняет автодополнение редактора Scripts и содержит **только платовые** функции и события. Глобальные вещи уже лежат в `vuesp-components`:
 
 - `vuesp-components/src/components/script/editor/suggestions.ts` → `DEFAULT_SUGGESTIONS`;
-- там `wait`, `log`, `len`, `get`, `set`, `fade`, `udp`, `on`, `btn`, `btn_c/l/r`, переменные `$u/$i/$f/$s/$a/$e/$c/$p`;
+- там `wait`, `log`, `len`, `get`, `set`, `fade`, `udp`, `on`, `btn`, `btn_c/l/r`, переменные `$u/$i/$f/$s/$a/$e/$c/$p` и `$vars`;
 - дублировать их в проектах не нужно: редактор объединяет `DEFAULT_SUGGESTIONS` и `suggestions.json`.
 
 Формат записи:
@@ -665,7 +689,7 @@ github/images/
 - не коммитить `build/`, `data/www`, `node_modules/`, `.pio/`, секреты и локальные заметки;
 - коммит и пуш делает пользователь, если не попросил иное;
 - CI: frontend (typecheck/lint/build), firmware (актуальные env), ScriptRunner tests, артефакты;
-- версия в `vuesp.config.yaml` (`project.firmwareVersion`) и `vue/package.json` должна совпадать; в device-проектах расхождение допустимо, если описано в README/DOCS (например, A6: `6.1.0` прошивка и `6.2.0` web);
+- версия в `vuesp.config.yaml` (`project.firmwareVersion`) и `vue/package.json` должна совпадать; в device-проектах расхождение допустимо, если описано в README/DOCS;
 - `vuesp.json` содержит `template.source` и `template.commit` для `sync`;
 - тег/релиз — только по команде пользователя.
 
@@ -689,7 +713,7 @@ github/images/
 - [ ] `links` содержит только HTTPS-ссылки.
 - [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
       проходит.
-- [ ] Версия `vuesp-components` из `vuesp` (сейчас `6.2.3`), версии
+- [ ] Версия `vuesp-components` из `vuesp` (сейчас `7.0.0`), версии
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Проект чист под целевой MCU: один env/`project.board`, нет веток и
@@ -704,7 +728,7 @@ github/images/
 - [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`.
 - [ ] `npm run config:check` и `npm run protocol` выполнены после правки YAML и suggestions.
 - [ ] Стартовые примеры (`BYTECODE_EXAMPLES` из `vuesp-components/script/core` и `config/modules/*/examples/`) рабочие, с корректной полярностью.
-- [ ] Ethernet/Modbus/RS485/USB OTG проверены, если есть (USB — только ESP32-S3; учитывать PSRAM и внешний VBUS для host).
+- [ ] Ethernet/Modbus/RS485/I2C/UART-каналы/USB OTG проверены, если есть (USB — только ESP32-S3; учитывать PSRAM и внешний VBUS для host).
 - [ ] `npm ci`, config:check, typecheck, lint, build-web, pio run, buildfs — успешно.
 - [ ] Прошивка и FS залиты, железо проверено.
 - [ ] README/DOCS актуальны, секреты не добавлены.
@@ -790,14 +814,18 @@ github/images/
 
 ### Порты и пины
 
-- [ ] `ports[]` соответствует ревизии платы; `hardware.pins` — только для
-      пинов из `ports[]`.
-- [ ] Занятые пины помечены `PORT_NONE` + `GPIO_DISABLED_ON` и описаны в DOCS
-      как «служебные».
+- [ ] `config/boards/*.yaml` соответствует плате, `npm run board-pins:check`
+      проходит; `ports[]` в `src/gpio/gpio.cpp` соответствует карте ревизии
+      платы; `hardware.pins` — только для пинов из `ports[]`.
+- [ ] Занятые и зарезервированные пины (flash/PSRAM/USB/system UART/RTC)
+      помечены в карте платы и описаны в DOCS как «служебные».
 - [ ] Вынесенные на клеммы/разъёмы пины есть в `ports[]` и в распиновке.
+- [ ] Служебные назначения (I2C SDA/SCL + частота, UART-каналы serial/modbus,
+      USB bridge read-only, GPIO19/20 на S3) проверены в разделе GPIO.
 - [ ] После изменения состава/нумерации — `CONFIG_PORTS_VERSION` или сброс
       `ConfigStore`; сохранённые порты не перекрывают новые.
-- [ ] Распиновка в DOCS совпадает с `ports[]` и `hardware.pins`.
+- [ ] Распиновка в DOCS совпадает с `ports[]`, `config/boards/*.yaml` и
+      `hardware.pins`.
 
 ### Генерация, CI и доки
 

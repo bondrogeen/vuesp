@@ -100,6 +100,16 @@ test('device fields are suggested as data paths', () => {
   assert.ok(items.includes('$device.now'));
 });
 
+test('shared vars fields are suggested as data paths', () => {
+  const items = labels('$vars.');
+  assert.ok(items.includes('$vars.u0'));
+  assert.ok(items.includes('$vars.u9'));
+  assert.ok(items.includes('$vars.i0'));
+  assert.ok(items.includes('$vars.f4'));
+  assert.ok(items.includes('$vars.s1'));
+  assert.ok(!items.includes('$device.analog'));
+});
+
 const peers = [
   { label: '0x00C49279', insert: '0x00C49279', detail: '192.168.11.46 · online', match: '12882553 0x00C49279', kind: 'peer' as const },
   { label: '0x00DA129B', insert: '0x00DA129B', detail: '192.168.11.132 · online', match: '14291611 0x00DA129B', kind: 'peer' as const },
@@ -241,6 +251,11 @@ test('device paths are highlighted as data', () => {
   assert.match(html, /text-cyan-dark-30/);
 });
 
+test('vars paths are highlighted as data', () => {
+  const html = highlightBytecode('$vars.u0 = 1;', manifest);
+  assert.match(html, /text-cyan-dark-30/);
+});
+
 test('function prefix suggests manifest function', () => {
   const result = getCompletions('fad', 3, manifest, scripts);
   assert.ok(result);
@@ -257,6 +272,17 @@ test('builtin call inserts empty script name', () => {
   assert.ok(call);
   assert.equal(call.insert, "call('')");
   assert.equal(call.caret, 6);
+});
+
+test('wait hint uses milliseconds and an optional string unit', () => {
+  const result = getCompletions('wai', 3, manifest, scripts);
+  assert.ok(result);
+  const wait = result.items.find((item) => item.label === 'wait');
+  assert.ok(wait);
+  assert.match(wait.detail, /wait\(1000\)/);
+  assert.match(wait.detail, /'s'/);
+  assert.doesNotMatch(wait.detail, /\d+(ms|s|m|h)/);
+  assert.equal(wait.insert, 'wait()');
 });
 
 test('keyword while inserts block snippet', () => {

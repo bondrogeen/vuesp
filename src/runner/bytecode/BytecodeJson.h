@@ -19,7 +19,8 @@ namespace bytecode {
 // limits), a function entry takes 55 bytes plus its name, an event entry 33
 // bytes plus its name. The generated manifest keeps names short; the 72/48
 // bytes per entry leave room for names up to 17/15 chars. Current manifest:
-// 728 of 968 bytes, 938 bytes if every number and name hits that bound.
+// 898 of 1184 bytes (1128 with USB), 1156 bytes if every number and name hits
+// that bound.
 static constexpr size_t kCapabilitiesJsonBytes =
     320 + (size_t)kScriptFunctionCount * 72 + (size_t)kScriptEventCount * 48;
 

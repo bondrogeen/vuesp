@@ -23,19 +23,20 @@ web       app shell, router, stores, composables, base pages
 
 ## Modules
 
-There are exactly eight modules: `script`, `modbus`, `serial`, `usb`,
+There are exactly nine modules: `script`, `i2c`, `modbus`, `serial`, `usb`,
 `discovery`, `dashboard`, `ethernet` and `storage`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
 | `script` | `src/runner` | `/script/` studio, compiler, script composables | on |
-| `serial` | `src/serial` | `/device/serial/` UART2 console | off |
+| `i2c` | `src/i2c` | `/device/i2c/` bus page, scan and transfers | off |
+| `serial` | `src/serial` | `/device/serial/` UART console | off |
 | `modbus` | `src/modbus` | Modbus service page, register map, frame helpers | off |
 | `usb` | `src/usb` | `/device/usb/` USB OTG device modes | off |
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
 | `ethernet` | `src/init` | Settings → Ethernet card | off |
-| `storage` | `src/storage` | `/device/storage/` file manager, LittleFS and optional SD card | on |
+| `storage` | `src/storage` | Optional SD card on `/device/storage/` | on |
 
 The LittleFS file manager is **base**, not a module: `/device/storage/` is
 registered through `web.pages.storage` (on by default), the `storage.*` locales
@@ -44,10 +45,16 @@ always ship, and the `/api/fs` routes are compiled in regardless of `features`. 
 (`sd_manager`, `storage_web`), `/api/sd/*`, the SD card on the page, `sd.*` locales
 and `VUESP_STORAGE_SD`; see [`config/modules/storage.yaml`](./config/modules/storage.yaml).
 
+The file manager supports multi-select (checkbox, select-all, desktop
+Shift/Ctrl/Cmd, mobile selection mode), bulk delete and move, ZIP download of
+selected files (up to 64 MiB), inline preview in a new tab and a fixed-height
+scrollable list (`60dvh`, min `260px`).
+
 Disable a module in YAML:
 
 ```yaml
 features:
+  i2c: false
   modbus: false
   serial: false
   usb: false
@@ -74,7 +81,7 @@ What happens:
 - disabled menu items and locale sections disappear;
 - disabled dashboard card types are filtered out of `default.json`.
 
-Menu composition: `dashboard`, `script`, `serial` and `usb` add menu items;
+Menu composition: `dashboard`, `script`, `i2c`, `serial` and `usb` add menu items;
 `modbus` adds a service page only and is not a menu item.
 
 Source files are **not deleted**. The module simply leaves the build and the web
@@ -111,9 +118,14 @@ Rules:
   (`src/const/features.h`); this is a debug override, not a supported release
   configuration;
 - the generated `build_src_filter` includes `src/modbus` only when enabled;
-- TX/RX/DE pins remain runtime settings in the UI; `DE = -1` means auto-direction;
-- default RX/TX pins depend on the board: `esp32`/`pico32` use `rx: 27`, `tx: 14`; `esp32-s3` uses `rx: 16`, `tx: 17`;
-- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `rx`/`tx`/`de` and `adc`; `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`); invalid runtime pins fall back to board defaults.
+- TX/RX/DE come from a UART channel: assign channels in the GPIO service
+  section, then choose one (not used by Serial) on the Modbus page; the choice
+  is stored in `Modbus.channel` and `txPin`/`rxPin`/`dePin` are synced from the
+  channel (defaults on first boot/migration depend on the board: `esp32`/`pico32`
+  use `rx: 27`, `tx: 14`; `esp32-s3` uses `rx: 16`, `tx: 17`); `DE = -1` means
+  auto-direction; `CONFIG_MODBUS_VERSION` is 6; changes apply after save + reboot;
+- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.pins`, `storage.sd`, `usb.uartBridge` and in board pin validation; `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`);
+- two modules cannot share one UART channel; the selected RX/TX must be supported by the board map (ESP32 has UART1/UART2, ESP32-C3 only UART1, ESP8266 has UART1 TX-only).
 
 ### Modbus map
 
@@ -198,10 +210,45 @@ on('modbus_write', (address, count, fc) => {
 });
 ```
 
+## Enabling I2C
+
+I2C is an optional module for ESP8266 (software/bit-banged bus) and
+ESP32/ESP32-C3/ESP32-S3 (hardware Wire). It is off by default.
+
+```yaml
+features:
+  i2c: true
+```
+
+Rules:
+
+- `features.i2c` works on all supported boards and adds `src/i2c`, the
+  `/device/i2c/` page, the `I2c` protocol struct (`KEY_I2C`), the `i2c` locale
+  section and the `I2C` menu item;
+- SDA/SCL pins are not configured in YAML: assign them in the GPIO page
+  (**Service interfaces → I2C**); the frequency is configured on the I2C page,
+  values are 100/400/1000 kHz (default 400; the board map lists the presets
+  offered by the UI, currently 100/400 kHz for all boards);
+- the frequency is stored in `ConfigStore` under the `i2c` key
+  (`CONFIG_I2C_VERSION` 1), applied immediately via `i2cBusSetClock`, and the old
+  value from `PortsBlob` is migrated into it;
+- the `I2c` protocol struct is 124 bytes (`frequencyKhz` at the end) with
+  `CMD.GET`/`CMD.SET` for the frequency plus `SCAN`/`READ`/`WRITE`;
+- SDA and SCL must be a pair on different bidirectional pins supported by the
+  board map; pin changes are applied after saving the GPIO settings and
+  rebooting;
+- addresses `0x08…0x77`, transfers up to 32 bytes, optional register byte
+  (flag bit 0);
+- script functions `i2cScan()`, `i2cRead(address, register, count?)`,
+  `i2cWrite(address, register, value|array)` (ids 23–25).
+
 ## Enabling the serial console
 
-The serial module is a real UART2 console (not the old demo page). It is off by
-default and available on `esp32`/`pico32`/`esp32-s3`.
+The serial module is a real UART console (not the old demo page). It is off by
+default and available on `esp32`/`pico32`/`esp32-s3`. By default it uses UART2;
+the controller and RX/TX pins are assigned in the GPIO page as a shared UART
+channel, and the Serial page selects one of the assigned channels and stores it
+in `channel`.
 
 ```yaml
 project:
@@ -218,15 +265,27 @@ hardware:
 
 Rules:
 
-- `hardware.serial.rx` and `tx` are required when the module is enabled;
+- `hardware.serial.rx` and `tx` are required when the module is enabled and seed
+  the default UART channel on first boot/migration; afterwards the channel and
+  pins are stored in the port configuration and edited in GPIO;
+- `SerialPort` is 281 bytes (`channel` at the end) and `CONFIG_SERIAL_VERSION` is
+  2; old configs with a `serial` owner migrate to channel selection;
+- RX/TX on the Serial page are read-only and come from the selected channel; DE
+  is taken from the channel when present; two modules cannot share one UART
+  channel;
 - on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.serial.rx`/`tx`;
+- available UART controllers depend on the board map: ESP32 UART1/UART2,
+  ESP32-C3 UART1 only (no UART2), ESP32-S3 UART1/UART2; ESP8266 has only a
+  TX-only UART1 and is not supported by the serial module;
 - `features.serial: false` excludes `src/serial`, the service page, the menu
   item and the `serial` locale section;
 - the `SerialPort` key/struct stay in the protocol even when the module is off,
   so the binary layout is stable;
 - the console is available in the menu as `/device/serial/` when enabled;
-- serial commands run over UART2 and the USB serial port:
-  `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`.
+- serial commands run over the assigned UART channel and the USB serial port:
+  `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`;
+- channel, pins and baud/parity/stop bits are changed in the UI and applied
+  after saving and rebooting.
 
 ## Enabling USB OTG
 
@@ -261,6 +320,9 @@ Rules:
   with `features.usb`); the menu item is added when `features.usb` is enabled;
 - `usb.uartBridge` pins default to `tx: 17`, `rx: 18`, `en: 4`, `boot: 5`;
   reserved ESP32-S3 GPIOs (see [Pins](#pins)) are rejected by the generator;
+  when USB is enabled, RX/TX (UART1) and EN/BOOT are marked in the port table as
+  owned by the USB bridge, shown read-only in GPIO and unavailable to other
+  functions;
 - `npm run config` writes `ARDUINO_USB_MODE=0`,
   `ARDUINO_USB_CDC_ON_BOOT=0`, `ARDUINO_USB_MSC_ON_BOOT=0` and
   `ARDUINO_USB_DFU_ON_BOOT=0` into `platformio.generated.ini` when enabled
@@ -323,6 +385,39 @@ Rules:
 
 ## Pins
 
+The board pin source of truth is [`config/boards/*.yaml`](./config/boards/README.md)
+(ESP8266, ESP32/PICO32, ESP32-C3, ESP32-S3). `npm run board-pins` generates
+`src/generated/boardPins.h`, `vue/src/generated/boardPins.ts` and
+[`github/docs/boards/pins.md`](./github/docs/boards/pins.md). The maps define
+available GPIOs, capabilities (input/output/ADC/DAC/PWM/OneWire/IRQ/UART/I2C),
+occupied pins (flash, PSRAM, USB, system UART, RTC, unavailable) and board UART
+controllers.
+
+`Port` records now carry service assignment fields:
+
+| Field | Meaning |
+| --- | --- |
+| `role` | `0` GPIO, `1` UART RX, `2` UART TX, `3` UART DE, `4` I2C SDA, `5` I2C SCL |
+| `channel` | UART controller (`1`, `2`), I2C `0`; USB bridge control uses `1` |
+| `owner` | `0` regular GPIO / shared UART channel, `3` usb bridge, `4` i2c |
+
+`Port` is 23 bytes (`key`, `gpio`, `value`, `mode`, `interrupt`, `list`,
+`disabled`, `isButton`, `command`, ..., `role`, `channel`, `owner`; no I2C
+frequency field). `PortsBlob` in `ConfigStore` does not store the I2C frequency
+either; `CONFIG_PORTS_VERSION` is 3, and saved v1/v2 tables are migrated on
+first boot (the old frequency moves to the `i2c` key and old `serial`/`modbus`
+owners become a shared UART channel). The GPIO page provides the **Service
+interfaces** section: select I2C SDA/SCL pins and add UART channels (controller,
+RX/TX and optional DE). The I2C page sets the frequency; the Serial page selects
+an assigned UART channel and stores it in `SerialPort.channel` (RX/TX read-only);
+the Modbus page selects a channel not used by Serial and stores it in
+`Modbus.channel` (`txPin`/`rxPin`/`dePin` synced from the channel). Two modules
+cannot share one UART channel; RX/TX must be paired on different pins; system
+UART0 cannot be assigned; service pins are disabled for regular GPIO use. Pins
+of `usb.uartBridge` are fixed with `owner` `3` and shown read-only. Changes are
+saved with the port configuration and take effect after reboot (I2C frequency
+applies immediately).
+
 Use `hardware.pins` for overrides of the board port table:
 
 ```yaml
@@ -340,11 +435,18 @@ Overrides are applied at boot before `ConfigStore` is read. Saved port settings
 on the device win. If a GPIO is not present in the board table, the override is
 ignored.
 
-On `esp32-s3` these GPIOs are reserved and unavailable: 19, 20 (USB), 22–25 (no
-GPIO), 26–37 (SPI flash and OPI PSRAM), 43 and 44 (UART0/console). The config
-generator rejects them in `hardware.pins`, `hardware.serial`, `storage.sd` and
-`usb.uartBridge`.
+On `esp32-s3` these GPIOs are reserved and unavailable: 19, 20 (fixed native USB
+OTG), 22–25 (no GPIO), 26–37 (SPI flash and OPI PSRAM), 43 and 44 (UART0/console).
+The config generator rejects them in `hardware.pins`, `hardware.serial`,
+`storage.sd` and `usb.uartBridge`.
 DAC is available only on `esp32`/`pico32`; ESP32-S3 ADC pins are GPIO 1–18.
+
+## ScriptRunner
+
+Scripts can use shared variables `$vars.uN/iN/fN/sN` (RAM only, shared across
+scripts and the web panel via `KEY_VARS`) and the new `wait()` form:
+`wait(1000)` in milliseconds or `wait(2, 's')` with an optional string unit
+(`ms`, `s`, `m`, `h`). The old suffix syntax without quotes is rejected.
 
 ## Module registry
 
@@ -359,4 +461,4 @@ in its own directory and are declared in its manifest
 - `vuesp-create` does not read `config/modules/*.yaml` yet;
 - `platformio.ini` is a shell; generated values live in `platformio.generated.ini`;
 - `dashboard.json` instances remain content; YAML controls available card types;
-- `hardware.pins` is an override list, not a full board pin table.
+- `hardware.pins` is an override list; the full board pin table lives in `config/boards/*.yaml`.

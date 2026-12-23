@@ -22,11 +22,15 @@ JSON_SOURCES := ../runner/bytecode/BytecodeJson.cpp
 
 MODBUS_SOURCES := ../modbus/modbus_codec.cpp
 
+I2C_SOURCES := ../i2c/i2c_parse.cpp
+
+SERVICE_PINS_SOURCES := ../gpio/servicePins.cpp
+
 CONFIG_FORMAT_SOURCES := ../config/ConfigFormat.cpp
 
 BUILD := $(CXX) $(CXXFLAGS) $(INCLUDES)
 
-all: test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format
+all: test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins
 
 test_bytecode: test_bytecode.cpp arduino_stub.cpp arduino_stub.h $(BYTECODE_SOURCES)
 	$(BUILD) -o $@ test_bytecode.cpp arduino_stub.cpp $(BYTECODE_SOURCES)
@@ -43,6 +47,12 @@ test_bytecode_json: test_bytecode_json.cpp $(JSON_SOURCES)
 test_modbus: test_modbus.cpp $(MODBUS_SOURCES)
 	$(BUILD) -o $@ test_modbus.cpp $(MODBUS_SOURCES)
 
+test_i2c: test_i2c.cpp $(I2C_SOURCES)
+	$(BUILD) -o $@ test_i2c.cpp $(I2C_SOURCES)
+
+test_service_pins: test_service_pins.cpp $(SERVICE_PINS_SOURCES)
+	$(BUILD) -o $@ test_service_pins.cpp $(SERVICE_PINS_SOURCES)
+
 test_config_format: test_config_format.cpp $(CONFIG_FORMAT_SOURCES)
 	$(BUILD) -o $@ test_config_format.cpp $(CONFIG_FORMAT_SOURCES)
 
@@ -52,9 +62,11 @@ run: all
 	./test_data
 	./test_bytecode_json
 	./test_modbus
+	./test_i2c
+	./test_service_pins
 	./test_config_format
 
 clean:
-	rm -f test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format
+	rm -f test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format
 
 .PHONY: all run clean

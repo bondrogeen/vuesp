@@ -103,8 +103,8 @@ pio run
 
 ```yaml
 project:
-  firmwareVersion: "6.2.0"
-  deviceName: "vuesp."
+  firmwareVersion: "7.0.0"
+  deviceName: "vuesp.device"
 ```
 
 Что произойдёт:
@@ -112,7 +112,7 @@ project:
 - `firmwareVersion` попадёт в generated `[common]` и в `DEF_DEVICE_FIRMWARE`;
 - `deviceName` попадёт в `DEF_DEVICE_NAME` и в `Info.name` без суффикса;
 - chip ID хранится отдельно в `Info.id`;
-- setup-AP и hostname получают `<deviceName>-<ID>` (например, `vuesp.kc868-a6-C49279`), чтобы несколько плат одной модели различались;
+- setup-AP и hostname получают `<deviceName>-<ID>` (например, `vuesp.device-DA129B`), чтобы несколько плат одной модели различались;
 - web UI в demo-режиме тоже возьмёт версию из YAML.
 
 `project.name` — это имя проекта, а не имя устройства. Для прошивки используй `deviceName`.
@@ -122,6 +122,7 @@ project:
 ```yaml
 features:
   script: true
+  i2c: true
   modbus: false
   serial: true
   usb: false
@@ -143,6 +144,7 @@ pio run
 | Модуль | Если выключить |
 |---|---|
 | `script` | `src/runner` не компилируется, `/api/vm/*` отключаются, страница `/script/` и `scriptStudio`-локали исчезают |
+| `i2c` | `src/i2c` не компилируется, страница `/device/i2c/`, пункт меню, локаль `i2c` и функции `i2cScan`/`i2cRead`/`i2cWrite` исчезают |
 | `modbus` | `src/modbus` не компилируется, `/device/modbus/` исчезает, `modbus`-локаль исчезает |
 | `serial` | `src/serial` не компилируется, страница `/device/serial/`, меню и локаль исчезают |
 | `usb` | `src/usb` не компилируется, страница `/device/usb/`, меню и локаль исчезают; USB-флаги в `platformio.generated.ini` возвращаются к `1/1/0/0` |
@@ -230,9 +232,34 @@ web собирались с одинаковой раскладкой струк
 `Settings` (Wi-Fi, auth, discovery, Ethernet) один раз сбрасывается в дефолты.
 Настройки портов в `ConfigStore` (`/tmp/config.bin`) это не затрагивает.
 
-### 5.2. Serial-консоль (UART2, только ESP32/PICO32/ESP32-S3)
+### 5.2. I2C (все платы)
 
-Serial — это реальная консоль UART2 с web-терминалом, а не demo-страница.
+Модуль `i2c` добавляет общую шину I2C, страницу `/device/i2c/`, протокол
+`I2c` (`KEY_I2C`), локаль `i2c`, пункт меню `I2C` и функции ScriptRunner
+`i2cScan()`, `i2cRead(address, register?, count?)`,
+`i2cWrite(address, register?, value|array)`.
+
+```yaml
+features:
+  i2c: true
+```
+
+- доступен на `esp8266` (программная шина) и `esp32`/`pico32`/`esp32-c3-devkitm-1`/`esp32-s3` (аппаратный Wire);
+- пины SDA/SCL не задаются в `vuesp.config.yaml` — они выбираются на странице GPIO; частота настраивается на странице I2C;
+- частота: `100`, `400` (по умолчанию) или `1000` кГц; список пресетов формы берётся из `config/boards/*.yaml` (в текущих картах плат указаны `100000` и `400000` Гц);
+- частота хранится в `ConfigStore` под ключом `i2c` (`CONFIG_I2C_VERSION` 1) и применяется сразу через `i2cBusSetClock`; старое значение частоты из `PortsBlob` мигрирует в `i2c`;
+- протокол `I2c` (`KEY_I2C`) занимает 124 байта, поле `frequencyKhz` в конце; команды `CMD.GET`/`CMD.SET` для частоты плюс `SCAN`/`READ`/`WRITE`;
+- SDA и SCL должны быть парой разных двунаправленных пинов, поддерживаемых картой платы; система не даёт назначить занятый/зарезервированный пин;
+- изменения пинов сохраняются вместе с портами и применяются после перезагрузки; смена частоты применяется сразу;
+- адреса `0x08…0x77`, до 32 байт за передачу, необязательный байт регистра (флаг в `flags`);
+- до настройки шины операции возвращают статус `invalid`; статусы протокола: `0` ok, `1` invalid, `2` busy, `3` NACK, `4` I/O error.
+
+### 5.3. Serial-консоль (UART-канал, только ESP32/PICO32/ESP32-S3)
+
+Serial — это реальная консоль UART с web-терминалом, а не demo-страница. По
+умолчанию используется UART2; контроллер и пины RX/TX назначаются в разделе
+GPIO как общий UART-канал, а на странице Serial выбирается один из назначенных
+UART-каналов и хранится в поле `channel`.
 
 ```yaml
 features:
@@ -244,16 +271,27 @@ hardware:
     tx: 17
 ```
 
-- `rx`/`tx` обязательны при `features.serial: true`; на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются генератором;
+- `rx`/`tx` обязательны при `features.serial: true` и задают стартовый
+  UART-канал при первом запуске/миграции; дальше канал и пины хранятся в
+  конфигурации портов и меняются в UI;
+- `SerialPort` занимает 281 байт (поле `channel` в конце), `CONFIG_SERIAL_VERSION` 2;
+  старые конфиги с владельцем `serial` мигрируют в выбор канала;
+- RX/TX на странице Serial только для чтения и берутся из выбранного канала;
+  DE берётся из канала, если он задан;
+- два модуля не могут использовать один UART-канал;
+- на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются генератором;
+- доступные UART-контроллеры зависят от карты платы: ESP32 — UART1/UART2,
+  ESP32-C3 — только UART1 (UART2 нет), ESP32-S3 — UART1/UART2, ESP8266 — только
+  UART1 TX (модуль serial на ESP8266 не поддерживается);
 - при выключении модуля `src/serial`, страница `/device/serial/`, пункт меню и
   секция локали `serial` исключаются;
 - `KEY_SERIALPORT`/`SerialPort` остаются в протоколе для стабильной раскладки;
-- команды по UART2 и USB: `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`,
-  `VUESP:SET`, `VUESP:ETH*`;
-- адрес, скорость, чётность и стоп-биты настраиваются в UI и хранятся в
-  `ConfigStore`.
+- команды по назначенному UART-каналу и USB: `VUESP:PING`, `VUESP:INFO`,
+  `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`;
+- канал, пины, скорость, чётность и стоп-биты настраиваются в UI, сохраняются в
+  `ConfigStore` и применяются после перезагрузки.
 
-### 5.3. Файловый менеджер и SD-карта
+### 5.4. Файловый менеджер и SD-карта
 
 Модуль `storage` включает SD-карту на аппаратном SPI. Файловый менеджер
 LittleFS — базовая страница (по `web.pages.storage`): его настройка `storage.fs`
@@ -291,9 +329,15 @@ storage:
   не меняется;
 - форматирование SD доступно на ESP8266 (SdFat, SPI); на ESP32-семействе и SD_MMC кнопка скрыта;
 - drag & drop переносит файлы между внутренней памятью и SD-картой, `/api/copy`
-  копирует каталоги рекурсивно.
+  копирует каталоги рекурсивно;
+- файловый менеджер поддерживает мультивыбор (чекбоксы, «выбрать все»,
+  Shift/Ctrl/Cmd на десктопе, режим выбора на мобильных), массовые удаление и
+  перемещение (выбор папки исключает вложенные в выбранные каталоги),
+  скачивание выбранных файлов одним ZIP-архивом (store-only, лимит 64 МиБ),
+  inline-просмотр файла в новой вкладке (`&inline=1`) и список фиксированной
+  высоты `60dvh` (минимум `260px`) с внутренним скроллом.
 
-### 5.4. USB OTG (только ESP32-S3)
+### 5.5. USB OTG (только ESP32-S3)
 
 Модуль `usb` включает native USB device-режимы на ESP32-S3: `off`, `cdc`,
 `hid_keyboard`, `hid_mouse`, `hid_keyboard_mouse`, `msc` (RAM-диск),
@@ -325,7 +369,9 @@ web:
   с `features.usb`); пункт меню `menu.usb` добавляется при `features.usb`;
 - `usb.uartBridge.{tx,rx,en,boot}` — пины USB-UART моста, по умолчанию
   17/18/4/5; на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются
-  генератором, а занятые пины резервируются в GPIO-таблице;
+  генератором, а при включённом `features.usb` эти пины помечаются в таблице
+  портов владельцем `usb_bridge` (RX/TX на UART1, EN/BOOT как GPIO), показываются
+  в GPIO только для чтения и недоступны другим функциям;
 - при включении `features.usb` генератор пишет в `platformio.generated.ini`
   `usb_mode = 0`, `usb_cdc_on_boot = 0`, `usb_msc_on_boot = 0`,
   `usb_dfu_on_boot = 0` (`1/1/0/0` при выключенном модуле).
@@ -658,10 +704,57 @@ hardware:
 - применяются при старте **до** чтения `ConfigStore`;
 - сохранённые на устройстве настройки портов имеют приоритет;
 - если такого GPIO нет в таблице платы, override игнорируется;
-- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (USB), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial`, `storage.sd` и `usb.uartBridge`;
+- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (фиксированный нативный USB OTG), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial`, `storage.sd` и `usb.uartBridge`;
 - режим `dac` доступен только на `esp32`/`pico32`; ADC на ESP32-S3 — GPIO 1–18.
 
 Если на устройстве уже сохранены порты, YAML-изменение может не проявиться. Тогда нужно сбросить конфигурацию портов или изменить их через UI.
+
+
+### 10.1. Карта пинов, служебные интерфейсы и UART-каналы
+
+Единый источник истины по пинам плат — `config/boards/*.yaml` (ESP8266,
+ESP32/PICO32, ESP32-C3, ESP32-S3). Генератор `npm run board-pins` создаёт
+`src/generated/boardPins.h`, `vue/src/generated/boardPins.ts` и
+`github/docs/boards/pins.md`; карты задают доступные GPIO, возможности
+(ADC/PWM/OneWire/UART/I2C), занятые пины и набор UART-контроллеров платы.
+Форма GPIO фильтрует выбор пинов по карте и не предлагает зарезервированные.
+
+Служебные назначения хранятся в той же таблице портов. `Port` занимает 23
+байта и содержит поля `key`, `gpio`, `value`, `mode`, `interrupt`, `list`,
+`disabled`, `isButton`, `command`, ..., `role`, `channel`, `owner` (без
+частоты). `PortsBlob` в `ConfigStore` также не хранит частоту I2C
+(`CONFIG_PORTS_VERSION` 3; таблицы v1/v2 мигрируются при первом запуске, старое
+значение частоты переносится в ключ `i2c`, а старые владельцы `serial`/`modbus`
+превращаются в общий UART-канал):
+
+| Поле | Значения |
+|---|---|
+| `role` | `0` GPIO, `1` UART RX, `2` UART TX, `3` UART DE, `4` I2C SDA, `5` I2C SCL |
+| `channel` | UART-контроллер (`1`, `2`), I2C `0`; управляющие пины USB-моста — канал `1` |
+| `owner` | `0` обычный GPIO / общий UART-канал, `3` usb bridge, `4` i2c |
+
+В разделе GPIO есть блок «Служебные интерфейсы»:
+
+- I2C: выбор только пинов SDA и SCL; частота (`100/400/1000` кГц; пресеты формы
+  берутся из `config/boards/*.yaml`, в текущих картах — 100 и 400 кГц)
+  настраивается на странице I2C;
+- UART-каналы: контроллер (`UART1`/`UART2`), RX/TX и опциональный DE; каналы
+  общие (owner `0`), без привязки к модулю; RX и TX должны быть парой
+  на разных пинах;
+- страница Serial выбирает один из назначенных UART-каналов и хранит его в
+  `SerialPort.channel`, RX/TX только для чтения; страница Modbus выбирает
+  UART-канал, не занятый Serial, и хранит его в `Modbus.channel`, а
+  `txPin`/`rxPin`/`dePin` синхронизируются из канала; два модуля не могут
+  использовать один UART-канал;
+- системный UART0 назначить нельзя; служебные пины переводятся в `PORT_NONE` и
+  отключаются для обычного GPIO;
+- доступные UART-контроллеры: ESP32 — UART1/UART2, ESP32-C3 — только UART1
+  (UART2 нет), ESP8266 — только UART1 TX-only (не подходит для пары RX/TX);
+- пины `usb.uartBridge` при включённом USB заняты владельцем `usb_bridge` (`3`)
+  и показываются в GPIO только для чтения; на ESP32-S3 GPIO19/20 фиксированно
+  отведены под нативный USB OTG и всегда зарезервированы;
+- изменения сохраняются вместе с конфигурацией портов и применяются после
+  перезагрузки (частота I2C — сразу).
 
 ### 11. Меню, страницы, dashboard, языки
 
@@ -711,10 +804,12 @@ web:
 src/generated/vuespConfig.h
 src/generated/scriptManifest.h
 src/generated/gpioConfig.h
+src/generated/boardPins.h
 config/modules.generated.json
 config/project.resolved.json
 platformio.generated.ini
 vue/src/generated/vuespConfig.ts
+vue/src/generated/boardPins.ts
 vue/src/generated/modules.ts
 vue/src/generated/servicePages.ts
 vue/src/generated/dashboardCards.ts
@@ -723,6 +818,7 @@ vue/src/generated/pages.json
 vue/src/generated/localeSections.json
 vue/json/menu.json
 vuesp.config.schema.json
+github/docs/boards/pins.md   # npm run board-pins
 ```
 
 Эти файлы **не редактируются вручную**. Их перезапишет генератор.
@@ -732,6 +828,7 @@ vuesp.config.schema.json
 ```text
 vuesp.config.yaml
 config/modules/*.yaml        # если добавляешь новый модуль
+config/boards/*.yaml         # карта пинов платы
 config/modbus/map.yaml       # карта Modbus slave/system
 vue/json/dashboard.json      # контент карточек
 vue/json/locales/*.json      # тексты локалей
@@ -744,6 +841,9 @@ vue/json/locales/*.json      # тексты локалей
 | Другую плату | `project.board` | `npm run config`, `pio run` |
 | Другой IP | `network.wifi.ip` | `npm run config`, `pio run` |
 | Выключить Modbus | `features.modbus: false` | `npm run config`, `npm run build-web`, `pio run` |
+| Включить I2C | `features.i2c: true` + пины SDA/SCL и частота в GPIO | `npm run config`, `npm run build-web`, `pio run` |
+| Назначить UART-канал | блок «Служебные интерфейсы» на странице GPIO (владелец, RX/TX/DE) | сохранение портов + перезагрузка |
+| Изменить карту пинов платы | `config/boards/*.yaml` | `npm run board-pins`, `npm run board-pins:check` |
 | Изменить карту Modbus | `config/modbus/map.yaml` | `npm run config`, `npm run build-web`, `pio run` |
 | Включить USB OTG на ESP32-S3 | `project.board: esp32-s3`, `features.usb: true`, `web.pages.usb: true`, `usb.uartBridge` | `npm run config`, `npm run build-web`, `pio run`, `pio run -t buildfs` |
 | Включить Ethernet | `features.ethernet`, `hardware.ethernet`, `network.ethernet` | `npm run config`, `npm run build-web`, `pio run` |
@@ -771,8 +871,16 @@ vue/json/locales/*.json      # тексты локалей
 `hardware.ethernet`.
 
 **Serial не включается на ESP8266/ESP32-C3.**
-Модуль использует UART2 и доступен только на `esp32`/`pico32`/`esp32-s3`; нужны
-`hardware.serial.rx/tx`.
+Модуль доступен только на `esp32`/`pico32`/`esp32-s3`; нужны
+`hardware.serial.rx/tx` для стартового канала (по умолчанию UART2). На
+ESP8266 есть только TX-only UART1, на ESP32-C3 нет UART2.
+
+**I2C не работает после смены пинов или частоты.**
+Пины SDA/SCL задаются в разделе GPIO («Служебные интерфейсы»), частота — на
+странице I2C (хранится в `ConfigStore` под ключом `i2c`, `CONFIG_I2C_VERSION` 1;
+частота применяется сразу, пины — после сохранения портов и перезагрузки).
+Нужна пара разных двунаправленных пинов, поддерживаемых картой платы. Допустимые
+частоты — 100/400/1000 кГц.
 
 **USB OTG не включается на ESP8266/ESP32/ESP32-C3.**
 Модуль `usb` доступен только на `esp32-s3`. Для сборки нужен
@@ -781,7 +889,9 @@ vue/json/locales/*.json      # тексты локалей
 `-DARDUINO_USB_MODE=1` в `build_unflags` env.
 
 **Пин не применился.**
-Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI.
+Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI. Служебные
+назначения (I2C, UART-каналы, USB-мост) также сохраняются с портами и
+применяются после перезагрузки.
 
 **Страница выключенного модуля всё ещё открывается.**
 Для верхнеуровневых страниц (`/script/`, `/dashboard/`) route исключается. Для service-страниц (`/device/modbus/`, `/device/serial/`) показывается `pageNotFound`.
@@ -820,10 +930,16 @@ vue/json/locales/*.json      # тексты локалей
   гибкую ширину, а тулбар использует фиксированную, чтобы заголовок не «прыгал».
 - Переменные `$u/$i/$f/$s/$a` локальны для загруженного скрипта; одинаковые
   имена в разных скриптах — разные переменные. `$p` остаются общими.
+- Глобальные `$vars.uN/iN/fN/sN` доступны всем скриптам и веб-панели (RAM, без
+  сохранения между перезагрузками, структура `Vars` и WebSocket `KEY_VARS`).
 - Память под локальные переменные ограничена `script.varPoolBytes` (по
   умолчанию 3072 B, минимум 2048 B).
+- `wait()` по умолчанию считает миллисекунды (`wait(1000)`); единица — второй
+  строковый аргумент (`wait(2, 's')`, `wait(500, 'ms')`, `wait(5, 'm')`,
+  `wait(1, 'h')`), значение — целое `0..0xffffffff`; старый суффикс без кавычек
+  не принимается.
 - Компоненты студии скриптов (`ScriptStudio*`, диалоги) и Modbus
-  (`Modbus*`) лежат в `vuesp-components@6`; приложение содержит только
+  (`Modbus*`) лежат в `vuesp-components@7`; приложение содержит только
   состояние, WebSocket и бизнес-логику.
 - Перед обновлением прошивки или файловой системы студия предупреждает:
   сохраните скрипты через **Download**, иначе при обновлении LittleFS они
@@ -856,7 +972,7 @@ npm run default-scripts
 - чтение `config/modules/*.yaml` внешним `vuesp-create`;
 - полная генерация `platformio.ini`;
 - генерация экземпляров `dashboard.json`;
-- полная генерация таблицы портов платы — сейчас только overrides.
+- таблица портов `ports[]` в `src/gpio/gpio.cpp` синхронизируется с `config/boards/*.yaml` вручную: генерации `ports[]` пока нет, `boardPins` используется для фильтрации и валидации.
 
 ## 1. Зафиксированные решения
 
@@ -905,7 +1021,7 @@ npm run default-scripts
 
 ## 4. Термины
 
-- **Модуль** — функциональный блок: `script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`.
+- **Модуль** — функциональный блок: `script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`.
 - **Страница** — route и Vue-страница.
 - **Service page** — страница внутри `/device/:page`, например `settings`, `gpio`, `modbus`.
 - **Компонент** — элемент каталога: dashboard-карточка, service-блок, widget.
@@ -918,8 +1034,14 @@ npm run default-scripts
 vuesp.config.yaml              # единственный пользовательский файл
 vuesp.config.schema.json       # генерируемая JSON Schema
 config/
+  boards/
+    esp8266.yaml               # карта пинов платы
+    esp32.yaml
+    esp32-c3.yaml
+    esp32-s3.yaml
   modules/
     script.yaml                # дескриптор модуля
+    i2c.yaml
     modbus.yaml
     serial.yaml
     usb.yaml
@@ -936,9 +1058,11 @@ src/
     vuespConfig.h              # флаги, дефолты, лимиты
     scriptManifest.h           # события, функции, лимиты VM
     gpioConfig.h               # overrides пинов из hardware.pins
+    boardPins.h                # карты пинов плат
 vue/
   src/generated/
     vuespConfig.ts
+    boardPins.ts               # карты пинов и фильтрация для веба
     modules.ts
     servicePages.ts
     dashboardCards.ts
@@ -965,11 +1089,12 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "6.2.0"
-  deviceName: "vuesp."
+  firmwareVersion: "7.0.0"
+  deviceName: "vuesp.device"
 
 features:
   script: true
+  i2c: true
   modbus: false
   serial: false
   usb: false        # только ESP32-S3
@@ -1547,7 +1672,7 @@ Prune — отдельный режим, не часть `build`.
 
 ### Фаза 3. Модули прошивки — реализовано, кроме `vuesp-create`
 
-- `config/modules/*.yaml` для `script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`;
+- `config/modules/*.yaml` для `script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`;
 - `srcFilter`/prune;
 - `#if VUESP_*` вокруг include и вызовов;
 - `platformio.generated.ini` с `build_src_filter`;

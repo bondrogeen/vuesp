@@ -28,6 +28,8 @@ enum key : uint8_t {
   KEY_SCRIPTSTATUS = 19,
   KEY_SERIALPORT = 20,
   KEY_MODBUSBANK = 21,
+  KEY_I2C = 22,
+  KEY_VARS = 23,
   KEY_END
 };
 
@@ -40,6 +42,7 @@ enum cmd : uint8_t {
   CMD_RESTORE = 5,
   CMD_READ = 6,
   CMD_WRITE = 7,
+  CMD_SCAN = 8,
   CMD_SAVE = 254,
   CMD_END
 };
@@ -216,6 +219,13 @@ struct Port {
   uint8_t empty;
   uint16_t valueOld;
   uint32_t pressStart;
+  // Service pin assignment (see src/gpio/servicePins.h):
+  // role: 0 gpio, 1 uart rx, 2 uart tx, 3 uart de, 4 i2c sda, 5 i2c scl;
+  // channel: uart controller (1, 2), i2c 0;
+  // owner: 0 free (ordinary UART/GPIO), 3 usb bridge, 4 i2c.
+  uint8_t role;
+  uint8_t channel;
+  uint8_t owner;
 };
 
 struct Message {

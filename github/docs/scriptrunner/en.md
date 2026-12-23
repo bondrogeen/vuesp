@@ -1,7 +1,7 @@
 # ScriptRunner — bytecode scripts
 
-Version: 6.2.0
-Updated: 2026-11-29
+Version: 7.0.0
+Updated: 2026-12-23
 
 > The only engine: the source is compiled in the browser into a VBC1 container,
 > the firmware verifies it and executes it. The text runner and `scripts.txt`
@@ -51,6 +51,27 @@ memory is limited by `script.varPoolBytes` (default 3072 B, minimum 2048 B).
 types come from `/api/vm/capabilities` and the device suggestions. `$info.date` is
 writable; the other `info` fields are read-only.
 
+### Shared Variables `$vars`
+
+`$vars` holds shared variables for all scripts and the web panel (the `Vars`
+struct). They live in RAM, are not persisted across reboots and are readable and
+writable from any script:
+
+| Field | Type | Available |
+|---|---|---|
+| `$vars.uN` | unsigned integer (32-bit) | 0–9 |
+| `$vars.iN` | signed integer (32-bit) | 0–9 |
+| `$vars.fN` | float | 0–4 |
+| `$vars.sN` | string (up to 31 chars) | 0–1 |
+
+```js
+$vars.u0 = $vars.u0 + 1;
+$vars.s0 = 'ready';
+```
+
+The panel reads and updates the same values through the `KEY_VARS` WebSocket
+message (`command = CMD.SET` to write).
+
 ## Working with Ports
 
 ```js
@@ -70,7 +91,8 @@ on('btn_c', (gpio, value, count) => {
 ```
 
 Events: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp` (`peer, type, size`);
-`modbus` is available when enabled. Prefer named handler parameters:
+when Modbus is enabled: `modbus_read`, `modbus_write` (`address, count, fc`)
+and `modbus_error` (`address, error`). Prefer named handler parameters:
 `on('btn_c', (gpio, value, count) => { ... })`. They are local to that handler
 and read-only. The low-level `on('btn_c') { ... $e0 ... }` form is still
 supported. `time` passes `hours, minutes` from the device uptime clock.
@@ -92,11 +114,15 @@ while ($u0 < 5) {
   $u0 = $u0 + 1;
   if ($u0 == 3) { continue; }
   if ($u0 == 5) { break; }
-  wait(100ms);
+  wait(100);
 }
 ```
 
-`wait(10ms | 1s)` pauses only the current script. `return` ends an event handler.
+`wait(1000)` pauses only the current script for the given number of milliseconds.
+The optional second argument is a unit string: `wait(2, 's')`, `wait(500, 'ms')`,
+`wait(5, 'm')`, `wait(1, 'h')`. The value must be an integer in `0..0xffffffff`;
+the old suffix form without quotes is no longer supported. `return` ends
+an event handler.
 
 ## Logging (log)
 
@@ -146,10 +172,19 @@ Strings are concatenated with `+`. A `$sN` variable holds up to 31 characters.
 - `udp(peer, value)` — send a value to a device discovered by Vuesp Discovery;
   `value` may be a string, number or array;
 - `udpData(type)` — UDP packet data;
-- `ds(id)` — data-source record;
-- `dsCount()` — number of data-source records;
-- `var(id [, value])` — Modbus profile variable (when Modbus is enabled);
-- `modbus(device, point [, value])` — Modbus profile point (when Modbus is enabled).
+- `ds(id)` — Dallas/OneWire temperature by 16-hex address or global index;
+  `dsCount()` — number of sensors found;
+- when Modbus is enabled (`features.modbus`): `mbRead(address, type, count?)`,
+  `mbWrite(address, type, value, count?)`, `mbWritable(start, count, enabled?)`,
+  `mbQuality(address)`;
+- when I2C is enabled (`features.i2c`): `i2cScan()` returns addresses,
+  `i2cRead(address, register, count?)` returns bytes (register `-1` reads without
+  a register), `i2cWrite(address, value|array)` or
+  `i2cWrite(address, register, value|array)` returns `1` on success;
+- when USB is enabled (`features.usb`): `usbType(text)`, `usbKey(code, modifier?)`,
+  `usbMouseMove(dx, dy)`, `usbMouseClick(button)`.
+
+The available function set depends on the enabled modules (`features.*`).
 
 The authoritative function/event list is `/api/vm/capabilities`; hint descriptions
 live in the device project's `vue/json/suggestions.json`.
@@ -160,7 +195,7 @@ live in the device project's `vue/json/suggestions.json`.
 // boot
 log('boot');
 $p13 = 128;
-wait(500ms);
+wait(500);
 $p13 = 0;
 ```
 
@@ -197,7 +232,7 @@ $p13 = 255;                 // GPIO
 $s0 = 'ok';
 log($s0, $u0);
 if ($u0 > 0) { ... } else { ... }
-while ($u0 < 5) { $u0 = $u0 + 1; wait(100ms); }
+while ($u0 < 5) { $u0 = $u0 + 1; wait(100); }
 on('btn_c', (gpio, value, count) => { log(gpio, value, count); });
 call('other');
 ```

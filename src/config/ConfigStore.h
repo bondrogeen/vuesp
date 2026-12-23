@@ -12,9 +12,10 @@
 
 #define CONFIG_STORE_FORMAT_VERSION 1
 #define CONFIG_DEVICE_VERSION 1
-#define CONFIG_PORTS_VERSION 1
-#define CONFIG_MODBUS_VERSION 5
-#define CONFIG_SERIAL_VERSION 1
+#define CONFIG_PORTS_VERSION 3
+#define CONFIG_MODBUS_VERSION 6
+#define CONFIG_SERIAL_VERSION 2
+#define CONFIG_I2C_VERSION 1
 #define CONFIG_USB_VERSION 1
 
 // The binary store layout (header offsets, record offsets, CRC-32) lives in
@@ -25,8 +26,14 @@
 #endif
 
 // Fixed arena for data copied by write(); no heap, no lifetime requirements.
+// ESP32 boards store the full ports table (up to 29 pins x 25 bytes) plus
+// other pending records; ESP8266 has at most 9 usable pins.
 #ifndef CONFIG_STORE_ARENA_SIZE
-#define CONFIG_STORE_ARENA_SIZE 384
+#if defined(ESP8266)
+#define CONFIG_STORE_ARENA_SIZE 320
+#else
+#define CONFIG_STORE_ARENA_SIZE 1280
+#endif
 #endif
 
 // Do not write the config file more often than this.

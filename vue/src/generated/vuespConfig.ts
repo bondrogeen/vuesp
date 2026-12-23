@@ -7,13 +7,14 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.11.0",
-    "deviceName": "vuesp."
+    "firmwareVersion": "7.0.0",
+    "deviceName": "vuesp.device"
   },
   "features": {
     "dashboard": true,
     "discovery": true,
     "ethernet": false,
+    "i2c": true,
     "modbus": false,
     "script": true,
     "serial": false,
@@ -257,6 +258,33 @@ export const VUESP_CONFIG = {
         "ret": "uint",
         "description": "Dallas sensor count",
         "requires": null
+      },
+      {
+        "id": 23,
+        "name": "i2cScan",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "array",
+        "description": "scan I2C bus addresses",
+        "requires": null
+      },
+      {
+        "id": 24,
+        "name": "i2cRead",
+        "minArgs": 2,
+        "maxArgs": 3,
+        "ret": "array",
+        "description": "read I2C bytes or register",
+        "requires": null
+      },
+      {
+        "id": 25,
+        "name": "i2cWrite",
+        "minArgs": 2,
+        "maxArgs": 3,
+        "ret": "int",
+        "description": "write I2C bytes or register",
+        "requires": null
       }
     ]
   },
@@ -312,6 +340,11 @@ export const VUESP_CONFIG = {
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
+      },
+      {
+        "name": "I2C",
+        "icon": "socket",
+        "path": "/device/i2c/"
       }
     ]
   }

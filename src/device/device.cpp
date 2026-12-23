@@ -10,6 +10,7 @@
 #include "../files/files.h"
 #include "../init/init.h"
 #include "../runner/bytecode/BytecodeService.h"
+#include "../runner/protocol.h"
 #endif
 
 Buffer myBuffer = {KEY_BUFFER};
@@ -18,11 +19,38 @@ Device device = {KEY_DEVICE, 0, 100, 1760640900, 2, "text"};
 uint32_t lastTimeDevice = 0;
 uint32_t lastTimeInfo = 0;
 
+#if VUESP_SCRIPT
+#define VARS_SEND_INTERVAL_MS 100
+
+Vars scriptVars = {KEY_VARS, 0};
+static Vars scriptVarsSent = {KEY_VARS, 0};
+static uint32_t lastVarsSend = 0;
+
+static void onSendVars(uint32_t now) {
+  scriptVars.key = KEY_VARS;
+  scriptVars.command = 0;
+  scriptVarsSent = scriptVars;
+  lastVarsSend = now;
+  wsSendAll((uint8_t*)&scriptVars, sizeof(scriptVars));
+}
+#endif
+
 void onWsEventDevice(void* arg, uint8_t* data, size_t len, uint32_t clientId, uint8_t task) {
   AwsFrameInfo* info = (AwsFrameInfo*)arg;
-  if (task == KEY_DEVICE && info->len == sizeof(device)) {
+  if (task == KEY_DEVICE && info->len == sizeof(device) && len >= sizeof(device)) {
     memcpy(&device, data, sizeof(device));
   }
+#if VUESP_SCRIPT
+  if (task == KEY_VARS && data && len > 0) {
+    // Only a full frame with CMD.SET writes; a key-only or CMD.GET frame is a
+    // read request and must never zero the shared variables.
+    if (info->len == sizeof(Vars) && len >= sizeof(Vars) && data[1] == CMD_SET) {
+      memcpy(&scriptVars, data, sizeof(Vars));
+      scriptVars.key = KEY_VARS;
+      scriptVars.command = 0;
+    }
+  }
+#endif
 }
 
 void onSendDevice() {
@@ -51,6 +79,7 @@ void setupDevice() {
 #if VUESP_SCRIPT
   bytecodeService.addData("device", &device, kDeviceFields, kDeviceFieldCount);
   bytecodeService.addData("info", &infoFS, kInfoFields, kInfoFieldCount);
+  bytecodeService.addData("vars", &scriptVars, kVarsFields, kVarsFieldCount);
 #endif
 }
 
@@ -87,6 +116,19 @@ void loopDevice(uint32_t now) {
     wsSendAll((uint8_t*)&myBuffer, sizeof(myBuffer));
     tasks[KEY_BUFFER] = 0;
   };
+
+#if VUESP_SCRIPT
+  // GET and SET requests are answered immediately; script writes are pushed
+  // when the shared struct changes (throttled so a busy script cannot flood WS).
+  if (tasks[KEY_VARS]) {
+    tasks[KEY_VARS] = 0;
+    if (wsClientCount() > 0) onSendVars(now);
+  } else if (wsClientCount() > 0 &&
+             memcmp(&scriptVars, &scriptVarsSent, sizeof(Vars)) != 0 &&
+             now - lastVarsSend >= VARS_SEND_INTERVAL_MS) {
+    onSendVars(now);
+  }
+#endif
 
   if (tasks[KEY_DEVICE]) {
     if (device.command == CMD_SAVE) {

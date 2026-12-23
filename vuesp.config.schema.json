@@ -106,6 +106,26 @@
             "conflicts": {}
           }
         },
+        "i2c": {
+          "type": "boolean",
+          "default": false,
+          "title": "I2C",
+          "description": "Шина I2C: настройка, сканирование и обмен с устройствами.",
+          "x-vuesp": {
+            "category": "integration",
+            "removable": true,
+            "requires": {
+              "board": [
+                "esp8266",
+                "esp32",
+                "pico32",
+                "esp32-c3-devkitm-1",
+                "esp32-s3"
+              ]
+            },
+            "conflicts": {}
+          }
+        },
         "modbus": {
           "type": "boolean",
           "default": false,

@@ -106,9 +106,84 @@
       "outputOpenDrain": "Выход с открытым стоком",
       "onewire": "Шина Dallas/OneWire",
       "adc": "Аналоговый вход 0–4095",
-      "dac": "Аналоговый выход 0–255"
+      "dac": "Аналоговый выход 0–255",
+      "pwm": "PWM 0–255"
     },
-    "noChanges": "Нет изменений"
+    "fixed": {
+      "uart": "{name} {role}",
+      "tx": "TX",
+      "rx": "RX",
+      "usb": "USB",
+      "rtc": "RTC",
+      "reserved": "Системный"
+    },
+    "noChanges": "Нет изменений",
+    "serviceInterfaces": "Служебные интерфейсы",
+    "serviceUi": {
+      "notSelected": "Не выбрано",
+      "mode": {
+        "i2cSda": "I2C SDA",
+        "i2cScl": "I2C SCL",
+        "uartRx": "{channel} RX",
+        "uartTx": "{channel} TX",
+        "uartDe": "{channel} DE"
+      },
+      "reset": "Сбросить",
+      "i2c": "I2C",
+      "i2cHint": "Назначьте SDA и SCL; частота настраивается на странице I2C.",
+      "uart": "UART-каналы",
+      "addChannel": "Добавить UART-канал",
+      "removeChannel": "Удалить UART-канал",
+      "controller": "Контроллер",
+      "ownerLabel": "Интерфейс",
+      "rx": "RX",
+      "tx": "TX",
+      "de": "DE",
+      "deAuto": "Авто",
+      "fixErrors": "Исправьте ошибки служебных интерфейсов",
+      "noUarts": "На этой плате нет доступных UART-каналов",
+      "noChannels": "UART-каналы не добавлены",
+      "owner": {
+        "free": "Свободный",
+        "serial": "Serial",
+        "modbus": "Modbus",
+        "usbBridge": "USB-мост",
+        "i2c": "I2C"
+      },
+      "pin": {
+        "uartRx": "RX",
+        "uartTx": "TX",
+        "uartDe": "DE",
+        "i2cSda": "I2C SDA",
+        "i2cScl": "I2C SCL",
+        "sda": "SDA",
+        "scl": "SCL",
+        "rx": "RX",
+        "tx": "TX",
+        "de": "DE"
+      },
+      "errors": {
+        "i2cPair": "Выберите обе линии SDA и SCL",
+        "i2cSamePin": "SDA и SCL должны быть на разных пинах",
+        "i2cDuplicate": "Линия {role} назначена на несколько пинов",
+        "i2cFrequency": "Недопустимая частота I2C: {khz} кГц",
+        "pinUnavailable": "GPIO {gpio} недоступен для {role}",
+        "pinCapability": "GPIO {gpio} не поддерживает {role}",
+        "pinBusy": "GPIO {gpio} уже занят: {target}",
+        "uartChannelUnsupported": "Канал {channel} не поддерживается платой",
+        "uartChannelBusy": "Канал {channel} занят USB-мостом",
+        "uartChannelTaken": "Канал {channel} уже выбран",
+        "uartPair": "Канал {channel}: выберите RX и TX",
+        "uartSamePin": "Канал {channel}: RX и TX должны быть на разных пинах",
+        "uartTxOnly": "Канал {channel}: поддерживается только TX ({role})",
+        "uartChannelConflict": "Канал {channel} назначен разными владельцами",
+        "uartDuplicateRole": "Канал {channel}: роль {role} назначена на несколько пинов",
+        "uartDeOwner": "Канал {channel}: DE доступен только для Modbus",
+        "ownerUnsupported": "Интерфейс {owner} недопустим",
+        "ownerDisabled": "Интерфейс {owner} отключён в конфигурации",
+        "ownerTaken": "Интерфейс {owner} уже назначен на другом канале"
+      }
+    }
   },
   "menu": {
     "home": "Главная",
@@ -172,7 +247,56 @@
   "serial": {
     "baud": "Baud rate",
     "parity": "Чётность",
-    "parityNone": "Нет"
+    "parityNone": "Нет",
+    "pins": "Пины UART",
+    "configurePinsHint": "Пины UART не назначены. Настройте канал в разделе GPIO.",
+    "rx": "RX",
+    "tx": "TX",
+    "channel": "UART-канал",
+    "notSelected": "Канал не выбран",
+    "channelNotSelected": "Выберите UART-канал",
+    "channelBusy": "UART-канал уже выбран в Modbus. Выберите другой канал.",
+    "channelBusyShort": "занят Modbus",
+    "stopBits": "Стоп-биты"
+  },
+  "i2c": {
+    "bus": "Шина I2C",
+    "scan": "Сканировать",
+    "scanning": "Сканирование…",
+    "devices": "Устройства",
+    "empty": "Устройства не найдены",
+    "idle": "Нажмите «Сканировать», чтобы найти устройства на шине.",
+    "error": "Не удалось выполнить операцию I2C",
+    "address": "Адрес",
+    "sda": "SDA",
+    "scl": "SCL",
+    "frequency": "Частота",
+    "khz": "кГц",
+    "ms": "мс",
+    "notConfigured": "Не настроено",
+    "configureHint": "Шина I2C не настроена. Назначьте пины SDA и SCL в разделе GPIO.",
+    "busHint": "Пины I2C задаются в разделе GPIO. Частота применяется сразу и сохраняется в модуле I2C.",
+    "registers": "Регистры",
+    "register": "Регистр",
+    "registerHint": "Пусто — без регистра",
+    "length": "Байт",
+    "data": "Данные",
+    "dataHint": "01 02 FF",
+    "read": "Читать",
+    "write": "Записать",
+    "readResult": "Результат",
+    "writeDone": "Записано",
+    "invalid": "Неверные параметры",
+    "busy": "Шина занята, попробуйте ещё раз",
+    "nack": "Устройство не ответило",
+    "io": "Ошибка обмена I2C",
+    "select": "Подставить адрес",
+    "rawHint": "Пустое поле регистра — обмен без регистра",
+    "frequencyHint": "Частота сохраняется в модуле I2C и применяется сразу.",
+    "frequencyError": "Недопустимая частота I2C",
+    "pins": "Пины I2C",
+    "pinsMissing": "Не настроено — назначьте I2C SDA/SCL в GPIO",
+    "settings": "Настройки I2C"
   },
   "modbus": {
     "role": "Режим",
@@ -305,7 +429,13 @@
     "sysErrors": "Ошибки",
     "deAuto": "автонаправление",
     "bankHint": "Сырые регистры банка. Запись через Modbus включается в скрипте через mbWritable().",
-    "local": "Адрес в банке"
+    "local": "Адрес в банке",
+    "pinsWarning": "UART-канал Modbus не настроен. Настройте UART в разделе GPIO.",
+    "channel": "UART-канал",
+    "channelNotSelected": "Выберите UART-канал",
+    "channelBusy": "UART-канал уже выбран в Serial. Выберите другой канал.",
+    "noFreeChannels": "Все UART-каналы заняты Serial. Назначьте другой канал в разделе GPIO.",
+    "channelsHint": "UART-каналы не настроены. Настройте UART в разделе GPIO."
   },
   "scriptStudio": {
     "stack": "Стек",
@@ -385,6 +515,15 @@
     "deleteDir": "Удалить каталог «{name}» со всем содержимым?",
     "moveError": "Не удалось переместить",
     "copyError": "Не удалось скопировать",
+    "removeSelectedConfirm": "Удалить выбранные элементы ({count})? Каталоги удаляются со всем содержимым.",
+    "removeSelectedWww": "Среди выбранных элементов есть файлы из каталога «www». Удалить выбранные элементы ({count})?",
+    "removePartialError": "Не удалось удалить часть выбранных элементов ({count})",
+    "moveInvalid": "Нельзя переместить каталог внутрь самого себя",
+    "moveSelectedConfirm": "Переместить выбранные элементы ({count}) в «{path}»?",
+    "movePartialError": "Не удалось переместить часть выбранных элементов ({count})",
+    "downloadEmpty": "Нет файлов для скачивания",
+    "downloadTooBig": "Выбранные файлы слишком большие для одного архива",
+    "downloadError": "Не удалось сформировать архив",
     "formatError": "Не удалось отформатировать",
     "formatFat16": "Форматировать FAT16 (до 2 ГБ)",
     "formatFat32": "Форматировать FAT32 (от 2 ГБ)",
@@ -440,5 +579,12 @@
       "msc_littlefs": "MSC (LittleFS)",
       "uart_bridge": "UART-мост (USB CDC ↔ UART1)"
     }
+  },
+  "module": {
+    "rx": "RX",
+    "tx": "TX",
+    "de": "DE",
+    "sda": "SDA",
+    "scl": "SCL"
   }
 }

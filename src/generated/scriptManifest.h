@@ -59,6 +59,9 @@ static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
     {8, "udpData", 1, 1, vuesp::bytecode::VALUE_ANY, "read UDP payload"},
     {14, "ds", 1, 1, vuesp::bytecode::VALUE_FLOAT, "Dallas temperature"},
     {15, "dsCount", 0, 0, vuesp::bytecode::VALUE_UINT, "Dallas sensor count"},
+    {23, "i2cScan", 0, 0, vuesp::bytecode::VALUE_ARRAY, "scan I2C bus addresses"},
+    {24, "i2cRead", 2, 3, vuesp::bytecode::VALUE_ARRAY, "read I2C bytes or register"},
+    {25, "i2cWrite", 2, 3, vuesp::bytecode::VALUE_INT, "write I2C bytes or register"},
 };
 
 static const uint8_t kScriptEventCount =

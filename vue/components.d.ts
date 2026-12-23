@@ -16,6 +16,7 @@ declare module 'vue' {
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     ServiceGPIO: typeof import('./src/components/service/ServiceGPIO.vue')['default']
+    ServiceI2c: typeof import('./src/components/service/ServiceI2c.vue')['default']
     ServiceModbus: typeof import('./src/components/service/ServiceModbus.vue')['default']
     ServiceSerial: typeof import('./src/components/service/ServiceSerial.vue')['default']
     ServiceSettings: typeof import('./src/components/service/ServiceSettings.vue')['default']

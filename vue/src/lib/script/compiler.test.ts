@@ -67,6 +67,18 @@ test('device data fields read and write', () => {
   assert.match(result.source, /\$u0 = \$device\.analog;/);
 });
 
+test('shared vars fields read and write', () => {
+  const result = roundTrip(
+    "$vars.u0 = 5;\n$vars.i0 = -3;\n$vars.f0 = 1.5;\n$vars.s0 = 'ok';\n$u0 = $vars.u0;\n$s0 = $vars.s1;",
+  );
+  assert.match(result.source, /\$vars\.u0 = 5;/);
+  assert.match(result.source, /\$vars\.i0 = -3;/);
+  assert.match(result.source, /\$vars\.f0 = 1\.5;/);
+  assert.match(result.source, /\$vars\.s0 = 'ok';/);
+  assert.match(result.source, /\$u0 = \$vars\.u0;/);
+  assert.match(result.source, /\$s0 = \$vars\.s1;/);
+});
+
 test('udpData receives the event type', () => {
   const result = roundTrip(
     "on('udp', (peer, type, size) => {\n  log(peer, type, size, udpData(type));\n});",
@@ -225,9 +237,29 @@ test('event handler round-trips', () => {
   assert.match(result.source, /log\(gpio, value\)/);
 });
 
-test('wait normalizes to milliseconds', () => {
-  const result = roundTrip('wait(1s);');
-  assert.equal(result.source, 'wait(1000ms);\n');
+test('wait defaults to milliseconds', () => {
+  const result = roundTrip('wait(1000);');
+  assert.equal(result.source, 'wait(1000);\n');
+});
+
+test('wait accepts a string unit', () => {
+  assert.equal(roundTrip("wait(2, 's');").source, 'wait(2000);\n');
+  assert.equal(roundTrip("wait(500, 'ms');").source, 'wait(500);\n');
+  assert.equal(roundTrip("wait(5, 'm');").source, 'wait(300000);\n');
+  assert.equal(roundTrip("wait(1, 'h');").source, 'wait(3600000);\n');
+});
+
+test('wait rejects the old unit suffix syntax', () => {
+  const result = compile('wait(1s);');
+  assert.equal(result.ok, false);
+});
+
+test('wait requires an integer value and a literal unit', () => {
+  assert.equal(compile("wait(1.5, 's');").errors[0]?.code, 'E_WAIT');
+  assert.equal(compile('wait(1, 2);').errors[0]?.code, 'E_WAIT');
+  assert.equal(compile("wait(1, 'd');").errors[0]?.code, 'E_WAIT');
+  assert.equal(compile('wait(-1);').ok, false);
+  assert.equal(compile("wait(0xffffffff, 's');").errors[0]?.code, 'E_WAIT');
 });
 
 test('external function round-trips', () => {

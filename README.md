@@ -29,14 +29,15 @@ The CLI clones this template with its git history, keeps the selected board, set
 ## Features
 
 - 🚀 Full-stack Arduino projects with web UI
-- 🎨 Glass UI with light/dark themes and shared `vuesp-components@6`
+- 🎨 Glass UI with light/dark themes and shared `vuesp-components@7`
 - 🧠 Bytecode script studio with syntax highlighting, autocomplete and device hints
 - ⚙️ YAML project configuration for board, modules, limits, pins and web UI
 - 📜 Starter bytecode examples for variables, loops, arrays and button events
 - 🖥️ Browser demo with a mock device — no hardware required
 - 🔒 Optional HTTP Basic Authentication
 - ⚡ Binary WebSocket for efficient communication
-- 💾 File manager for LittleFS and optional SD card, with drag & drop and recursive delete
+- 💾 File manager for LittleFS and optional SD card: multi-select, bulk delete/move, ZIP download, inline preview, drag & drop and recursive delete
+- 🔌 Optional I2C module with bus scan and read/write from the web UI and scripts
 - 🔌 Optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge)
 - 📱 Responsive design with Tailwind CSS
 - 🔌 Support for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266
@@ -92,7 +93,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete setup and development workfl
 All project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml) in the repository root:
 
 - board, firmware version and device name;
-- enabled modules (`script`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`);
+- enabled modules (`script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`);
 - Wi-Fi, auth and discovery defaults;
 - script limits, events and external functions;
 - pin overrides;
@@ -168,6 +169,7 @@ on a VM or test machine.
 vuesp/
 ├── vuesp.config.yaml       # single user-facing project configuration
 ├── config/
+│   ├── boards/             # board pin maps (source of truth for GPIO/UART/I2C)
 │   └── modules/            # module descriptors and generated catalog
 ├── src/                    # C++ firmware source
 │   ├── const/              # constants and wire protocol
@@ -306,6 +308,32 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 7.0.0 (2026-12-23)
+
+**Файловый менеджер**
+- Мультивыбор файлов и каталогов (чекбоксы, «выбрать все», Shift/Ctrl/Cmd на десктопе, режим выбора на мобильных).
+- Массовые операции: удаление и перемещение выбранных элементов, скачивание выбранных файлов одним ZIP-архивом (без сжатия, лимит 64 МиБ).
+- Фиксированная высота списка (`60dvh`, минимум 260 px) с внутренним скроллом и сбросом к началу при смене каталога; диалог выбора папки для перемещения.
+- Inline-просмотр файлов в новой вкладке (`/api/fs?...&inline=1`, `/api/sd?...&inline=1`) вместо принудительного скачивания.
+- Обновлён `vuesp-components` до `7.0.0` (новые `StorageCard`/`StorageMoveDialog` и типы выбора).
+
+**ScriptRunner**
+- Новый синтаксис `wait()`: по умолчанию миллисекунды (`wait(1000)`), единица — необязательный строковый второй аргумент (`wait(2, 's')`, `wait(500, 'ms')`, `wait(5, 'm')`, `wait(1, 'h')`); старый суффикс без кавычек больше не принимается.
+- Глобальные переменные `$vars.uN/iN/fN/sN` — общие для всех скриптов и веб-панели (RAM, без сохранения между перезагрузками); доступны через `DataRegistry` и WebSocket `KEY_VARS`.
+
+**I2C**
+- Новый модуль `features.i2c` и описатель `config/modules/i2c.yaml`: шина I2C, страница `/device/i2c/`, протокол `I2c` (`KEY_I2C`), локали `i2c`.
+- Сканирование и обмен: адреса `0x08…0x77`, до 32 байт за передачу, чтение/запись с регистром и без; функции ScriptRunner `i2cScan()`, `i2cRead(address, register?, count?)`, `i2cWrite(address, register?, value|array)`.
+- Поддержка ESP8266 (программная шина) и ESP32/ESP32-C3/ESP32-S3; допустимые частоты 100/400/1000 кГц (по умолчанию 400), пины SDA/SCL назначаются в разделе GPIO, частота — на странице I2C (хранится в `ConfigStore` ключ `i2c`, `CONFIG_I2C_VERSION=1`, применяется сразу через `i2cBusSetClock`).
+- Протокол `I2c` — 124 байта (`frequencyKhz` в конце), команды `CMD.GET`/`CMD.SET` для частоты и `SCAN`/`READ`/`WRITE`; старые значения частоты из `PortsBlob` мигрируют в `i2c`.
+
+**Карта пинов и служебные интерфейсы**
+- Декларативные карты пинов плат `config/boards/*.yaml` (UART, I2C, ADC/PWM/OneWire, занятые/зарезервированные GPIO) и генератор `scripts/generators/board-pins.mjs`: `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts`, `github/docs/boards/pins.md`.
+- Новые поля `Port`: `role`, `channel`, `owner` (`Port` — 23 байта, без частоты I2C); `PortsBlob` без частоты I2C (`CONFIG_PORTS_VERSION` 3, миграция v1/v2: частота переносится в `i2c`, старые владельцы `serial`/`modbus` — в общий UART-канал). `owner`: `0` обычный GPIO/общий UART-канал, `3` usb_bridge, `4` i2c.
+- В разделе GPIO назначаются пины I2C (SDA/SCL) и общие UART-каналы (контроллер UART1/UART2 + RX/TX + опциональный DE): ESP32 — UART1/UART2, ESP8266 — только UART1 TX, ESP32-C3 — без UART2; изменения применяются после сохранения и перезагрузки.
+- Serial выбирает UART-канал на своей странице (`channel`, `SerialPort` — 281 байт, `CONFIG_SERIAL_VERSION=2`, RX/TX read-only, DE из канала); Modbus выбирает канал, не занятый Serial (`Modbus.channel`, `CONFIG_MODBUS_VERSION=6`, `txPin`/`rxPin`/`dePin` синхронизируются из канала); два модуля не могут использовать один канал.
+- Пины USB-моста (`usb.uartBridge`) закреплены с `owner=3` и нативный USB OTG ESP32-S3 (GPIO19/20) заняты и недоступны для назначения (read-only/зарезервированы).
 
 ### 6.11.0 (2026-12-22)
 

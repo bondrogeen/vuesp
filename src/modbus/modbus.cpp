@@ -16,6 +16,7 @@
 #include "../gpio/gpio.h"
 #include "../init/init.h"
 #include "../tasks/tasks.h"
+#include "../uart/uartManager.h"
 #include "../webserver/webserver.h"
 
 #if VUESP_SCRIPT
@@ -23,6 +24,7 @@
 #endif
 
 #include "./board.h"
+#include "./modbus_config.h"
 
 #define MODBUS_FRAME_GAP_MS 5
 #define MODBUS_MAX_FRAME 256
@@ -52,6 +54,52 @@ static uint32_t lastByte = 0;
 static uint32_t lastStatus = 0;
 static bool uartStarted = false;
 static bool statusDirty = false;
+static UartChannelHandle modbusUart = {false, PORT_OWNER_MODBUS, 0, -1, -1, -1};
+
+static bool modbusChannelMatches(uint8_t channel, uint8_t rxPin, uint8_t txPin) {
+  int8_t rx = -1;
+  int8_t tx = -1;
+  int8_t de = -1;
+  if (!servicePinsFindUartChannel(ports, (uint8_t)ports_len,
+                                  servicePinsCurrentBoard(), channel, rx, tx, de)) {
+    return false;
+  }
+  return (uint8_t)rx == rxPin && (uint8_t)tx == txPin;
+}
+
+// Picks the shared UART channel for the initial Modbus config: an assigned
+// channel matching old saved pins or the legacy ports owner, then channel 1,
+// otherwise none (0).
+static uint8_t pickInitialModbusChannel(bool haveLegacy, uint8_t rxPin, uint8_t txPin) {
+  uint8_t channels[4] = {};
+  const uint8_t count = servicePinsUartChannels(
+      ports, (uint8_t)ports_len, servicePinsCurrentBoard(), channels, 4);
+  if (count == 0) return 0;
+
+  if (haveLegacy) {
+    for (uint8_t i = 0; i < count; i++) {
+      if (modbusChannelMatches(channels[i], rxPin, txPin)) return channels[i];
+    }
+    const uint8_t legacy = gpioLegacyModbusChannel();
+    if (legacy != 0) {
+      for (uint8_t i = 0; i < count; i++) {
+        if (channels[i] == legacy) return legacy;
+      }
+    }
+  }
+  for (uint8_t i = 0; i < count; i++) {
+    if (channels[i] == 1) return 1;
+  }
+  if (!haveLegacy) {
+    for (uint8_t i = 0; i < count; i++) {
+      if (modbusChannelMatches(channels[i], MODBUS_MAP_DEFAULT_RX,
+                               MODBUS_MAP_DEFAULT_TX)) {
+        return channels[i];
+      }
+    }
+  }
+  return 0;
+}
 
 void modbusAppendCrc(uint8_t* frame, size_t len) {
   const uint16_t crc = mbCrc16(frame, len);
@@ -60,6 +108,22 @@ void modbusAppendCrc(uint8_t* frame, size_t len) {
 }
 
 void modbusRequestSend() { statusDirty = true; }
+
+bool modbusUartReady() { return uartStarted && modbusUart.valid; }
+
+int modbusUartAvailable() {
+  return uartStarted ? uartManagerAvailable(modbusUart) : 0;
+}
+
+int modbusUartRead() {
+  return uartStarted ? uartManagerRead(modbusUart) : -1;
+}
+
+void modbusUartDrain() {
+  while (modbusUartAvailable() > 0) {
+    if (modbusUartRead() < 0) break;
+  }
+}
 
 static uint16_t baudIndex() {
   if (modbus.baud == 4800) return 0;
@@ -317,13 +381,13 @@ static bool writeHolding(uint16_t index, uint16_t value) {
 }
 
 bool modbusTransmit(const uint8_t* data, size_t len) {
-  if (!uartStarted) return false;
+  if (!uartStarted || !modbusUart.valid) return false;
   if (!data || len == 0 || len > MODBUS_MAX_FRAME) return false;
-  if (modbus.dePin >= 0) digitalWrite((uint8_t)modbus.dePin, HIGH);
-  Serial1.write(data, len);
-  Serial1.flush();
-  if (modbus.dePin >= 0) digitalWrite((uint8_t)modbus.dePin, LOW);
-  return true;
+  if (modbusUart.dePin >= 0) digitalWrite((uint8_t)modbusUart.dePin, HIGH);
+  const size_t written = uartManagerWrite(modbusUart, data, len);
+  uartManagerFlush(modbusUart);
+  if (modbusUart.dePin >= 0) digitalWrite((uint8_t)modbusUart.dePin, LOW);
+  return written == len;
 }
 
 static void sendFrame(uint8_t address, const uint8_t* data, size_t len) {
@@ -631,23 +695,34 @@ static void saveConfig() {
 
 static void stopUart() {
   if (uartStarted) {
-    Serial1.end();
+    uartManagerStop(modbusUart);
     uartStarted = false;
   }
-  if (modbus.dePin >= 0) {
-    pinMode((uint8_t)modbus.dePin, OUTPUT);
-    digitalWrite((uint8_t)modbus.dePin, LOW);
+  if (modbusUart.valid && modbusUart.dePin >= 0) {
+    pinMode((uint8_t)modbusUart.dePin, OUTPUT);
+    digitalWrite((uint8_t)modbusUart.dePin, LOW);
   }
   rxLen = 0;
 }
 
+static bool syncChannelPins() {
+  if (modbus.channel == 0 ||
+      !uartManagerFindChannel(modbus.channel, PORT_OWNER_MODBUS, modbusUart)) {
+    modbusUart.valid = false;
+    modbus.txPin = 0;
+    modbus.rxPin = 0;
+    modbus.dePin = -1;
+    return false;
+  }
+  modbus.txPin = (uint8_t)modbusUart.txPin;
+  modbus.rxPin = (uint8_t)modbusUart.rxPin;
+  modbus.dePin = modbusUart.dePin;
+  return true;
+}
+
 static void startUart() {
   stopUart();
-#if defined(ARDUINO_ARCH_ESP32)
-  if (modbus.dePin >= 0) {
-    pinMode((uint8_t)modbus.dePin, OUTPUT);
-    digitalWrite((uint8_t)modbus.dePin, LOW);
-  }
+  if (!syncChannelPins()) return;
 
   uint32_t config = SERIAL_8N1;
   if (modbus.parity == MODBUS_PARITY_EVEN) {
@@ -658,63 +733,30 @@ static void startUart() {
     config = SERIAL_8N2;
   }
 
-  Serial1.begin(modbus.baud, config, modbus.rxPin, modbus.txPin);
-  uartStarted = true;
-#endif
-}
-
-static bool modbusPinAllowed(int pin) {
-  if (pin < 0 || pin > 48) return false;
-#if defined(ARDUINO_ESP32S3_DEV)
-  if (pin == 19 || pin == 20 || (pin >= 22 && pin <= 37) || pin == 43 || pin == 44) return false;
-#endif
-  return true;
-}
-
-#if defined(ARDUINO_ESP32S3_DEV)
-static constexpr uint8_t kFallbackRx = 16;
-static constexpr uint8_t kFallbackTx = 17;
-#else
-static constexpr uint8_t kFallbackRx = MODBUS_DEFAULT_RX_PIN;
-static constexpr uint8_t kFallbackTx = MODBUS_DEFAULT_TX_PIN;
-#endif
-
-static uint8_t sanitizeModbusPin(uint8_t pin, uint8_t defaultPin, uint8_t fallbackPin) {
-  if (modbusPinAllowed(pin)) return pin;
-  if (modbusPinAllowed(defaultPin)) return defaultPin;
-  return fallbackPin;
+  if (uartManagerStart(modbusUart, (uint32_t)modbus.baud, config)) {
+    uartStarted = true;
+  }
 }
 
 static void applyConfig() {
   if (modbus.dataBits != MODBUS_DATA_BITS) modbus.dataBits = MODBUS_DATA_BITS;
   if (modbus.parity > MODBUS_PARITY_ODD) modbus.parity = MODBUS_PARITY_NONE;
   if (modbus.stopBits != 1 && modbus.stopBits != 2) modbus.stopBits = 1;
-  modbus.txPin = sanitizeModbusPin(modbus.txPin, MODBUS_DEFAULT_TX_PIN, kFallbackTx);
-  modbus.rxPin = sanitizeModbusPin(modbus.rxPin, MODBUS_DEFAULT_RX_PIN, kFallbackRx);
-  if (modbus.dePin < -1 || (modbus.dePin >= 0 && !modbusPinAllowed(modbus.dePin))) {
-    modbus.dePin = modbusPinAllowed(MODBUS_DEFAULT_DE_PIN) ? MODBUS_DEFAULT_DE_PIN : -1;
-  }
+  if (modbus.channel > 2) modbus.channel = 0;
 
   if (modbus.role == MODBUS_ROLE_SLAVE) {
     if (modbus.address < 1 || modbus.address > 247) modbus.address = MODBUS_DEFAULT_ADDRESS;
     if (modbus.baud != 4800 && modbus.baud != 9600 && modbus.baud != 19200) modbus.baud = MODBUS_DEFAULT_BAUD;
     startUart();
-#if defined(ARDUINO_ARCH_ESP32)
-    modbus.status = 1;
-#else
-    modbus.status = 0;
-#endif
+    modbus.status = uartStarted ? 1 : 0;
   } else if (modbus.role == MODBUS_ROLE_MASTER) {
     if (modbus.baud != 4800 && modbus.baud != 9600 && modbus.baud != 19200) modbus.baud = MODBUS_DEFAULT_BAUD;
     resetMaster();
     startUart();
-#if defined(ARDUINO_ARCH_ESP32)
-    modbus.status = 1;
-#else
-    modbus.status = 0;
-#endif
+    modbus.status = uartStarted ? 1 : 0;
   } else {
     stopUart();
+    syncChannelPins();
     modbus.status = 0;
   }
 }
@@ -746,7 +788,8 @@ void setupFirstModbus() {
     defaultModbusProfile(modbusProfile);
   }
 
-  const TConfigStatus status = configStore.read("modbus", &modbus, sizeof(modbus), CONFIG_MODBUS_VERSION);
+  const TConfigStatus status =
+      configStore.read("modbus", &modbus, sizeof(modbus), CONFIG_MODBUS_VERSION);
   if (status == TConfigStatus::Ok) {
     modbus.key = KEY_MODBUS;
     modbus.command = 0;
@@ -757,6 +800,9 @@ void setupFirstModbus() {
     modbus.requests = 0;
     modbus.errors = 0;
   } else {
+    bool haveLegacy = false;
+    uint8_t legacyRx = MODBUS_DEFAULT_RX_PIN;
+    uint8_t legacyTx = MODBUS_DEFAULT_TX_PIN;
     memset(&modbus, 0, sizeof(modbus));
     modbus.key = KEY_MODBUS;
     modbus.role = MODBUS_DEFAULT_ROLE;
@@ -768,9 +814,29 @@ void setupFirstModbus() {
     modbus.txPin = MODBUS_DEFAULT_TX_PIN;
     modbus.rxPin = MODBUS_DEFAULT_RX_PIN;
     modbus.dePin = MODBUS_DEFAULT_DE_PIN;
+
+    if (status == TConfigStatus::VersionMismatch) {
+      ModbusConfigV5 legacy = {};
+      if (configStore.read("modbus", &legacy, sizeof(legacy), 5) == TConfigStatus::Ok) {
+        haveLegacy = true;
+        modbus.role = legacy.role;
+        modbus.address = legacy.address;
+        modbus.baud = legacy.baud;
+        modbus.dataBits = legacy.dataBits;
+        modbus.parity = legacy.parity;
+        modbus.stopBits = legacy.stopBits;
+        modbus.txPin = legacy.txPin;
+        modbus.rxPin = legacy.rxPin;
+        modbus.dePin = legacy.dePin;
+        legacyRx = legacy.rxPin;
+        legacyTx = legacy.txPin;
+      }
+    }
+    modbus.channel = pickInitialModbusChannel(haveLegacy, legacyRx, legacyTx);
   }
 
   if (modbus.role > MODBUS_ROLE_MASTER) modbus.role = MODBUS_ROLE_OFF;
+  if (modbus.channel > 2) modbus.channel = 0;
 }
 
 void setupModbus() {
@@ -806,9 +872,7 @@ void onWsEventModbus(void* arg, uint8_t* data, size_t len, uint32_t clientId, ui
     modbus.dataBits = incoming.dataBits;
     modbus.parity = incoming.parity;
     modbus.stopBits = incoming.stopBits;
-    modbus.txPin = incoming.txPin;
-    modbus.rxPin = incoming.rxPin;
-    modbus.dePin = incoming.dePin;
+    modbus.channel = incoming.channel;
     modbus.command = incoming.command;
   } else if (incoming.command == CMD_WRITE) {
     modbus.point = incoming.point;
@@ -848,8 +912,8 @@ void loopModbus(uint32_t now) {
   loopRaw(now);
 
   if (modbus.role == MODBUS_ROLE_SLAVE && uartStarted) {
-    while (Serial1.available() > 0) {
-      const int value = Serial1.read();
+    while (modbusUartAvailable() > 0) {
+      const int value = modbusUartRead();
       if (value < 0) break;
 
       if (rxLen < MODBUS_MAX_FRAME) {

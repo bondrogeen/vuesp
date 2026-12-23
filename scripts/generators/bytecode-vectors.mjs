@@ -20,7 +20,7 @@ const fixtures = [
   { name: 'if_else', source: '$u0 = 1; if ($u0 > 0) { $p2 = 255; } else { $p2 = 0; }' },
   { name: 'while_loop', source: '$u0 = 0; while ($u0 < 5) { $u0 = $u0 + 1; }' },
   { name: 'ternary', source: '$u0 = $u1 > 0 ? 10 : 20;' },
-  { name: 'wait', source: 'wait(100ms); $u0 = 1;' },
+  { name: 'wait', source: 'wait(100); $u0 = 1;' },
   { name: 'log', source: "log('hello', 42, $u0);" },
   { name: 'external', source: '$u0 = fade(2, 255, 1000);' },
   { name: 'data', source: '$info.date = 1700000000;' },

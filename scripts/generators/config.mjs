@@ -60,6 +60,7 @@ const SERVICE_PAGE_COMPONENTS = {
   settings: { name: 'ServiceSettings', from: '@/components/service/ServiceSettings.vue' },
   storage: { name: 'ServiceStorage', from: '@/components/service/ServiceStorage.vue' },
   gpio: { name: 'ServiceGPIO', from: '@/components/service/ServiceGPIO.vue' },
+  i2c: { name: 'ServiceI2c', from: '@/components/service/ServiceI2c.vue', requires: 'i2c' },
   modbus: { name: 'ServiceModbus', from: '@/components/service/ServiceModbus.vue', requires: 'modbus' },
   serial: { name: 'ServiceSerial', from: '@/components/service/ServiceSerial.vue', requires: 'serial' },
   usb: { name: 'ServiceUsb', from: '@/components/service/ServiceUsb.vue', requires: 'usb' },
@@ -355,7 +356,7 @@ const project = {
   firmwareMajor: firmwareVersion[0],
   firmwareMinor: firmwareVersion[1],
   firmwarePatch: firmwareVersion[2],
-  deviceName: optionalString(rawProject.deviceName, 'vuesp.', 'project.deviceName'),
+  deviceName: optionalString(rawProject.deviceName, 'vuesp.device', 'project.deviceName'),
 };
 
 const rawFeatures = config.features ?? {};
@@ -761,6 +762,7 @@ if (menuAuto) {
   if (pages.settings) addMenu({ name: 'menu.settings', icon: 'settings', path: '/device/settings/' });
   if (pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
   if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
+  if (features.i2c) addMenu({ name: 'I2C', icon: 'socket', path: '/device/i2c/' });
   if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });
   if (features.usb) addMenu({ name: 'menu.usb', icon: 'plug', path: '/device/usb/' });
 }

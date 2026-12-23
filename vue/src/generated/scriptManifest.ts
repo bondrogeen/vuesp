@@ -25,6 +25,9 @@ export const SCRIPT_FUNCTIONS = [
   { id: 8, name: 'udpData', min: 1, max: 1, ret: 'any', description: 'read UDP payload' },
   { id: 14, name: 'ds', min: 1, max: 1, ret: 'float', description: 'Dallas temperature' },
   { id: 15, name: 'dsCount', min: 0, max: 0, ret: 'uint', description: 'Dallas sensor count' },
+  { id: 23, name: 'i2cScan', min: 0, max: 0, ret: 'array', description: 'scan I2C bus addresses' },
+  { id: 24, name: 'i2cRead', min: 2, max: 3, ret: 'array', description: 'read I2C bytes or register' },
+  { id: 25, name: 'i2cWrite', min: 2, max: 3, ret: 'int', description: 'write I2C bytes or register' },
 ] as const;
 
 export const SCRIPT_LIMITS = {

@@ -14,15 +14,107 @@ internet connection are not required.
 
 - GPIO inputs and outputs, PWM, inverted signals and safe values;
 - optional wired Ethernet (LAN8720, ESP32/PICO32 only) with DHCP/static IP and a runtime toggle;
-- optional UART2 serial console with a web terminal (section, parity, stop bits);
+- optional UART serial console with a web terminal (channel, pins, section, parity, stop bits);
+- optional I2C bus module with scan and read/write from the UI and scripts;
 - optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge);
+- configurable service pins: I2C SDA/SCL pins in GPIO and shared UART channels (chosen by serial/Modbus pages and USB bridge);
 - Dallas temperature sensors, analog inputs and value history;
 - real-time dashboard over WebSocket;
-- bytecode scripts, events and device-side actions;
-- LittleFS storage for configuration, dashboard and user files;
+- bytecode scripts, events, shared `$vars` and device-side actions;
+- LittleFS storage for configuration, dashboard and user files, with a file manager (multi-select, bulk delete/move, ZIP download, inline preview, drag & drop);
 - OTA updates over Wi-Fi;
 - optional HTTP Basic Authentication;
 - light and dark themes based on `vuesp-components`.
+
+## Board pin map
+
+The single source of truth for available GPIOs and peripheral capabilities is
+[`config/boards/*.yaml`](./config/boards/README.md). The generator
+`scripts/generators/board-pins.mjs` produces:
+
+- `src/generated/boardPins.h` — C++ tables for firmware validation;
+- `vue/src/generated/boardPins.ts` — typed map and filtering helpers for web pin
+  selection (I2C/UART/ADC/PWM/OneWire);
+- [`github/docs/boards/pins.md`](./github/docs/boards/pins.md) — the readable
+  reference.
+
+Edit the YAML and run:
+
+```bash
+cd vue
+npm run board-pins
+npm run board-pins:check
+```
+
+The same maps drive the GPIO page: it offers only pins that exist on the
+selected board, hides reserved pins, checks I2C/UART/ADC/PWM/OneWire
+capabilities and marks system UART0, flash/PSRAM, native USB and RTC pins as
+unavailable. ESP32 has UART1 and UART2, ESP32-C3 has only UART1, ESP8266 has
+UART1 as TX-only (not usable as an RX/TX pair). On ESP32-S3 GPIO19/20 are fixed
+for native USB OTG and are always reserved.
+
+## Service pins and UART channels
+
+Port assignments live in the same port table as regular GPIOs. Every `Port`
+carries `role`, `channel` and `owner` (no I2C frequency field; `Port` is 23
+bytes) and the `PortsBlob` ConfigStore record has no frequency field either:
+`CONFIG_PORTS_VERSION` is 3, and old v1/v2 port tables are migrated on first
+boot (the old frequency moves into the `i2c` ConfigStore key, old `serial` /
+`modbus` owners become a shared UART channel):
+
+| Field | Values |
+| --- | --- |
+| `role` | `0` GPIO, `1` UART RX, `2` UART TX, `3` UART DE, `4` I2C SDA, `5` I2C SCL |
+| `channel` | UART controller (`1`, `2`), I2C `0`; USB bridge control pins use channel `1` |
+| `owner` | `0` regular GPIO / shared UART channel, `3` usb bridge, `4` i2c |
+
+The GPIO page assigns only pins/roles and shared UART channels: choose I2C
+SDA/SCL pins and add UART channels (controller, RX/TX, optional DE); channels
+have no module owner. The Serial page selects one of the assigned UART channels
+(stored in `SerialPort.channel`, RX/TX read-only, DE taken from the channel);
+the Modbus page selects a UART channel not used by Serial (stored in
+`Modbus.channel`, `txPin`/`rxPin`/`dePin` synced from the channel). Two modules
+cannot share one UART channel, RX and TX must be paired on different pins, I2C
+SDA/SCL must be a pair and system UART0 cannot be assigned. Pins of
+`usb.uartBridge` (RX/TX on UART1, EN and BOOT as GPIOs) are fixed with `owner`
+`3` and shown read-only. Service pins are normalized to `PORT_NONE`/disabled and
+cannot be driven as regular GPIOs.
+
+Pin changes are saved with the port configuration and take effect after a
+reboot: firmware reconfigures the I2C bus and starts the assigned UART
+controllers from the ports table. The I2C frequency is configured on the I2C
+page, stored in `ConfigStore` under the `i2c` key (`CONFIG_I2C_VERSION` 1) and
+applied immediately via `i2cBusSetClock`. In `config/boards/*.yaml` the board
+lists its I2C frequency presets (currently 100/400 kHz for all boards); the
+firmware and UI accept 100/400/1000 kHz.
+
+## I2C
+
+The optional `i2c` module (`features.i2c`, descriptor
+[`config/modules/i2c.yaml`](./config/modules/i2c.yaml)) provides a shared bus
+for the web page, scripts and other firmware code. It is available on ESP8266
+(bit-banged I2C) and ESP32/ESP32-C3/ESP32-S3 (hardware Wire). Pins are assigned
+in the GPIO page and the frequency on the I2C page, so there is no separate I2C
+section in `vuesp.config.yaml`.
+
+```yaml
+features:
+  i2c: true
+```
+
+- Service page `/device/i2c/`: bus status, scan and device/register transfers.
+- Protocol struct `I2c` (`KEY_I2C`, 124 bytes, `frequencyKhz` at the end);
+  commands `CMD.GET`/`CMD.SET` for the frequency plus `SCAN`/`READ`/`WRITE`,
+  7-bit addresses `0x08…0x77`, up to 32 bytes per transfer, optional register
+  byte, elapsed time and status (`0` ok, `1` invalid, `2` busy, `3` NACK,
+  `4` I/O error).
+- Script functions: `i2cScan()` returns an array of addresses,
+  `i2cRead(address, register, count?)` returns bytes (register `-1` reads
+  without a register), `i2cWrite(address, value|array)` or
+  `i2cWrite(address, register, value|array)` returns `1` on success.
+- The bus pins must be configured in GPIO; before configuration operations
+  report invalid/unconfigured. Changing pins requires save + reboot; the
+  frequency is changed on the I2C page and applied immediately.
 
 ## Dallas and OneWire
 
@@ -105,6 +197,24 @@ udp(0x00C49279, 42);         // int
 udp(0x00C49279, 23.5);       // float
 udp(0x00C49279, [1, 2, 3]);  // bytes
 ```
+
+## Shared variables and wait
+
+`$vars.u0…$vars.u9`, `$vars.i0…$vars.i9`, `$vars.f0…$vars.f4` and
+`$vars.s0…$vars.s1` are shared by all scripts and the web panel. They live in
+RAM only (not persisted across reboots) and are exposed via `DataRegistry` and
+the `KEY_VARS` WebSocket message:
+
+```js
+$vars.u0 = $vars.u0 + 1;
+$vars.s0 = 'ready';
+```
+
+`wait()` uses milliseconds by default: `wait(1000)`. The optional second
+argument is a string unit: `wait(2, 's')`, `wait(500, 'ms')`, `wait(5, 'm')`,
+`wait(1, 'h')`; the value must be an integer in `0..0xffffffff`. The old
+suffix form (`wait(1s)`) is rejected by the compiler. `wait()` pauses only the
+current script and does not block `loop()`.
 
 ## Project configuration
 
@@ -213,13 +323,15 @@ generated structs and builds firmware for the selected board.
 
 The device exposes:
 
-- HTTP endpoints: `/` (SPA, static files served from `/www`), `/api/fs`,
+- HTTP endpoints: `/` (SPA, static files served from `/www`), `/api/fs`
+  (`?file=…` downloads, `&inline=1` serves the file inline for preview),
   `/api/update`, `/recovery`, when the `script` feature is enabled
   `/api/vm/bytecode`, `/api/vm/capabilities` and `/api/vm/list`, and when the
   `usb` feature is enabled `/api/usb`, `/api/usb/mode`, `/api/usb/msc/sync`,
   `/api/usb/hid/type`, `/api/usb/hid/mouse` and `/api/usb/hid/click`;
   dashboard and settings work over WebSocket;
-- a binary WebSocket for device state and commands;
+- a binary WebSocket for device state and commands (`KEY_PORT`, `KEY_I2C`,
+  `KEY_VARS`, ...);
 - a serial setup protocol (`VUESP:PING`, `VUESP:SCAN`, `VUESP:SET`) used by the
   browser flasher to configure Wi-Fi over USB.
 
@@ -235,6 +347,14 @@ LittleFS stores:
 - `/tmp/config.bin` — `ConfigStore` data (ports, device, profiles);
 - `/www/scripts.bc` — script pack;
 - `www/` — the built web interface.
+
+The file manager on `/device/storage/` works with LittleFS and the optional SD
+card. It supports multi-select (checkbox, select all, Shift/Ctrl/Cmd on
+desktop, selection mode on mobile), bulk delete and move (folder picker skips
+the selected folders and their descendants), ZIP download of selected files
+(store-only archive up to 64 MiB), inline file preview in a new tab and a
+fixed-height (`60dvh`, min `260px`) scrollable list that resets to the top when
+the folder changes.
 
 ## Troubleshooting
 

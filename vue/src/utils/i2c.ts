@@ -1,0 +1,17 @@
+export {
+  I2C_ADDRESS_MAX,
+  I2C_ADDRESS_MIN,
+  I2C_DATA_SIZE,
+  I2C_KHZ_DEFAULT,
+  I2C_KHZ_PRESETS,
+  I2C_MAX_BYTES,
+  I2C_STATUS,
+  formatI2cBytes,
+  formatI2cHex,
+  isI2cKhzValid,
+  normalizeI2cKhz,
+  parseI2cHexBytes,
+  parseI2cNumber,
+  resolveI2cPins,
+} from 'vuesp-components/helpers';
+export type { II2cPins } from 'vuesp-components/helpers';

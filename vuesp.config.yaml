@@ -10,12 +10,14 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.11.0"
-  deviceName: "vuesp."
+  firmwareVersion: "7.0.0"
+  deviceName: "vuesp.device"
 
 features:
   script: true
   modbus: false
+  # I2C bus; pins and clock are configured by the GPIO ports module.
+  i2c: true
   # Real UART2 console; requires hardware.serial pins.
   serial: false
   discovery: true

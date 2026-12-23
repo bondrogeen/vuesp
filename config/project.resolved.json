@@ -4,14 +4,15 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "6.11.0",
-    "deviceName": "vuesp.",
+    "firmwareVersion": "7.0.0",
+    "deviceName": "vuesp.device",
     "defaultEnv": "esp8266"
   },
   "features": {
     "dashboard": true,
     "discovery": true,
     "ethernet": false,
+    "i2c": true,
     "modbus": false,
     "script": true,
     "serial": false,
@@ -29,12 +30,14 @@
   "enabledModules": [
     "dashboard",
     "discovery",
+    "i2c",
     "script",
     "storage"
   ],
   "firmware": {
     "files": [
       "src/discovery",
+      "src/i2c",
       "src/runner",
       "src/storage"
     ],
@@ -77,12 +80,18 @@
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
+      },
+      {
+        "name": "I2C",
+        "icon": "socket",
+        "path": "/device/i2c/"
       }
     ],
     "servicePages": [
       "settings",
       "storage",
-      "gpio"
+      "gpio",
+      "i2c"
     ],
     "dashboardCards": [
       "button",
