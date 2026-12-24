@@ -191,7 +191,8 @@ firmware struct or dashboard.
 ### PlatformIO Setup
 
 ```bash
-pio project init --ide vscode
+# Do not run `pio project init --ide vscode` in an existing project:
+# PlatformIO overwrites the root .gitignore with the VS Code template.
 pio run -e esp32 -t build
 ```
 

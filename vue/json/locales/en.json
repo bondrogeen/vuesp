@@ -21,6 +21,7 @@
   "remove": "Remove",
   "noti": "Notifications",
   "mark": "Mark all read",
+  "removeAll": "Delete all",
   "empty": "Empty",
   "prog": "Progress...",
   "default": "Default",
@@ -190,7 +191,7 @@
     "dashboard": "Dashboard",
     "settings": "Settings",
     "fs": "File system",
-    "script": "Script",
+    "script": "Scripts",
     "usb": "USB",
     "widgets": "Widgets"
   },
@@ -229,7 +230,8 @@
   "dashboard": {
     "newValue": "New value",
     "getResult": "Result of Get",
-    "argument": "Argument"
+    "argument": "Argument",
+    "duplicateIds": "Duplicate tile IDs: {ids}"
   },
   "diag": {
     "title": "Diagnostics",

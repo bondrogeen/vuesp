@@ -758,9 +758,9 @@ const addMenu = (item) => {
 if (menuAuto) {
   addMenu({ name: 'menu.home', icon: 'home', path: '/' });
   if (features.dashboard) addMenu({ name: 'menu.dashboard', icon: 'dashboard', path: '/dashboard/' });
-  if (features.script) addMenu({ name: 'menu.script', icon: 'script', path: '/script/' });
   if (pages.settings) addMenu({ name: 'menu.settings', icon: 'settings', path: '/device/settings/' });
   if (pages.storage) addMenu({ name: 'menu.fs', icon: 'storage', path: '/device/storage/' });
+  if (features.script) addMenu({ name: 'menu.script', icon: 'script', path: '/script/' });
   if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
   if (features.i2c) addMenu({ name: 'I2C', icon: 'socket', path: '/device/i2c/' });
   if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });

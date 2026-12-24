@@ -103,7 +103,7 @@ pio run
 
 ```yaml
 project:
-  firmwareVersion: "7.0.0"
+  firmwareVersion: "7.0.1"
   deviceName: "vuesp.device"
 ```
 
@@ -1089,7 +1089,7 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "7.0.0"
+  firmwareVersion: "7.0.1"
   deviceName: "vuesp.device"
 
 features:

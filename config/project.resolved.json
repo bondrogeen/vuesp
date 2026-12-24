@@ -4,7 +4,7 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "7.0.0",
+    "firmwareVersion": "7.0.1",
     "deviceName": "vuesp.device",
     "defaultEnv": "esp8266"
   },
@@ -62,11 +62,6 @@
         "path": "/dashboard/"
       },
       {
-        "name": "menu.script",
-        "icon": "script",
-        "path": "/script/"
-      },
-      {
         "name": "menu.settings",
         "icon": "settings",
         "path": "/device/settings/"
@@ -75,6 +70,11 @@
         "name": "menu.fs",
         "icon": "storage",
         "path": "/device/storage/"
+      },
+      {
+        "name": "menu.script",
+        "icon": "script",
+        "path": "/script/"
       },
       {
         "name": "GPIO",

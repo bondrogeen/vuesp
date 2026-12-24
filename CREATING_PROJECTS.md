@@ -713,7 +713,7 @@ github/images/
 - [ ] `links` содержит только HTTPS-ссылки.
 - [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
       проходит.
-- [ ] Версия `vuesp-components` из `vuesp` (сейчас `7.0.0`), версии
+- [ ] Версия `vuesp-components` из `vuesp` (сейчас `7.0.2`), версии
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Проект чист под целевой MCU: один env/`project.board`, нет веток и

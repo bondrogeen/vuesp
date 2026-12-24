@@ -1,7 +1,7 @@
 # ScriptRunner — bytecode scripts
 
-Version: 7.0.0
-Updated: 2026-12-23
+Version: 7.0.1
+Updated: 2026-12-25
 
 > The only engine: the source is compiled in the browser into a VBC1 container,
 > the firmware verifies it and executes it. The text runner and `scripts.txt`
