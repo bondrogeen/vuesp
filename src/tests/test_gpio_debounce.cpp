@@ -5,74 +5,104 @@
 #include "../gpio/gpioDebounce.h"
 
 int main() {
-  // Debounce disabled: a changed sample is accepted immediately, an equal
-  // sample is ignored, and nothing stays pending.
+  // Deadline comparison: false before the deadline, true exactly at it and
+  // after it.
   {
-    IGpioDebounce immediate = {};
-    assert(immediate.sample(false, 0, 1, 100));
-    assert(!immediate.isPending);
-    assert(!immediate.sample(false, 1, 1, 100));
+    assert(!gpioDeadlineReached(99, 100));
+    assert(!gpioDeadlineReached(0, 1));
+    assert(gpioDeadlineReached(100, 100));
+    assert(gpioDeadlineReached(101, 100));
+    assert(gpioDeadlineReached(200, 100));
   }
 
-  // Debounce enabled: a changed sample schedules a deadline and is accepted
-  // only once the deadline is reached.
+  // Deadline arithmetic wraps around uint32_t overflow: lastEdge = UINT32_MAX
+  // - 19 + GPIO_DEBOUNCE_MS (20) lands on deadline 0.
   {
-    IGpioDebounce delayed = {};
-    assert(!delayed.sample(true, 0, 1, 100));
-    assert(delayed.isPending);
-    assert(delayed.deadline == 120);
-    assert(!delayed.sample(true, 0, 1, 110));
-    assert(delayed.isPending);
-    assert(!delayed.sample(true, 0, 1, 119));
-    assert(delayed.isPending);
-    assert(delayed.deadline == 120);
-    assert(delayed.sample(true, 0, 1, 120));
-    assert(!delayed.isPending);
+    uint32_t lastEdge = UINT32_MAX - 19;
+    uint32_t deadline = lastEdge + GPIO_DEBOUNCE_MS;
+    assert(deadline == 0);
+    assert(!gpioDeadlineReached(UINT32_MAX, deadline));
+    assert(!gpioDeadlineReached(lastEdge, deadline));
+    assert(gpioDeadlineReached(0, deadline));
+    assert(gpioDeadlineReached(1, deadline));
   }
 
-  // A sample equal to the accepted value cancels a pending change; a new
-  // changed sample afterwards schedules a fresh deadline.
+  // Settle-debounce on lastEdge: a repeated edge moves lastEdge forward and
+  // therefore pushes the deadline out; the old deadline no longer counts as
+  // reached.
   {
-    IGpioDebounce cancel = {};
-    assert(!cancel.sample(true, 0, 1, 100));
-    assert(cancel.isPending);
-    assert(!cancel.sample(true, 0, 0, 105));
-    assert(!cancel.isPending);
-    assert(!cancel.sample(true, 0, 1, 110));
-    assert(cancel.isPending);
-    assert(cancel.deadline == 130);
-    assert(!cancel.sample(true, 0, 1, 129));
-    assert(cancel.isPending);
-    assert(cancel.sample(true, 0, 1, 130));
-    assert(!cancel.isPending);
+    IGpioRuntime rt = {};
+    rt.lastEdge = 100;
+    uint32_t deadline = rt.lastEdge + GPIO_DEBOUNCE_MS;
+    assert(deadline == 120);
+    assert(!gpioDeadlineReached(119, deadline));
+
+    // New edge at 110 before the settle deadline: deadline moves to 130.
+    rt.lastEdge = 110;
+    deadline = rt.lastEdge + GPIO_DEBOUNCE_MS;
+    assert(deadline == 130);
+    assert(!gpioDeadlineReached(120, deadline));
+    assert(!gpioDeadlineReached(129, deadline));
+    assert(gpioDeadlineReached(130, deadline));
   }
 
-  // Independent states keep their own deadlines.
+  // Settle-debounce across the uint32_t wrap: pushing lastEdge forward moves
+  // the deadline forward as well.
   {
-    IGpioDebounce first = {};
-    IGpioDebounce second = {};
-    assert(!first.sample(true, 0, 1, 100));
-    assert(!second.sample(true, 0, 1, 105));
-    assert(first.deadline == 120);
-    assert(second.deadline == 125);
-    assert(first.sample(true, 0, 1, 120));
-    assert(!first.isPending);
-    assert(!second.sample(true, 0, 1, 124));
-    assert(second.isPending);
-    assert(second.sample(true, 0, 1, 125));
-    assert(!second.isPending);
+    IGpioRuntime rt = {};
+    rt.lastEdge = UINT32_MAX - 19;
+    uint32_t deadline = rt.lastEdge + GPIO_DEBOUNCE_MS;
+    assert(deadline == 0);
+
+    // Another edge shortly after the wrap.
+    rt.lastEdge = 5;
+    deadline = rt.lastEdge + GPIO_DEBOUNCE_MS;
+    assert(deadline == 25);
+    assert(!gpioDeadlineReached(0, deadline));
+    assert(!gpioDeadlineReached(24, deadline));
+    assert(gpioDeadlineReached(25, deadline));
   }
 
-  // Deadline arithmetic wraps around uint32_t overflow.
+  // reset() clears every runtime field.
   {
-    IGpioDebounce wrap = {};
-    assert(!wrap.sample(true, 0, 1, UINT32_MAX - 19));
-    assert(wrap.isPending);
-    assert(wrap.deadline == 0);
-    assert(!wrap.sample(true, 0, 1, UINT32_MAX));
-    assert(wrap.isPending);
-    assert(wrap.sample(true, 0, 1, 0));
-    assert(!wrap.isPending);
+    IGpioRuntime rt = {};
+    rt.edges = 7;
+    rt.lastEdge = 1234;
+    rt.releasedAt = 5678;
+    rt.reset();
+    assert(rt.edges == 0);
+    assert(rt.lastEdge == 0);
+    assert(rt.releasedAt == 0);
+  }
+
+  // takeEdge(): false when empty, consumes queued edges one by one.
+  {
+    IGpioRuntime rt = {};
+    assert(!rt.takeEdge());
+    assert(rt.edges == 0);
+
+    rt.edges = 3;
+    assert(rt.takeEdge());
+    assert(rt.edges == 2);
+    assert(rt.takeEdge());
+    assert(rt.edges == 1);
+    assert(rt.takeEdge());
+    assert(rt.edges == 0);
+    assert(!rt.takeEdge());
+    assert(rt.edges == 0);
+  }
+
+  // Edge counter saturation: the ISR only increments while edges != UINT32_MAX,
+  // so the counter never wraps back to zero.
+  {
+    IGpioRuntime rt = {};
+    rt.edges = UINT32_MAX - 1;
+    if (rt.edges != UINT32_MAX) ++rt.edges;
+    assert(rt.edges == UINT32_MAX);
+    if (rt.edges != UINT32_MAX) ++rt.edges;
+    assert(rt.edges == UINT32_MAX);
+    assert(rt.takeEdge());
+    assert(rt.edges == UINT32_MAX - 1);
   }
 
   return 0;

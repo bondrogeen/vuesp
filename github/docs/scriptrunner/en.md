@@ -96,11 +96,20 @@ when Modbus is enabled: `modbus_read`, `modbus_write` (`address, count, fc`)
 and `modbus_error` (`address, error`). Arguments are declared as handler
 parameters: `on('btn_c', (gpio, value, count) => { ... })`. They are local to
 that handler and read-only. `on(...)` always uses an arrow function with named
-parameters. `time` passes `hours, minutes` from the device uptime clock. In the
-`btn_c` event, `count` is the number of button presses in a series: the next
+parameters. `time` passes `hours, minutes` from the device uptime clock. The
+`btn` event is emitted on a confirmed input level change: for the `CHANGE`
+interrupt the change is confirmed after a 20 ms debounce window
+(`GPIO_DEBOUNCE_MS`) that restarts on every edge; `RISING`/`FALLING` have no
+debounce. Gesture button events `btn_c`, `btn_l`, `btn_r` work only for an input
+with the button flag enabled (`isButton`), which is normalized to `CHANGE`. In
+the `btn_c` event, `count` is the number of button presses in a series: the next
 press must start within 1000 ms (`CLICK_WINDOW`) after the previous release for
-`count` to accumulate; after a pause longer than 1000 ms the event is emitted with
-the accumulated `count` and the counter resets. A single press gives `count` 1.
+`count` to accumulate; the event is emitted after release and a pause longer
+than 1000 ms with the accumulated `count`, then the counter resets. A single
+press gives `count` 1. `btn_l` is emitted on release when the hold is longer
+than 1000 ms (`LONG_PRESS_TIME`) and at most 2000 ms (`REPEAT_START_TIME`); when
+held longer than 2000 ms `btn_l` is not emitted. `btn_r` is emitted repeatedly
+every 100 ms (`REPEAT_INTERVAL`) while the button is held longer than 2000 ms.
 
 The event and function list is generated from `vuesp.config.yaml`:
 `src/generated/scriptManifest.h` is C++, `vue/src/generated/scriptManifest.ts`

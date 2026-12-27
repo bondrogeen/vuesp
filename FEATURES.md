@@ -121,7 +121,7 @@ Rules:
 - TX/RX/DE come from a UART channel: assign channels in the GPIO service
   section, then choose one (not used by Serial) on the Modbus page; the choice
   is stored in `Modbus.channel` and `txPin`/`rxPin`/`dePin` are synced from the
-  channel (defaults on first boot/migration depend on the board: `esp32`/`pico32`
+  channel (defaults on first boot depend on the board: `esp32`/`pico32`
   use `rx: 27`, `tx: 14`; `esp32-s3` uses `rx: 16`, `tx: 17`); `DE = -1` means
   auto-direction; `CONFIG_MODBUS_VERSION` is 6; changes apply after save + reboot;
 - on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.pins`, `storage.sd`, `usb.uartBridge` and in board pin validation; `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`);
@@ -229,9 +229,9 @@ Rules:
   (**Service interfaces → I2C**); the frequency is configured on the I2C page,
   values are 100/400/1000 kHz (default 400; the board map lists the presets
   offered by the UI, currently 100/400 kHz for all boards);
-- the frequency is stored in `ConfigStore` under the `i2c` key
-  (`CONFIG_I2C_VERSION` 1), applied immediately via `i2cBusSetClock`, and the old
-  value from `PortsBlob` is migrated into it;
+- the frequency is stored only in `ConfigStore` under the `i2c` key
+  (`CONFIG_I2C_VERSION` 1) and applied immediately via `i2cBusSetClock`;
+  `PortsBlob` does not store it and the old value there is not read;
 - the `I2c` protocol struct is 124 bytes (`frequencyKhz` at the end) with
   `CMD.GET`/`CMD.SET` for the frequency plus `SCAN`/`READ`/`WRITE`;
 - SDA and SCL must be a pair on different bidirectional pins supported by the
@@ -266,10 +266,12 @@ hardware:
 Rules:
 
 - `hardware.serial.rx` and `tx` are required when the module is enabled and seed
-  the default UART channel on first boot/migration; afterwards the channel and
+  the default UART channel on first boot or when the saved config is reset to
+  board defaults (missing or mismatched version/size); afterwards the channel and
   pins are stored in the port configuration and edited in GPIO;
 - `SerialPort` is 281 bytes (`channel` at the end) and `CONFIG_SERIAL_VERSION` is
-  2; old configs with a `serial` owner migrate to channel selection;
+  2; old configs are ignored: on a version mismatch the default UART channel is
+  used;
 - RX/TX on the Serial page are read-only and come from the selected channel; DE
   is taken from the channel when present; two modules cannot share one UART
   channel;
@@ -393,20 +395,33 @@ available GPIOs, capabilities (input/output/ADC/DAC/PWM/OneWire/IRQ/UART/I2C),
 occupied pins (flash, PSRAM, USB, system UART, RTC, unavailable) and board UART
 controllers.
 
-`Port` records now carry service assignment fields:
+`Port` records now carry service assignment fields and per-port debounce:
 
 | Field | Meaning |
 | --- | --- |
 | `role` | `0` GPIO, `1` UART RX, `2` UART TX, `3` UART DE, `4` I2C SDA, `5` I2C SCL |
 | `channel` | UART controller (`1`, `2`), I2C `0`; USB bridge control uses `1` |
-| `owner` | `0` regular GPIO / shared UART channel, `3` usb bridge, `4` i2c |
+| `owner` | `0` free (regular GPIO / shared UART channel), `3` usb bridge, `4` i2c |
+| `debounce` | `1` debounce enabled (default), `0` disabled; applies to inputs with `CHANGE` interrupt |
+
+There are no `serial` / `modbus` owners in ports: a UART client (serial/Modbus)
+is a runtime notion and is not stored in a port.
 
 `Port` is 23 bytes (`key`, `gpio`, `value`, `mode`, `interrupt`, `list`,
-`disabled`, `isButton`, `command`, ..., `role`, `channel`, `owner`; no I2C
-frequency field). `PortsBlob` in `ConfigStore` does not store the I2C frequency
-either; `CONFIG_PORTS_VERSION` is 3, and saved v1/v2 tables are migrated on
-first boot (the old frequency moves to the `i2c` key and old `serial`/`modbus`
-owners become a shared UART channel). The GPIO page provides the **Service
+`disabled`, `isButton`, `command`, ..., `debounce`, `role`, `channel`, `owner`;
+no I2C frequency field). `PortsBlob` in `ConfigStore` stores only the persisted
+`PortConfig` fields (`gpio`, `value`, `mode`, `interrupt`, `list`, `disabled`,
+`isButton`, `debounce`, `role`, `channel`, `owner`), without runtime fields
+(`command`, `isPressed`, `count`, `valueOld`, `pressStart`) and without the I2C
+frequency; `CONFIG_PORTS_VERSION` is 5. Old tables (including v4) are not read
+or converted: on a missing, mismatched version/size/count or corrupt config the
+board defaults are used. `debounce` applies only to inputs with the `CHANGE`
+interrupt: enabled (`1`) confirms the new level after 20 ms
+(`GPIO_DEBOUNCE_MS`) with the window restarted on every edge; `0` processes the
+change on the first main-loop pass; `RISING`/`FALLING` interrupts have no
+debounce. `CMD.CHANGE` edits a pending draft without live application;
+`CMD.SAVE` validates the draft, persists it, and the device reboots itself after
+the durable flush (`rebootAfterSave`). The GPIO page provides the **Service
 interfaces** section: select I2C SDA/SCL pins and add UART channels (controller,
 RX/TX and optional DE). The I2C page sets the frequency; the Serial page selects
 an assigned UART channel and stores it in `SerialPort.channel` (RX/TX read-only);
@@ -415,8 +430,8 @@ the Modbus page selects a channel not used by Serial and stores it in
 cannot share one UART channel; RX/TX must be paired on different pins; system
 UART0 cannot be assigned; service pins are disabled for regular GPIO use. Pins
 of `usb.uartBridge` are fixed with `owner` `3` and shown read-only. Changes are
-saved with the port configuration and take effect after reboot (I2C frequency
-applies immediately).
+saved as a draft and take effect after save and reboot (the device reboots itself
+after a successful write; I2C frequency applies immediately).
 
 Use `hardware.pins` for overrides of the board port table:
 

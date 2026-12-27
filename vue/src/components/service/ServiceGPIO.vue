@@ -30,6 +30,7 @@ const context = computed<IDeviceServiceContext>(() => ({
   board,
   pinMap: pinMap as IDeviceServicePinMap | undefined,
   features,
+  gpioRebootsOnSave: true,
   onDialog,
   onRestore: async (path) => {
     const { data } = await useFetch(`${PATH_FS}?file=${path}`).delete().json();

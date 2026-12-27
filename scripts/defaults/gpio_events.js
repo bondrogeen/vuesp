@@ -1,10 +1,10 @@
 // GPIO examples. Change 13 to the output GPIO of your board.
-// Events come from ports with "isButton" enabled in the GPIO page.
+// The btn_c/btn_l/btn_r examples require an input port with "isButton" enabled (CHANGE interrupt).
 
 // Click: toggle GPIO13.
-on('btn_c', (gpio, value) => {
+on('btn_c', (gpio, value, count) => {
   $p13 = $p13 ? 0 : 255;
-  log('btn_c', gpio, value, $p13);
+  log('btn_c', gpio, value, count, $p13);
 });
 
 // Long press: toggle GPIO13.

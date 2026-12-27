@@ -22,7 +22,7 @@ constexpr uint16_t PORT_ALL_NOT_DAC_AND_ADC =
 #define LONG_PRESS_TIME 1000
 #define REPEAT_START_TIME 2000
 #define REPEAT_INTERVAL 100
-// Окно после отпускания для накопления серии нажатий в один btn_c count.
+// Window after release that accumulates presses into a single btn_c count.
 #define CLICK_WINDOW 1000
 
 #define EVENT_NONE 0

@@ -8,23 +8,25 @@ inline bool gpioDeadlineReached(uint32_t now, uint32_t deadline) {
   return (int32_t)(now - deadline) >= 0;
 }
 
-struct IGpioDebounce {
-  bool isPending;
-  uint32_t deadline;
+// Runtime state shared with the GPIO ISR; volatile fields are touched only
+// under the critical-section guard outside the ISR. CHANGE inputs use
+// lastEdge (debounce deadline = lastEdge + GPIO_DEBOUNCE_MS, wrap-safe);
+// RISING/FALLING inputs use edges as a saturating delivered-event counter.
+struct IGpioRuntime {
+  volatile uint32_t edges = 0;
+  volatile uint32_t lastEdge = 0;
+  uint32_t releasedAt = 0;
 
-  bool sample(bool isEnabled, uint8_t accepted, uint8_t sampled, uint32_t now) {
-    if (sampled == accepted) {
-      isPending = false;
-      return false;
-    }
-    if (!isEnabled || (isPending && gpioDeadlineReached(now, deadline))) {
-      isPending = false;
-      return true;
-    }
-    if (!isPending) {
-      isPending = true;
-      deadline = now + GPIO_DEBOUNCE_MS;
-    }
-    return false;
+  void reset() {
+    edges = 0;
+    lastEdge = 0;
+    releasedAt = 0;
+  }
+
+  // Consumes a single queued edge; call under the critical-section guard.
+  bool takeEdge() {
+    if (!edges) return false;
+    --edges;
+    return true;
   }
 };

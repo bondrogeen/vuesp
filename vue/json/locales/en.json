@@ -87,12 +87,12 @@
     "disabled": "Disabled",
     "button": "Button",
     "debounce": "Debounce",
-    "debounceHint": "Filters contact bounce on interrupt edges. Turn off for fast pulses.",
+    "debounceHint": "Filters contact bounce on the CHANGE interrupt. Turn off for fast pulses.",
     "more": "More",
     "onlyInput": "input only",
     "onlyOutput": "output only",
     "unsaved": "You have unsaved changes",
-    "applyHint": "Mode and interrupt changes take effect after Save and reboot.",
+    "applyHint": "Port settings take effect after Save and reboot.",
     "restoreConfirm": "Delete saved port settings and restore defaults?",
     "empty": "No ports found",
     "emptyHint": "Check the device connection and reload the page.",
@@ -101,7 +101,7 @@
     "input": "Input {index}",
     "switch": "Switch",
     "inputButtonHint": "Off — switch mode: no click, long press or repeat.",
-    "inputApplyHint": "Changes apply immediately.",
+    "inputApplyHint": "Changes take effect after Save and reboot.",
     "mode": {
       "input": "Input without pull-up",
       "inputPullup": "Input with internal pull-up",
@@ -138,7 +138,6 @@
       "addChannel": "Add UART channel",
       "removeChannel": "Remove UART channel",
       "controller": "Controller",
-      "ownerLabel": "Service",
       "rx": "RX",
       "tx": "TX",
       "de": "DE",
@@ -148,8 +147,6 @@
       "noChannels": "No UART channels added",
       "owner": {
         "free": "Free",
-        "serial": "Serial",
-        "modbus": "Modbus",
         "usbBridge": "USB bridge",
         "i2c": "I2C"
       },
@@ -181,10 +178,7 @@
         "uartTxOnly": "Channel {channel}: TX only ({role})",
         "uartChannelConflict": "Channel {channel} is assigned to different owners",
         "uartDuplicateRole": "Channel {channel}: role {role} is assigned to multiple pins",
-        "uartDeOwner": "Channel {channel}: DE is only available for Modbus",
-        "ownerUnsupported": "Service {owner} is not supported",
-        "ownerDisabled": "Service {owner} is disabled in configuration",
-        "ownerTaken": "Service {owner} is already assigned to another channel"
+        "ownerUnsupported": "Service {owner} is not supported"
       }
     }
   },

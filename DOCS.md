@@ -56,8 +56,8 @@ for native USB OTG and are always reserved.
 ## Service pins and UART channels
 
 Port assignments live in the same port table as regular GPIOs. Every `Port`
-carries `role`, `channel`, `owner` and `debounce` (former `empty`, no I2C
-frequency field; `Port` is 23 bytes). The `PortsBlob` ConfigStore record
+carries `role`, `channel`, `owner` and `debounce` (no I2C frequency field;
+`Port` is 23 bytes). The `PortsBlob` ConfigStore record
 (`CONFIG_PORTS_VERSION` 5) stores only the persisted `PortConfig` fields
 (`gpio`, `value`, `mode`, `interrupt`, `list`, `disabled`, `isButton`,
 `debounce`, `role`, `channel`, `owner`), without runtime fields (`command`,
@@ -65,7 +65,8 @@ frequency field; `Port` is 23 bytes). The `PortsBlob` ConfigStore record
 `debounce`: `1` enables debounce, `0` disables it (default `1`); configured in
 GPIO for an input with `CHANGE` interrupt; with `debounce = 0` a change is
 processed on the first main-loop pass after the interrupt, with `1` a sampled
-change is confirmed after 20 ms. Old port tables are not read or
+change is confirmed after 20 ms of silence after the last edge (the window
+restarts on every edge). Old port tables are not read or
 converted: on a missing, previous (including version 4) or incompatible config
 version the board defaults are used (default service pins for ports; default
 settings and default UART channel for Serial/Modbus):
@@ -96,7 +97,9 @@ SDA/SCL must be a pair and system UART0 cannot be assigned. Pins of
 cannot be driven as regular GPIOs.
 
 Pin changes are saved with the port configuration and take effect after a
-reboot: firmware reconfigures the I2C bus and starts the assigned UART
+reboot: `CMD.CHANGE` edits a draft without live application, `CMD.SAVE`
+validates and persists it, and the device reboots itself after a successful
+write. On boot firmware reconfigures the I2C bus and starts the assigned UART
 controllers from the ports table. The I2C frequency is configured on the I2C
 page, stored only in `ConfigStore` under the `i2c` key (`CONFIG_I2C_VERSION` 1)
 and applied immediately via `i2cBusSetClock`; `PortsBlob` does not store the
@@ -129,8 +132,9 @@ features:
   without a register), `i2cWrite(address, value|array)` or
   `i2cWrite(address, register, value|array)` returns `1` on success.
 - The bus pins must be configured in GPIO; before configuration operations
-  report invalid/unconfigured. Changing pins requires save + reboot; the
-  frequency is changed on the I2C page and applied immediately.
+  report invalid/unconfigured. Changing pins requires save + reboot (the device
+  reboots itself after the save); the frequency is changed on the I2C page and
+  applied immediately.
 
 ## Dallas and OneWire
 

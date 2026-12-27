@@ -24,8 +24,8 @@
 #endif
 
 // Fixed arena for data copied by write(); no heap, no lifetime requirements.
-// ESP32 boards store the full ports table (up to 29 pins x 25 bytes) plus
-// other pending records; ESP8266 has at most 9 usable pins.
+// ESP32 boards store the full ports table (up to 33 pins x 13-byte PortConfig)
+// plus other pending records; ESP8266's table has 12 entries (9 regular + 3 fixed).
 #ifndef CONFIG_STORE_ARENA_SIZE
 #if defined(ESP8266)
 #define CONFIG_STORE_ARENA_SIZE 320
