@@ -422,3 +422,219 @@ test('event snippet without parameters uses an empty arrow handler', () => {
   assert.ok(item);
   assert.equal(item.insert, "on('custom', () => {\n  \n});\n");
 });
+
+test('highlight marks subscribe parameters as locals and subscribe as keyword', () => {
+  const html = highlightBytecode(
+    "subscribe(12882553, 'port_c', (input, value) => {\n  log(input, value);\n});",
+    manifest,
+  );
+  assert.match(html, /text-cyan-dark-30[^>]*>input</);
+  assert.match(html, /text-cyan-dark-30[^>]*>value</);
+  assert.match(html, /text-purple-main[^>]*>subscribe</);
+  assert.doesNotMatch(html, /\$e\d/);
+});
+
+test('subscribe handler arguments are offered inside the callback', () => {
+  const source = "subscribe(12882553, 'port_c', (input, value) => {\n  in";
+  const result = getCompletions(source, source.length, manifest, scripts);
+  assert.ok(result);
+  assert.ok(result.items.some((item) => item.label === 'input' && item.kind === 'slot'));
+});
+
+test('on context no longer offers the remote event', () => {
+  assert.ok(!labels("on('r").includes('remote'));
+  const items = labels('o', 1, true);
+  assert.ok(!items.some((label) => label.includes('remote')));
+});
+
+test('subscribe stays in manifest but is offered as a syntax snippet', () => {
+  assert.ok(manifest.functions.some((fn) => fn.name === 'subscribe'));
+  const result = getCompletions('sub', 3, manifest, scripts);
+  assert.ok(result);
+  const items = result.items.filter((item) => item.label === 'subscribe');
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.kind, 'keyword');
+  assert.match(items[0]?.detail ?? '', /subscribe\(peer/);
+  assert.match(items[0]?.insert ?? '', /^subscribe\(/);
+  assert.match(items[0]?.insert ?? '', /'event'/);
+  assert.match(items[0]?.insert ?? '', /=>/);
+});
+
+test('unsubscribe stays an ordinary manifest function', () => {
+  assert.ok(labels('un').includes('unsubscribe'));
+});
+
+const subscribePeers = [
+  {
+    label: '12882553 (192.168.11.46)',
+    insert: '12882553',
+    detail: '192.168.11.46 · online',
+    match: '12882553 192.168.11.46 0x00C49279 12882553 (192.168.11.46)',
+    kind: 'peer' as const,
+  },
+  {
+    label: '14291611 (192.168.11.132)',
+    insert: '14291611',
+    detail: '192.168.11.132 · online',
+    match: '14291611 192.168.11.132 0x00DA129B 14291611 (192.168.11.132)',
+    kind: 'peer' as const,
+  },
+];
+
+const subscribeCompletions = [
+  { functionName: 'subscribe', argIndex: 0, items: subscribePeers },
+];
+
+test('subscribe first argument suggests peers with labels, ip and decimal insert', () => {
+  const source = 'subscribe(';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  const first = result.items.find((item) => item.insert === '12882553');
+  assert.ok(first);
+  assert.equal(first.label, '12882553 (192.168.11.46)');
+  assert.equal(first.kind, 'peer');
+  assert.ok(result.items.every((item) => item.kind === 'peer'));
+  assert.ok(result.items.some((item) => item.insert === '14291611'));
+});
+
+test('subscribe peer completion filters by decimal id and replaces the argument', () => {
+  const source = 'subscribe(142';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  assert.equal(result.start, 'subscribe('.length);
+  assert.equal(result.end, source.length);
+  assert.deepEqual(result.items.map((item) => item.insert), ['14291611']);
+});
+
+test('subscribe peer completion matches by ip address', () => {
+  const source = 'subscribe(192.168.11.132';
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    subscribeCompletions,
+  );
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.insert), ['14291611']);
+});
+
+test('subscribe event name completion uses the events.list cache', () => {
+  const source = "subscribe(12882553, 'po";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    port_c: ['gpio', 'value', 'count'],
+    btn_c: ['gpio', 'value', 'count'],
+  });
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label), ['port_c']);
+  assert.equal(result.items[0]?.detail, 'gpio, value, count');
+  assert.equal(
+    result.items[0]?.signature,
+    "subscribe(peerId, 'port_c', (gpio, value, count) => ...)",
+  );
+  assert.equal(result.items[0]?.insert, 'port_c');
+  assert.equal(source.slice(result.start, result.end), 'po');
+});
+
+test('subscribe event name completion shows all cached events on empty prefix', () => {
+  const source = "subscribe(12882553, '";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    port_c: ['gpio', 'value'],
+    led: [],
+  });
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label).sort(), ['led', 'port_c']);
+  const led = result.items.find((item) => item.label === 'led');
+  assert.equal(led?.detail, 'no arguments');
+  assert.equal(led?.signature, "subscribe(peerId, 'led', () => ...)");
+  const port = result.items.find((item) => item.label === 'port_c');
+  assert.equal(port?.detail, 'gpio, value');
+});
+
+test('subscribe event completion uses local manifest argument names', () => {
+  const source = "subscribe(1, 'btn";
+  const result = getCompletions(source, source.length, manifest, scripts, false, [], [], {
+    btn: [],
+  });
+  assert.ok(result);
+  const item = result.items.find((entry) => entry.label === 'btn');
+  assert.ok(item);
+  assert.equal(item.detail, 'gpio, value');
+  assert.equal(item.signature, "subscribe(peerId, 'btn', (gpio, value) => ...)");
+});
+
+test('subscribe event name completion prefers argumentCompletions provider', () => {
+  const source = "subscribe(1, 'le";
+  const result = getCompletions(
+    source,
+    source.length,
+    manifest,
+    scripts,
+    false,
+    [],
+    [
+      {
+        functionName: 'subscribe',
+        argIndex: 1,
+        items: [
+          {
+            label: 'led',
+            insert: 'led',
+            detail: 'power state',
+            match: 'led power',
+            kind: 'event',
+          },
+        ],
+      },
+    ],
+  );
+  assert.ok(result);
+  assert.deepEqual(result.items.map((item) => item.label), ['led']);
+  assert.equal(result.items[0]?.detail, 'power state');
+  assert.equal(result.items[0]?.insert, 'led');
+  assert.equal(result.items[0]?.kind, 'event');
+});
+
+test('subscribe event name completion returns null when the cache has no match', () => {
+  const source = "subscribe(1, 'zz";
+  assert.equal(
+    getCompletions(source, source.length, manifest, scripts, false, [], [], {
+      port_c: ['gpio'],
+    }),
+    null,
+  );
+  assert.equal(getCompletions("subscribe(1, 'po", 17, manifest, scripts), null);
+});
+
+test('subscribe completion is recognized without an explicit dynamicArgs flag', () => {
+  const fallback: CapabilityManifest = {
+    ...manifest,
+    events: manifest.events.map((event) =>
+      event.name === 'remote' ? { id: event.id, name: event.name, params: event.params } : event,
+    ),
+  };
+  const source = "subscribe(1, 'po";
+  const result = getCompletions(source, source.length, fallback, scripts, false, [], [], {
+    port_c: ['gpio'],
+  });
+  assert.ok(result);
+  assert.ok(result.items.some((item) => item.label === 'port_c'));
+});

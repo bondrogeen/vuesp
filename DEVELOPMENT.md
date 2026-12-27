@@ -193,6 +193,8 @@ firmware struct or dashboard.
 ```bash
 # Do not run `pio project init --ide vscode` in an existing project:
 # PlatformIO overwrites the root .gitignore with the VS Code template.
+# The root .gitignore is protected by the CI check `npm run repo:check`;
+# if it was overwritten, restore it from the `vuesp` repository.
 pio run -e esp32 -t build
 ```
 

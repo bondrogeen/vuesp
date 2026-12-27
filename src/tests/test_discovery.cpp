@@ -278,6 +278,140 @@ static void testBinaryPayloadStillWorks() {
          "BINARY payload does not call other callbacks");
 }
 
+struct RawWriterState {
+  const char* text;
+};
+
+static size_t testRawWriter(uint8_t* out, size_t capacity, void* context) {
+  RawWriterState* state = (RawWriterState*)context;
+  const size_t length = strlen(state->text);
+  if (length > capacity) return 0;
+  memcpy(out, state->text, length);
+  return length;
+}
+
+static void makeTextFrame(uint8_t* frame, uint32_t senderId,
+                          const uint8_t* payload, size_t payloadLength) {
+  frame[0] = static_cast<uint8_t>(PacketType::TEXT);
+  frame[1] = (senderId >> 24) & 0xFF;
+  frame[2] = (senderId >> 16) & 0xFF;
+  frame[3] = (senderId >> 8) & 0xFF;
+  frame[4] = senderId & 0xFF;
+  if (payloadLength > 0) {
+    memcpy(frame + PACKET_HEADER_SIZE, payload, payloadLength);
+  }
+}
+
+static void testRawTextCallback() {
+  DeviceProtocol protocol;
+  protocol.setup(0x01020304);
+
+  int rawCalls = 0;
+  uint32_t rawSender = 0;
+  uint8_t rawBytes[16] = {};
+  size_t rawLength = 0;
+  protocol.onRawText([&](uint32_t senderId, const uint8_t* data, size_t length) {
+    rawCalls++;
+    rawSender = senderId;
+    rawLength = length;
+    if (length <= sizeof(rawBytes)) memcpy(rawBytes, data, length);
+  });
+
+  const uint8_t payload[] = "hello";
+  uint8_t frame[PACKET_HEADER_SIZE + sizeof(payload) - 1];
+  makeTextFrame(frame, 0x0A0B0C0D, payload, sizeof(payload) - 1);
+
+  stub_string_constructions = 0;
+  protocol.handleIncomingData(0x0A000010, frame, sizeof(frame));
+  expect(rawCalls == 1, "raw TEXT callback is called");
+  expect(rawSender == 0x0A0B0C0D, "raw TEXT passes sender id");
+  expect(rawLength == 5 && memcmp(rawBytes, "hello", 5) == 0,
+         "raw TEXT passes payload bytes");
+  expect(stub_string_constructions == 0,
+         "raw TEXT callback does not construct String");
+
+  int textCalls = 0;
+  char textValue[16] = {};
+  protocol.onTextReceived([&](uint32_t, const String& text) {
+    textCalls++;
+    if (text.length() < sizeof(textValue)) {
+      strcpy(textValue, text.c_str());
+    }
+  });
+  protocol.handleIncomingData(0x0A000010, frame, sizeof(frame));
+  expect(rawCalls == 2, "raw callback still fires with text callback");
+  expect(textCalls == 1 && strcmp(textValue, "hello") == 0,
+         "onTextReceived remains compatible");
+}
+
+static void testRawTextUnicast() {
+  DeviceProtocol protocol;
+  protocol.setup(0x11223344);
+
+  int sendCalls = 0;
+  uint32_t sentTarget = 0;
+  size_t sentLength = 0;
+  uint8_t sentData[PACKET_BUFFER_SIZE] = {};
+  PacketType sentType = PacketType::BINARY;
+  protocol.onSend([&](const OutgoingPacket& packet) {
+    sendCalls++;
+    sentTarget = packet.targetAddress;
+    sentLength = packet.length;
+    sentType = packet.type;
+    if (packet.length <= sizeof(sentData)) {
+      memcpy(sentData, packet.data, packet.length);
+    }
+    return true;
+  });
+
+  const uint8_t announce[] = {0x07, 0xA1, 0xB2, 0xC3, 0xD4,
+                              0x01, 0x00, 0x50};
+  protocol.handleIncomingData(0x0A000005, announce, sizeof(announce));
+  const uint32_t peerId = 0xA1B2C3D4;
+
+  const uint8_t payload[] = {'h', 'i'};
+  expect(protocol.sendRawText(peerId, payload, sizeof(payload)),
+         "raw text send succeeds");
+  expect(sendCalls == 1, "raw text calls transport once");
+  expect(sentTarget == 0x0A000005, "raw text targets known peer address");
+  expect(sentType == PacketType::TEXT, "raw text uses TEXT type");
+  expect(sentLength == PACKET_HEADER_SIZE + 2, "raw text length includes header");
+  expect(sentData[0] == static_cast<uint8_t>(PacketType::TEXT) &&
+             sentData[1] == 0x11 && sentData[2] == 0x22 &&
+             sentData[3] == 0x33 && sentData[4] == 0x44 &&
+             sentData[5] == 'h' && sentData[6] == 'i',
+         "raw text packet bytes");
+
+  RawWriterState writerState = {"ok"};
+  expect(protocol.sendRawText(peerId, testRawWriter, &writerState),
+         "raw text writer send succeeds");
+  expect(sendCalls == 2 && sentLength == PACKET_HEADER_SIZE + 2 &&
+             sentData[5] == 'o' && sentData[6] == 'k',
+         "raw text writer builds payload in TX buffer");
+
+  const int before = sendCalls;
+  expect(!protocol.sendRawText(0xDEADBEEF, payload, sizeof(payload)),
+         "raw text rejects unknown peer");
+  expect(!protocol.sendRawText(0, payload, sizeof(payload)),
+         "raw text rejects zero peer");
+  expect(sendCalls == before, "unknown raw text is never sent/broadcast");
+
+  String text("hi");
+  expect(!protocol.sendText(0xDEADBEEF, text),
+         "sendText rejects unknown peer");
+  expect(sendCalls == before, "sendText does not broadcast to unknown peer");
+  expect(!protocol.sendText(0, text), "sendText rejects zero peer");
+  expect(sendCalls == before, "sendText does not broadcast to zero peer");
+  expect(protocol.sendText(peerId, text), "sendText to known peer succeeds");
+  expect(sendCalls == before + 1 && sentTarget == 0x0A000005,
+         "sendText targets known peer address");
+
+  expect(!protocol.sendBinary(0xDEADBEEF, payload, sizeof(payload)),
+         "sendBinary rejects unknown peer");
+  expect(sendCalls == before + 1,
+         "sendBinary does not broadcast to unknown peer");
+}
+
 int main() {
   testEncodeAnnounce();
   testSendAnnounce();
@@ -285,6 +419,8 @@ int main() {
   testReceiveAnnounce();
   testIgnoreInvalidAnnounce();
   testBinaryPayloadStillWorks();
+  testRawTextCallback();
+  testRawTextUnicast();
 
   if (failures == 0) {
     printf("All discovery tests passed\n");

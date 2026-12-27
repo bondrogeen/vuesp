@@ -5,15 +5,13 @@
 #include "../generated/gpioConfig.h"
 #include "../tasks/tasks.h"
 #include "../utils/log.h"
+#include "./gpioDebounce.h"
 #include "./servicePins.h"
+#if defined(ESP32)
+#include <freertos/FreeRTOS.h>
+#endif
 #if VUESP_MODBUS
 #include "../generated/modbusMapConfig.h"
-#include "../modbus/modbus_config.h"
-#include "../modbus/protocol.h"
-#endif
-#if VUESP_I2C
-#include "../i2c/i2c_config.h"
-#include "../i2c/i2c_parse.h"
 #endif
 #if VUESP_SCRIPT
 #include "../runner/bytecode/BytecodeService.h"
@@ -154,20 +152,8 @@ int ports_len = sizeof(ports) / sizeof(ports[0]);
 
 static constexpr size_t PORTS_MAX = sizeof(ports) / sizeof(ports[0]);
 
-struct PortsBlob {
-  uint8_t count;
-  Port ports[PORTS_MAX];
-} __attribute__((packed));
-
-static PortsBlob portsBlob;
-
-static uint8_t legacySerialChannel = 0;
-static uint8_t legacyModbusChannel = 0;
-
-// Version 1 layout: no i2cKhz and no role/channel/owner fields. Kept only to
-// migrate already saved ports; the largest old table (ESP32/S3) had 10 pins.
-struct LegacyPort {
-  uint8_t key;
+// Saved port entry: only persistent fields, no runtime state.
+struct PortConfig {
   uint8_t gpio;
   uint16_t value;
   uint8_t mode;
@@ -175,61 +161,40 @@ struct LegacyPort {
   uint16_t list;
   uint8_t disabled;
   uint8_t isButton;
-  uint8_t command;
-  uint8_t isPressed;
-  uint8_t count;
-  uint8_t empty;
-  uint16_t valueOld;
-  uint32_t pressStart;
-} __attribute__((packed));
-
-static_assert(sizeof(LegacyPort) == 20, "legacy Port layout");
-
-struct LegacyPortsBlob {
-  uint8_t count;
-  LegacyPort ports[10];
-} __attribute__((packed));
-
-// Version 2 layout: Port already had role/channel/owner and i2cKhz; the blob
-// also carried i2cKhz at the front. Kept only to migrate saved ports to v3.
-struct LegacyPortV2 {
-  uint8_t key;
-  uint8_t gpio;
-  uint16_t value;
-  uint8_t mode;
-  uint8_t interrupt;
-  uint16_t list;
-  uint8_t disabled;
-  uint8_t isButton;
-  uint8_t command;
-  uint8_t isPressed;
-  uint8_t count;
-  uint8_t empty;
-  uint16_t valueOld;
-  uint32_t pressStart;
+  uint8_t debounce;
   uint8_t role;
   uint8_t channel;
   uint8_t owner;
-  uint16_t i2cKhz;
 } __attribute__((packed));
 
-static_assert(sizeof(LegacyPortV2) == 25, "legacy v2 Port layout");
-
-struct LegacyPortsBlobV2 {
-  uint16_t i2cKhz;
+struct PortsBlob {
   uint8_t count;
-  LegacyPortV2 ports[10];
+  PortConfig ports[PORTS_MAX];
 } __attribute__((packed));
 
-static_assert(sizeof(LegacyPortsBlobV2) == 253, "legacy v2 PortsBlob layout");
+static PortsBlob portsBlob;
+static uint32_t portReleaseAt[PORTS_MAX];
+static IGpioDebounce portDebounce[PORTS_MAX];
+static bool portDebounceScheduled = false;
+static uint32_t portDebounceDeadline = 0;
+
+static void clearPortRuntimeState(const Port& port) {
+  for (size_t i = 0; i < PORTS_MAX; i++) {
+    if (&ports[i] == &port) {
+      portReleaseAt[i] = 0;
+      portDebounce[i] = {};
+      return;
+    }
+  }
+}
 
 static void sanitizePort(Port& port) {
   port.command = 0;
   port.isPressed = 0;
   port.count = 0;
-  port.empty = 0;
   port.valueOld = 0;
   port.pressStart = 0;
+  clearPortRuntimeState(port);
 }
 
 static void normalizeFixedPort(Port& port) {
@@ -390,20 +355,6 @@ static void markUsbBridgePins() {
 }
 
 #if VUESP_MODBUS
-static bool modbusPinsValid(uint8_t rxPin, uint8_t txPin, int8_t dePin) {
-  const BoardInfo* board = servicePinsCurrentBoard();
-  if (!board) return false;
-  if (rxPin == txPin) return false;
-  if (dePin < -1) return false;
-  if (!servicePinsPinSupportsRole(board, rxPin, PORT_ROLE_UART_RX)) return false;
-  if (!servicePinsPinSupportsRole(board, txPin, PORT_ROLE_UART_TX)) return false;
-  if (dePin >= 0) {
-    if (dePin == rxPin || dePin == txPin) return false;
-    if (!servicePinsPinSupportsRole(board, (uint8_t)dePin, PORT_ROLE_UART_DE)) return false;
-  }
-  return true;
-}
-
 static bool assignModbusUart(uint8_t rxPin, uint8_t txPin, int8_t dePin) {
   const BoardInfo* board = servicePinsCurrentBoard();
   if (!board) return false;
@@ -425,42 +376,10 @@ static void applyDefaultServicePins() {
   assignDefaultUart(2, SERIAL_RX_PIN, SERIAL_TX_PIN, -1);
 #endif
 #if VUESP_MODBUS
-  uint8_t rxPin = MODBUS_MAP_DEFAULT_RX;
-  uint8_t txPin = MODBUS_MAP_DEFAULT_TX;
-  int8_t dePin = (int8_t)MODBUS_MAP_DEFAULT_DE;
-  bool savedValid = false;
-
-  // Preserve Modbus pins configured before the ports table migration.
-  Modbus saved = {};
-  bool haveSaved = false;
-  const TConfigStatus status =
-      configStore.read("modbus", &saved, sizeof(saved), CONFIG_MODBUS_VERSION);
-  if (status == TConfigStatus::Ok) {
-    haveSaved = true;
-  } else if (status == TConfigStatus::VersionMismatch) {
-    ModbusConfigV5 legacy = {};
-    if (configStore.read("modbus", &legacy, sizeof(legacy), 5) == TConfigStatus::Ok) {
-      saved.rxPin = legacy.rxPin;
-      saved.txPin = legacy.txPin;
-      saved.dePin = legacy.dePin;
-      haveSaved = true;
-    }
-  }
-  if (haveSaved && modbusPinsValid(saved.rxPin, saved.txPin, saved.dePin)) {
-    rxPin = saved.rxPin;
-    txPin = saved.txPin;
-    dePin = saved.dePin;
-    savedValid = true;
-  }
-
-  bool assigned = assignModbusUart(rxPin, txPin, dePin);
-  if (!assigned && savedValid) {
-    rxPin = MODBUS_MAP_DEFAULT_RX;
-    txPin = MODBUS_MAP_DEFAULT_TX;
-    dePin = (int8_t)MODBUS_MAP_DEFAULT_DE;
-    assigned = assignModbusUart(rxPin, txPin, dePin);
-  }
-  if (!assigned) {
+  const uint8_t rxPin = MODBUS_MAP_DEFAULT_RX;
+  const uint8_t txPin = MODBUS_MAP_DEFAULT_TX;
+  const int8_t dePin = (int8_t)MODBUS_MAP_DEFAULT_DE;
+  if (!assignModbusUart(rxPin, txPin, dePin)) {
 #if VUESP_LOG_LEVEL >= 1
     VUESP_LOG(1, "[ports] modbus uart not assigned (rx %u, tx %u, de %d)\n",
               (unsigned)rxPin, (unsigned)txPin, (int)dePin);
@@ -476,16 +395,49 @@ static void applyDefaultServicePins() {
 #endif
 }
 
-static void applySavedPort(const Port& saved) {
-  Port normalized = saved;
-  sanitizePort(normalized);
+static PortConfig toPortConfig(const Port& port) {
+  PortConfig config = {};
+  config.gpio = port.gpio;
+  config.value = port.value;
+  config.mode = port.mode;
+  config.interrupt = port.interrupt;
+  config.list = port.list;
+  config.disabled = port.disabled;
+  config.isButton = port.isButton;
+  config.debounce = port.debounce;
+  config.role = port.role;
+  config.channel = port.channel;
+  config.owner = port.owner;
+  return config;
+}
+
+static void applySavedPort(const PortConfig& saved) {
   for (int j = 0; j < ports_len; j++) {
-    if (ports[j].gpio == normalized.gpio) {
-      if (isFixedGpio(ports[j].gpio)) break;
-      ports[j] = normalized;
-      break;
-    }
+    if (ports[j].gpio != saved.gpio) continue;
+    if (isFixedGpio(ports[j].gpio)) break;
+    sanitizePort(ports[j]);
+    ports[j].value = saved.value;
+    ports[j].mode = saved.mode;
+    ports[j].interrupt = saved.interrupt;
+    ports[j].list = saved.list;
+    ports[j].disabled = saved.disabled;
+    ports[j].isButton = saved.isButton;
+    ports[j].debounce = saved.debounce;
+    ports[j].role = saved.role;
+    ports[j].channel = saved.channel;
+    ports[j].owner = saved.owner;
+    clearPortRuntimeState(ports[j]);
+    break;
   }
+}
+
+static TConfigStatus savePorts() {
+  portsBlob.count = (uint8_t)ports_len;
+  for (int i = 0; i < ports_len; i++) {
+    portsBlob.ports[i] = toPortConfig(ports[i]);
+  }
+  return configStore.write("ports", &portsBlob, sizeof(portsBlob),
+                           CONFIG_PORTS_VERSION);
 }
 
 void gpioReservePin(uint8_t gpio) {
@@ -505,16 +457,39 @@ void gpioReservePin(uint8_t gpio) {
   }
 }
 
-volatile uint8_t btnStatus = 0;
-uint8_t timeDebounce = 0;
-uint32_t debounce = 0;
+static volatile bool gpioInterruptPending = false;
+#if defined(ESP32)
+static portMUX_TYPE gpioInterruptMux = portMUX_INITIALIZER_UNLOCKED;
+#endif
 uint32_t lastLoopInterrupt = 0;
 uint32_t lastTimeGPIO = 0;
 uint32_t lastTimeADC = 0;
 uint32_t isADC = 0;
 
 void ICACHE_RAM_ATTR btnIsr() {
-  btnStatus = 1;
+#if defined(ESP32)
+  portENTER_CRITICAL_ISR(&gpioInterruptMux);
+#endif
+  gpioInterruptPending = true;
+#if defined(ESP32)
+  portEXIT_CRITICAL_ISR(&gpioInterruptMux);
+#endif
+}
+
+static bool takeGpioInterrupt() {
+#if defined(ESP32)
+  portENTER_CRITICAL(&gpioInterruptMux);
+#elif defined(ESP8266)
+  const uint32_t previousInterruptState = xt_rsil(15);
+#endif
+  const bool isPending = gpioInterruptPending;
+  gpioInterruptPending = false;
+#if defined(ESP32)
+  portEXIT_CRITICAL(&gpioInterruptMux);
+#elif defined(ESP8266)
+  xt_wsr_ps(previousInterruptState);
+#endif
+  return isPending;
 }
 
 uint8_t pinModeOf(uint8_t mode) {
@@ -537,6 +512,12 @@ void initGPIO() {
   }
   oneWireCount = 0;
   dallasCount = 0;
+  for (size_t i = 0; i < PORTS_MAX; i++) {
+    portReleaseAt[i] = 0;
+    portDebounce[i] = {};
+  }
+  portDebounceScheduled = false;
+  portDebounceDeadline = 0;
 
   for (uint8_t i = 0; i < ports_len; i++) {
     if (servicePinIsService(ports[i]) || isFixedGpio(ports[i].gpio)) continue;
@@ -577,9 +558,14 @@ void initGPIO() {
   }
 }
 
+static bool usesChangeInterrupt(const Port& input) {
+  return (input.mode == PORT_INPUT || input.mode == PORT_INPUT_PULLUP) &&
+         input.interrupt == GPIO_INTERRUPT_CHANGE;
+}
+
 void getAll() {
   for (int i = 0; i < ports_len; i++) {
-    if (isFixedGpio(ports[i].gpio) || ports[i].mode == PORT_NONE) {
+    if (isFixedGpio(ports[i].gpio) || ports[i].mode == PORT_NONE || usesChangeInterrupt(ports[i])) {
       wsSendAll((uint8_t*)&ports[i], sizeof(ports[i]));
       continue;
     }
@@ -620,6 +606,7 @@ void updatePort() {
     target.mode = port.mode;
     target.interrupt = port.interrupt;
     target.isButton = port.isButton;
+    target.debounce = port.debounce;
     target.disabled = port.disabled;
     if (servicePinIsService(target)) {
       if ((oldMode == PORT_INPUT || oldMode == PORT_INPUT_PULLUP) &&
@@ -631,6 +618,7 @@ void updatePort() {
       if (target.mode == PORT_NONE) target.mode = PORT_INPUT;
       target.disabled = 0;
     }
+    clearPortRuntimeState(target);
     port = target;
     wsSendAll((uint8_t*)&port, sizeof(port));
     return;
@@ -643,6 +631,7 @@ void updatePort(uint8_t gpio, uint16_t value) {
     if (ports[i].gpio != gpio) continue;
     if (servicePinIsService(ports[i]) || isFixedGpio(gpio)) return;
     ports[i].value = value;
+    portReleaseAt[i] = 0;
     port = ports[i];
     wsSendAll((uint8_t*)&port, sizeof(port));
     return;
@@ -704,64 +693,84 @@ void setValueUpdate() {
 void loopInterrupt(uint32_t now) {
   for (int i = 0; i < ports_len; i++) {
     if (!(ports[i].mode == PORT_INPUT || ports[i].mode == PORT_INPUT_PULLUP) && !ports[i].interrupt) continue;
-    uint32_t time = now - ports[i].pressStart;
-    if (time > REPEAT_START_TIME) {
-      if (ports[i].isPressed && ports[i].count == 1) {
+
+    if (ports[i].isPressed) {
+      if (ports[i].count == 1 && now - ports[i].pressStart > REPEAT_START_TIME) {
         if (ports[i].isButton) {
           deviceGPIO(&ports[i], EVENT_REPEAT);
 #if VUESP_SCRIPT
           bytecodeService.vm().emitEvent("btn_r", 2, (int)ports[i].gpio, (int)ports[i].value);
 #endif
         }
-      } else {
-        ports[i].count = 0;
       }
+      continue;
     }
-    if (time > LONG_PRESS_TIME && time < REPEAT_START_TIME) {
-      if (!ports[i].isPressed && ports[i].count == 1) {
+
+    if (!ports[i].count) continue;
+
+    const uint32_t hold =
+        (portReleaseAt[i] ? portReleaseAt[i] : now) - ports[i].pressStart;
+    if (hold > REPEAT_START_TIME) {
+      ports[i].count = 0;
+      portReleaseAt[i] = 0;
+    } else if (hold > LONG_PRESS_TIME) {
+      if (ports[i].count == 1) {
         if (ports[i].isButton) {
           deviceGPIO(&ports[i], EVENT_LONG_PRESS);
 #if VUESP_SCRIPT
           bytecodeService.vm().emitEvent("btn_l", 2, (int)ports[i].gpio, (int)ports[i].value);
 #endif
         }
-        ports[i].count = 0;
       }
-    }
-    if (time > CLICK_WINDOW) {
-      if (!ports[i].isPressed && ports[i].count) {
-        if (ports[i].isButton) {
-          deviceGPIO(&ports[i], EVENT_CLICK);
+      ports[i].count = 0;
+      portReleaseAt[i] = 0;
+    } else if (portReleaseAt[i] && now - portReleaseAt[i] > CLICK_WINDOW) {
+      if (ports[i].isButton) {
+        deviceGPIO(&ports[i], EVENT_CLICK);
 #if VUESP_SCRIPT
-          bytecodeService.vm().emitEvent("btn_c", 3, (int)ports[i].gpio, (int)ports[i].value,
-                                         (int)ports[i].count);
+        bytecodeService.vm().emitEvent("btn_c", 3, (int)ports[i].gpio, (int)ports[i].value,
+                                       (int)ports[i].count);
 #endif
-        }
-        ports[i].count = 0;
       }
+      ports[i].count = 0;
+      portReleaseAt[i] = 0;
     }
   }
 }
 
-void checkInterrupt(uint32_t now) {
-  for (int i = 0; i < ports_len; i++) {
-    if (!(ports[i].mode == PORT_INPUT || ports[i].mode == PORT_INPUT_PULLUP) && !ports[i].interrupt) continue;
-
-    port = ports[i];
-    port.value = digitalRead(port.gpio);
-    if (ports[i].interrupt == GPIO_INTERRUPT_CHANGE && ports[i].value != port.value) {
-      ports[i].isPressed = ports[i].valueOld != port.value;
-      if (ports[i].isPressed) {
-        ports[i].count++;
-        ports[i].pressStart = now;
-      }
-      ports[i].value = port.value;
+static void applyInterruptEdge(uint8_t i, uint8_t value, uint32_t now) {
+  ports[i].isPressed = ports[i].valueOld != value;
+  if (ports[i].isPressed) {
+    ports[i].count++;
+    ports[i].pressStart = now;
+    portReleaseAt[i] = 0;
+  } else {
+    portReleaseAt[i] = now;
+  }
+  ports[i].value = value;
 #if VUESP_SCRIPT
-      bytecodeService.vm().emitEvent("btn", 2, (int)ports[i].gpio, (int)ports[i].value);
+  bytecodeService.vm().emitEvent("btn", 2, (int)ports[i].gpio, (int)ports[i].value);
 #endif
-      deviceGPIO(&ports[i], EVENT_NONE);
+  deviceGPIO(&ports[i], EVENT_NONE);
+}
+
+static void processInterrupts(uint32_t now, bool hasInterrupt) {
+  portDebounceScheduled = false;
+  for (int i = 0; i < ports_len; i++) {
+    if (!usesChangeInterrupt(ports[i])) continue;
+    IGpioDebounce& pending = portDebounce[i];
+    if (hasInterrupt || (pending.isPending && gpioDeadlineReached(now, pending.deadline))) {
+      const uint8_t value = digitalRead(ports[i].gpio);
+      if (pending.sample(ports[i].debounce != 0, ports[i].value, value, now)) {
+        applyInterruptEdge(i, value, now);
+        wsSendAll((uint8_t*)&ports[i], sizeof(ports[i]));
+      }
     }
-    wsSendAll((uint8_t*)&ports[i], sizeof(ports[i]));
+    if (pending.isPending &&
+        (!portDebounceScheduled || (int32_t)(pending.deadline - portDebounceDeadline) < 0)) {
+      portDebounceScheduled = true;
+      portDebounceDeadline = pending.deadline;
+    }
   }
 }
 
@@ -941,96 +950,12 @@ static void applyPinOverrides() {
   }
 }
 
-static bool isLegacyUartRole(uint8_t role) {
-  return role == PORT_ROLE_UART_RX || role == PORT_ROLE_UART_TX ||
-         role == PORT_ROLE_UART_DE;
-}
-
-static bool loadLegacyPortsV1() {
-  LegacyPortsBlob legacyBlob = {};
-  size_t actual = 0;
-  const TConfigStatus status =
-      configStore.read("ports", &legacyBlob, sizeof(legacyBlob), 1, &actual);
-  if (status != TConfigStatus::Ok) {
-#if VUESP_LOG_LEVEL >= 2
-    VUESP_LOG(2, "[config] legacy ports read: %d\n", (int)status);
-#endif
-    return false;
-  }
-  if (legacyBlob.count > 10) return false;
-  for (uint8_t i = 0; i < legacyBlob.count; i++) {
-    const LegacyPort& legacy = legacyBlob.ports[i];
-    Port saved = {};
-    saved.key = KEY_PORT;
-    saved.gpio = legacy.gpio;
-    saved.value = legacy.value;
-    saved.mode = legacy.mode;
-    saved.interrupt = legacy.interrupt;
-    saved.list = legacy.list;
-    saved.disabled = legacy.disabled;
-    saved.isButton = legacy.isButton;
-    saved.role = PORT_ROLE_GPIO;
-    saved.channel = 0;
-    saved.owner = PORT_OWNER_FREE;
-    applySavedPort(saved);
-  }
-  return true;
-}
-
-static bool loadLegacyPortsV2() {
-  LegacyPortsBlobV2 legacyBlob = {};
-  size_t actual = 0;
-  const TConfigStatus status =
-      configStore.read("ports", &legacyBlob, sizeof(legacyBlob), 2, &actual);
-  if (status != TConfigStatus::Ok) {
-#if VUESP_LOG_LEVEL >= 2
-    VUESP_LOG(2, "[config] v2 ports read: %d\n", (int)status);
-#endif
-    return false;
-  }
-  if (legacyBlob.count > 10) return false;
-
-  for (uint8_t i = 0; i < legacyBlob.count; i++) {
-    const LegacyPortV2& legacy = legacyBlob.ports[i];
-    Port saved = {};
-    saved.key = KEY_PORT;
-    saved.gpio = legacy.gpio;
-    saved.value = legacy.value;
-    saved.mode = legacy.mode;
-    saved.interrupt = legacy.interrupt;
-    saved.list = legacy.list;
-    saved.disabled = legacy.disabled;
-    saved.isButton = legacy.isButton;
-    saved.role = legacy.role;
-    saved.channel = legacy.channel;
-    saved.owner = legacy.owner;
-    if (saved.owner == PORT_OWNER_SERIAL || saved.owner == PORT_OWNER_MODBUS) {
-      if (isLegacyUartRole(saved.role) && saved.channel != 0) {
-        if (saved.owner == PORT_OWNER_SERIAL) {
-          legacySerialChannel = saved.channel;
-        } else {
-          legacyModbusChannel = saved.channel;
-        }
-      }
-      saved.owner = PORT_OWNER_FREE;
-    }
-    applySavedPort(saved);
-  }
-
-#if VUESP_I2C
-  const uint16_t legacyKhz =
-      i2cFrequencyKhzValid(legacyBlob.i2cKhz) ? legacyBlob.i2cKhz
-                                              : I2C_FREQUENCY_KHZ_DEFAULT;
-  I2cConfig config = {legacyKhz};
-  configStore.write("i2c", &config, sizeof(config), CONFIG_I2C_VERSION);
-#endif
-  return true;
-}
-
 void setupFirstGPIO() {
   applyPinOverrides();
+  for (int i = 0; i < ports_len; i++) {
+    ports[i].debounce = 1;
+  }
   bool applyDefaults = false;
-  bool migrated = false;
 
   const TConfigStatus status =
       configStore.read("ports", &portsBlob, sizeof(portsBlob), CONFIG_PORTS_VERSION);
@@ -1039,14 +964,9 @@ void setupFirstGPIO() {
       applySavedPort(portsBlob.ports[i]);
     }
   } else {
-    if (status == TConfigStatus::VersionMismatch) {
-      migrated = loadLegacyPortsV2() || loadLegacyPortsV1();
-    }
-    if (!migrated) {
-      applyDefaults = true;
-    }
+    applyDefaults = true;
 #if VUESP_LOG_LEVEL >= 1
-    if (!migrated && status != TConfigStatus::NotFound) {
+    if (status != TConfigStatus::NotFound) {
       VUESP_LOG(1, "[config] ports read: %d\n", (int)status);
     }
 #endif
@@ -1068,37 +988,16 @@ void setupFirstGPIO() {
 #if VUESP_LOG_LEVEL >= 1
     VUESP_LOG(1, "[ports] invalid config: %s\n", error ? error : "unknown");
 #endif
-  } else if (migrated) {
-    portsBlob.count = (uint8_t)ports_len;
-    for (int i = 0; i < ports_len; i++) {
-      portsBlob.ports[i] = ports[i];
-      sanitizePort(portsBlob.ports[i]);
-    }
-    const TConfigStatus writeStatus =
-        configStore.write("ports", &portsBlob, sizeof(portsBlob),
-                          CONFIG_PORTS_VERSION);
-#if VUESP_LOG_LEVEL >= 1
-    if (writeStatus != TConfigStatus::Ok) {
-      VUESP_LOG(1, "[config] ports write: %d\n", (int)writeStatus);
-    }
-#endif
   }
   initGPIO();
 }
 
-uint8_t gpioLegacySerialChannel() { return legacySerialChannel; }
-uint8_t gpioLegacyModbusChannel() { return legacyModbusChannel; }
-
 void loopGPIO(uint32_t now) {
   fade.loop();
 
-  if (btnStatus == 1) {
-    btnStatus = 2;
-    debounce = now;
-  }
-  if (btnStatus == 2 && now - debounce > timeDebounce) {
-    btnStatus = 0;
-    checkInterrupt(now);
+  const bool hasInterrupt = takeGpioInterrupt();
+  if (hasInterrupt || (portDebounceScheduled && gpioDeadlineReached(now, portDebounceDeadline))) {
+    processInterrupts(now, hasInterrupt);
   }
 
   if (now - lastLoopInterrupt > REPEAT_INTERVAL) {
@@ -1134,14 +1033,7 @@ void loopGPIO(uint32_t now) {
         VUESP_LOG(1, "[ports] save rejected: %s\n", error ? error : "unknown");
 #endif
       } else {
-        portsBlob.count = (uint8_t)ports_len;
-        for (int i = 0; i < ports_len; i++) {
-          portsBlob.ports[i] = ports[i];
-          sanitizePort(portsBlob.ports[i]);
-        }
-        const TConfigStatus status =
-            configStore.write("ports", &portsBlob, sizeof(portsBlob),
-                              CONFIG_PORTS_VERSION);
+        const TConfigStatus status = savePorts();
 #if VUESP_LOG_LEVEL >= 1
         if (status != TConfigStatus::Ok) {
           VUESP_LOG(1, "[config] ports write: %d\n", (int)status);

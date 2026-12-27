@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {
   I2C_ADDRESS_MAX,
   I2C_ADDRESS_MIN,
-  I2C_KHZ_DEFAULT,
   I2C_KHZ_PRESETS,
   I2C_MAX_BYTES,
   formatI2cBytes,
@@ -13,7 +12,6 @@ import {
   normalizeI2cKhz,
   parseI2cHexBytes,
   parseI2cNumber,
-  resolveI2cPins,
 } from './i2c.ts';
 
 test('parseI2cNumber parses decimal and hex values', () => {
@@ -71,88 +69,6 @@ test('formatI2cBytes formats uppercase hex separated by spaces', () => {
 test('address range constants cover the valid 7-bit range', () => {
   assert.equal(I2C_ADDRESS_MIN, 0x08);
   assert.equal(I2C_ADDRESS_MAX, 0x77);
-});
-
-test('resolveI2cPins reports an unconfigured bus when no pins are assigned', () => {
-  assert.deepEqual(resolveI2cPins({ ports: {} }), {
-    sda: null,
-    scl: null,
-    frequency: null,
-    isConfigured: false,
-  });
-});
-
-test('resolveI2cPins reads nested service pin config', () => {
-  const pins = resolveI2cPins({
-    servicePins: {
-      i2c: { sda: 4, scl: 5, frequency: 400000 },
-    },
-  });
-
-  assert.deepEqual(pins, { sda: 4, scl: 5, frequency: 400000, isConfigured: true });
-});
-
-test('resolveI2cPins reads flat service pins and rejects identical pins', () => {
-  const pins = resolveI2cPins({ servicePins: { i2c_sda: 21, i2c_scl: 22, i2c_frequency: 100000 } });
-  assert.deepEqual(pins, { sda: 21, scl: 22, frequency: 100000, isConfigured: true });
-
-  const invalid = resolveI2cPins({ servicePins: { sda: 4, scl: 4, frequency: 400000 } });
-  assert.equal(invalid.isConfigured, false);
-});
-
-test('resolveI2cPins detects service ports by role or owner', () => {
-  const pins = resolveI2cPins({
-    ports: {
-      '4': { gpio: 4, disabled: 1, role: 'i2c_sda' },
-      '5': { gpio: 5, disabled: 1, owner: 'i2c', role: 'scl', frequency: 400000 },
-    },
-  });
-
-  assert.deepEqual(pins, { sda: 4, scl: 5, frequency: 400000, isConfigured: true });
-});
-
-test('resolveI2cPins reads numeric protocol roles and uses the default frequency', () => {
-  const pins = resolveI2cPins({
-    ports: {
-      '21': { gpio: 21, disabled: 1, role: 4, channel: 0, owner: 4 },
-      '22': { gpio: 22, disabled: 1, role: 5, channel: 0, owner: 4 },
-    },
-  });
-
-  assert.deepEqual(pins, { sda: 21, scl: 22, frequency: 400000, isConfigured: true });
-});
-
-test('resolveI2cPins converts kHz values to Hz', () => {
-  const pins = resolveI2cPins({
-    servicePins: { i2c: { sda: 4, scl: 5, frequencyKhz: 100 } },
-  });
-
-  assert.deepEqual(pins, { sda: 4, scl: 5, frequency: 100000, isConfigured: true });
-});
-
-test('resolveI2cPins reads frequencyKhz from I2C config and pins from ports', () => {
-  const pins = resolveI2cPins({
-    i2c: { frequencyKhz: 100 },
-    ports: {
-      '21': { gpio: 21, disabled: 1, role: 4, channel: 0, owner: 4 },
-      '22': { gpio: 22, disabled: 1, role: 5, channel: 0, owner: 4 },
-    },
-  });
-
-  assert.deepEqual(pins, { sda: 21, scl: 22, frequency: 100000, isConfigured: true });
-});
-
-test('resolveI2cPins ignores legacy port.i2cKhz and uses main.i2c.frequencyKhz', () => {
-  const legacyPorts = {
-    '21': { gpio: 21, disabled: 1, role: 4, channel: 0, owner: 4, i2cKhz: 100 },
-    '22': { gpio: 22, disabled: 1, role: 5, channel: 0, owner: 4, i2cKhz: 100 },
-  };
-
-  const fallback = resolveI2cPins({ ports: legacyPorts });
-  assert.equal(fallback.frequency, I2C_KHZ_DEFAULT * 1000);
-
-  const configured = resolveI2cPins({ ports: legacyPorts, i2c: { frequencyKhz: 1000 } });
-  assert.equal(configured.frequency, 1000000);
 });
 
 test('I2C frequency presets validate 100/400/1000 kHz', () => {

@@ -1,10 +1,12 @@
-# ScriptRunner Bytecode v1
+# ScriptRunner Bytecode v1 (контейнер VBC2)
 
-Версия: 7.0.1
-Обновлено: 2026-12-25
+Версия: 7.1.0
+Обновлено: 2026-12-27
 
 Единственный движок ScriptRunner: исходник компилируется в байткод в вебе,
-МК исполняет проверенный контейнер. Текстовый раннер удалён.
+МК исполняет проверенный контейнер. Текстовый раннер удалён. Контейнер —
+VBC2 (magic `VBC1`, `version = 2`); контейнеры VBC1 (`version = 1`)
+отклоняются без обратной совместимости.
 
 ## Быстрый старт
 
@@ -64,11 +66,14 @@ on('btn_c', (gpio, value, count) => {
   скобки, стандартный приоритет операторов;
 - `if/else`, `while`, `break`, `continue`;
 - `log`, `wait`, `call`, `set`, `get`, `len`, `chr`, `ord`;
-- внешние функции (`fade`, `udp`, `udpData`, `ds`, `dsCount`, при включённых
-  модулях — `mbRead`/`mbWrite`/`mbWritable`/`mbQuality`,
+- внешние функции (`fade`, `udp`, `udpData`, `unsubscribe`, `ds`,
+  `dsCount`, при включённых модулях — `mbRead`/`mbWrite`/`mbWritable`/`mbQuality`,
   `i2cScan`/`i2cRead`/`i2cWrite`, `usbType`/`usbKey`/`usbMouseMove`/`usbMouseClick`
-  и платовые);
-- обработчики `on('event', (args) => { ... })`, `return`;
+  и платовые); ручной вызов `subscribe` запрещён (см. «Удалённые события»);
+- обработчики `on('event', (args) => { ... })`,
+  top-level `subscribe(<peerId>, 'event', (args...) => { ... })`, `return`;
+  ручные вызовы `subscribe(peer, 'event')` / `subscribe(peer, 'event', filter)`
+  удалены из API;
 - строки в одинарных/двойных кавычках, экранирование;
 - массивы `[1, 2, 3]` и индексация `$a0[0]`;
 - комментарии `//` и `/* */`.
@@ -118,11 +123,15 @@ node scripts/compile-script.mjs source.js out.vbc
 profile дают одинаковый контейнер. Декомпилятор восстанавливает управляющие
 блоки по block table, а выражения — симуляцией стека.
 
-## Контейнер VBC1
+## Контейнер VBC2
+
+Magic остался `"VBC1"`, версия контейнера — `version = 2`. Контейнеры с
+`version = 1` (VBC1) отклоняются (`ParseError::VERSION`); обратной
+совместимости нет.
 
 ```
 0   4  "VBC1"
-4   1  version
+4   1  version = 2
 5   1  flags
 6   2  header_size
 8   2  code_len
@@ -135,15 +144,26 @@ profile дают одинаковый контейнер. Декомпилято
 24  4  crc32
 28  ... const pool
 ...     code
-...     block table (kind, start, middle, end)
-...     handler table (event_id, name_const, entry, end)
+...     block table (kind, start, middle, end) — 7 байт
+...     handler table — 11 байт на запись:
+          event_id  u8
+          name_const u16 LE
+          entry     u16 LE
+          end       u16 LE
+          peerId    u32 LE
 ```
 
+- Запись handler table выросла с 7 до 11 байт: добавлено поле `peerId u32 LE`.
+  У локальных обработчиков `on(...)` `peerId = 0`; у удалённых обработчиков
+  `subscribe(peerId, 'event', ...)` — `event_id = remote` (30),
+  `name_const = имя события`, `peerId` — id пира (`1..0xFFFFFFFE`,
+  `0xFFFFFFFF` запрещён).
 - CRC32 считается по всему контейнеру с обнулённым полем CRC.
 - Константы: `INT32`, `UINT32`, `FLOAT32`, `STRING`, `NAME`, `ARRAY`.
 - Инструкции: 1 байт opcode, little-endian операнды, absolute u16 jump.
 - Верификатор проверяет CRC, границы, jump-цели, стек, переменные, константы,
-  функции и события до исполнения.
+  функции и события до исполнения; для `remote` требует валидное имя и
+  ненулевой `peerId`, для локальных событий — `peerId == 0`.
 
 Полный список опкодов — `src/runner/bytecode/opcodes.yaml`. `scripts/generators/opcodes.mjs`
 генерирует C++-таблицу `src/runner/bytecode/Opcode.h`; TypeScript-таблица
@@ -184,6 +204,7 @@ Code blobs
 | GET | `/api/vm/list` | JSON: `[{"name":"boot","state":10}]` |
 | GET | `/api/vm/bytecode?name=boot` | скачать контейнер (потоково) |
 | POST | `/api/vm/bytecode?name=boot&request=1&run=1` | загрузить контейнер (тело запроса) |
+| GET | `/api/peer/rpc?peer=<id>&cmd=events.list[&page=]` | локальный прокси read-only TEXT RPC к пиру (по требованию, таймаут 400 мс) |
 
 Загрузка возвращает `202 Accepted` и `requestId`; результат сохранения
 приходит сообщением `KEY_SCRIPTSTATUS`. Тело запроса пишется сразу во временный
@@ -197,6 +218,17 @@ curl -u admin:admin \
   --data-binary @out.vbc \
   'http://<device>/api/vm/bytecode?name=boot&request=1&run=1'
 ```
+
+`/api/peer/rpc` — минимальный read-only TEXT RPC поверх UDP discovery:
+запрос `@<reqId> <cmd> [page] [args]`, ответ `!<reqId> ok end <payload>`,
+`!<reqId> ok more <nextPage> <payload>` или `!<reqId> err <code> <text>`.
+Единственная команда — `events.list [page]`; страницы берутся из
+`src/generated/scriptEventsText.h` (строки `+name:args`, до 480 байт, без
+`udp`/`remote`). Запрос уходит только по требованию (не на boot, не
+периодически, не broadcast), таймаут 400 мс обрабатывается в `loop()` без
+блокировки; до 2 запросов/с на отправителя, буфер запроса 128 байт, ответы
+только unicast известному пиру. Подписки и доставка событий работают без
+`events.list`.
 
 ## WebSocket
 
@@ -243,13 +275,74 @@ on('btn_c', (gpio, value, count) => {
 | `modbus_read` (id 20) | `address, count, fc` |
 | `modbus_write` (id 21) | `address, count, fc` |
 | `modbus_error` (id 22) | `address, error` |
+| `remote` (id 30) | внутреннее событие подписок: аргументы из `subscribe(...)`, до 4, без `peer` |
 
 `on(...)` всегда использует стрелочную функцию с именованными параметрами.
+`MAX_EVENT_PARAMS = 4` теперь означает все аргументы события (без слота
+`peer`); параметры хранятся во внутренних слотах `$e0…$e3` (до 4 аргументов).
 Переменные `$u/$i/$f/$s/$a` локальны для загруженного
 скрипта: одинаковые имена в разных скриптах — разные переменные. `$p`
 остаются общими, потому что порт один на всех. `$vars` (`u0..u9`, `i0..i9`,
 `f0..f4`, `s0..s1`) — общие для всех скриптов и панели, живут в RAM и не
 сохраняются между перезагрузками.
+
+## Удалённые события
+
+Событие `remote` (id 30, `dynamicArgs: true`) обслуживает подписки между
+устройствами по Vuesp Discovery. Подписка объявляется одной top-level
+конструкцией:
+
+```js
+subscribe(12882553, 'port', (input, value) => {
+  if (input == 13) {
+    log(input, value);
+  }
+});
+
+unsubscribe(12882553, 'port');   // 1–2 аргумента, возвращает 1/0
+```
+
+- `peerId` — десятичный литерал `1..4294967294`; параметры стрелки — только
+  аргументы события (без `peer`), позиционные. Арность: для известного
+  локального события или события из кэша `events.list` — точное число
+  аргументов, иначе `0..4` (`MAX_EVENT_PARAMS = 4` — все аргументы события,
+  без слота `peer`). Имя события — lowercase, 1–16 символов,
+  `[a-z_][a-z0-9_-]*`.
+- Только верхний уровень скрипта: внутри `if`/`while`/`on`/`subscribe`
+  запрещено. Дубликат `(peerId, eventName)` запрещён; разные пиры на одно имя
+  разрешены.
+- Фильтр — условием в теле обработчика; аргумент-filter у `subscribe` удалён.
+  Старые `on('remote', ...)` и ручные `subscribe(peer, 'event')` /
+  `subscribe(peer, 'event', filter)` удалены из API и отклоняются компилятором.
+- `unsubscribe(peerId[, 'event'])` остаётся внешней функцией (1–2 аргумента):
+  снимает одну или все подписки на устройство, возвращает `1`/`0`.
+- В контейнере VBC2 запись handler table (11 байт) хранит `event_id = remote`
+  (30), `name_const = "<event>"` и `peerId u32 LE`; локальные `on(...)`
+  пишут `peerId = 0`. Контейнеры VBC1 (`version = 1`) отклоняются.
+- Компилятор кладёт в основной код (до `HALT`) сгенерированный runtime-вызов
+  `subscribe(peerId, 'event')` (2 аргумента, результат отбрасывается), чтобы
+  зарегистрировать подписку при запуске скрипта; после ребута подписки не
+  сохраняются — скрипт с `subscribe(...)` должен запуститься снова (обычно
+  `boot`).
+- VM: локальный `emitEvent` не вызывает remote-обработчики, а
+  `emitRemoteEvent(peerId, name, count, params)` вызывает только обработчики с
+  `event_id == remote`, тем же `peerId` и тем же `name_const`; локальный
+  обработчик с тем же именем не запускается. Максимум аргументов события — 4
+  (без `peer`). Именованные события, эмитнутые через VM, публикуются
+  подписчикам по observer-хуку, кроме `udp` и `remote`.
+- Декомпилятор выводит combined-форму
+  `subscribe(peerId, 'event', (args...) => { ... })`, скрывая сгенерированный
+  runtime-вызов `subscribe(peerId, 'event')` из основного кода; имена
+  аргументов берутся из локального манифеста/кэша `events.list`, при
+  отсутствии схемы — позиционные `param0`, `param1`, .... Пользовательские
+  имена параметров в байткоде не хранятся.
+- Редактор понимает `subscribe(peerId, 'event', (args...) => ...)`: подсказка
+  `subscribe(` показывает известные discovered-устройства как
+  `12882553 (192.168.11.46)` и вставляет десятичный id; имена событий и
+  параметры берутся из кэша `events.list` и локального манифеста.
+- Подписки: входящая таблица пира до 16 записей, исходящая до 8 (на ESP8266 —
+  4/4), lease 30 с с продлением примерно каждые 10 с; в RAM, без сохранения
+  во flash.
 
 ## Лимиты v1
 
@@ -274,7 +367,10 @@ on('btn_c', (gpio, value, count) => {
 - рекурсия запрещена;
 - 32 инструкции или 300 µs на контекст за проход, 3 ms общий бюджет;
 - `wait` не блокирует loop;
-- ошибка останавливает только свой контекст и попадает в `KEY_SCRIPTSTATUS`.
+- ошибка останавливает только свой контекст и попадает в `KEY_SCRIPTSTATUS`;
+- контейнер VBC2 (magic `VBC1`, `version = 2`); VBC1-контейнеры отклоняются;
+- удалённые события: `MAX_EVENT_PARAMS = 4` (все аргументы события, без
+  `peer`), подписки 16/8 (на ESP8266 — 4/4), lease 30 с с продлением ~10 с.
 
 ## Добавление события, функции или лимита
 
@@ -289,17 +385,30 @@ on('btn_c', (gpio, value, count) => {
    - `name` — контракт скрипта (`on('time', (hours, minutes) => { ... })`);
    - `params` — число аргументов, до `MAX_EVENT_PARAMS`;
    - `args` — канонические имена для редактора и декомпилятора; в `.vbc`
-     не сохраняются, поэтому переименование безопасно.
+     не сохраняются, поэтому переименование безопасно;
+   - `dynamicArgs: true` — событие без фиксированного списка аргументов
+     (используется для `remote`, id 30 — внутреннего события подписок; в
+     скриптах объявляется через `subscribe(peerId, 'event', (args...) => ...)`,
+     `on('remote', ...)` удалён; вместе с `args` не комбинируется).
+   - `subscribe`/`unsubscribe` остаются в `script.functions`: сгенерированный
+     runtime-вызов `subscribe(peerId, 'event')` использует id функции, ручные
+     вызовы `subscribe(...)` компилятор отклоняет; `unsubscribe(...)` доступен
+     как обычная функция.
+
+   Из `script.events` и событий включённых модулей также генерируется
+   `src/generated/scriptEventsText.h` для `events.list`: строки
+   `+name:arg1,arg2,...` без `udp` и `remote`, страницы до 480 байт.
 
 2. Сгенерируйте манифесты:
 
    ```bash
-   cd vue && npm run config     # C++-манифест
+   cd vue && npm run config     # C++-манифесты (включая scriptEventsText.h)
    npm run manifest             # TS-манифест для редактора
    ```
 
-   `src/generated/scriptManifest.h` — generated, руками не править.
-   `npm run build-web` запускает генерацию автоматически.
+   `src/generated/scriptManifest.h` и `src/generated/scriptEventsText.h` —
+   generated, руками не править. `npm run build-web` запускает генерацию
+   автоматически.
 
 3. При необходимости вызовите событие из `loop()` (не из ISR):
 
@@ -307,10 +416,13 @@ on('btn_c', (gpio, value, count) => {
    bytecodeService.vm().emitEvent("time", 2, hours, minutes);
    ```
 
-4. Проверьте, что сгенерированный файл не устарел:
+   Именованный вызов уведомляет observer удалённых подписок (кроме `udp` и
+   `remote`) и запускает локальные обработчики.
+
+4. Проверьте, что сгенерированные файлы не устарели:
 
    ```bash
-   cd vue && npm run manifest:check
+   cd vue && npm run manifest:check && npm run config:check
    ```
 
 Функции и лимиты добавляются так же — в `script.functions` и `script.*`.

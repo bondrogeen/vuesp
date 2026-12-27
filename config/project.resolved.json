@@ -4,7 +4,7 @@
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "7.0.1",
+    "firmwareVersion": "7.1.0",
     "deviceName": "vuesp.device",
     "defaultEnv": "esp8266"
   },
@@ -12,7 +12,7 @@
     "dashboard": true,
     "discovery": true,
     "ethernet": false,
-    "i2c": true,
+    "i2c": false,
     "modbus": false,
     "script": true,
     "serial": false,
@@ -30,18 +30,16 @@
   "enabledModules": [
     "dashboard",
     "discovery",
-    "i2c",
     "script",
     "storage"
   ],
   "firmware": {
     "files": [
       "src/discovery",
-      "src/i2c",
       "src/runner",
       "src/storage"
     ],
-    "srcFilter": "+<*> -<tests/*> -<modbus/*> -<serial/*> -<usb/*>"
+    "srcFilter": "+<*> -<tests/*> -<i2c/*> -<modbus/*> -<serial/*> -<usb/*>"
   },
   "web": {
     "pages": {
@@ -80,18 +78,12 @@
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
-      },
-      {
-        "name": "I2C",
-        "icon": "socket",
-        "path": "/device/i2c/"
       }
     ],
     "servicePages": [
       "settings",
       "storage",
-      "gpio",
-      "i2c"
+      "gpio"
     ],
     "dashboardCards": [
       "button",
@@ -109,6 +101,7 @@
     "disabledPages": [],
     "droppedLocaleSections": [
       "eth",
+      "i2c",
       "modbus",
       "serial",
       "usb"

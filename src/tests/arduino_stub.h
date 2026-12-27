@@ -10,11 +10,15 @@
 
 typedef uint8_t byte;
 
+extern uint32_t stub_string_constructions;
+
 // Minimal Arduino String replacement for host-side unit tests.
 class String {
 public:
-    String() {}
-    String(const char* value) : _value(value ? value : "") {}
+    String() { stub_string_constructions++; }
+    String(const char* value) : _value(value ? value : "") {
+        stub_string_constructions++;
+    }
 
     void reserve(size_t capacity) { _value.reserve(capacity); }
     size_t length() const { return _value.size(); }

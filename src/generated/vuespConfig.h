@@ -8,8 +8,8 @@
 #define VUESP_PROJECT_NAME "vuesp."
 #define VUESP_BOARD 1
 #define VUESP_FIRMWARE_MAJOR 7
-#define VUESP_FIRMWARE_MINOR 0
-#define VUESP_FIRMWARE_PATCH 1
+#define VUESP_FIRMWARE_MINOR 1
+#define VUESP_FIRMWARE_PATCH 0
 
 // Features. Build flags may override these values.
 #ifndef VUESP_DASHBOARD
@@ -22,7 +22,7 @@
 #define VUESP_ETHERNET 0
 #endif
 #ifndef VUESP_I2C
-#define VUESP_I2C 1
+#define VUESP_I2C 0
 #endif
 #ifndef VUESP_MODBUS
 #define VUESP_MODBUS 0
@@ -150,7 +150,7 @@
 #define DEF_DEVICE_NAME "vuesp.device"
 #endif
 #ifndef DEF_DEVICE_FIRMWARE
-#define DEF_DEVICE_FIRMWARE {7, 0, 1}
+#define DEF_DEVICE_FIRMWARE {7, 1, 0}
 #endif
 #ifndef DEF_BOARD
 #define DEF_BOARD 1

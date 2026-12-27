@@ -203,7 +203,7 @@ static void testI2c() {
     expect(!servicePinsValidate(ports, 2, esp32), "i2c on input-only pin rejected");
   }
   {
-    Port ports[] = {makeService(21, PORT_ROLE_I2C_SDA, 0, PORT_OWNER_SERIAL),
+    Port ports[] = {makeService(21, PORT_ROLE_I2C_SDA, 0, PORT_OWNER_USB_BRIDGE),
                     makeService(22, PORT_ROLE_I2C_SCL, 0, PORT_OWNER_I2C)};
     expect(!servicePinsValidate(ports, 2, esp32), "i2c wrong owner rejected");
   }
@@ -251,14 +251,20 @@ static void testUartChannels() {
     expect(rx == 18 && tx == 19 && de == 4, "uart channel 2 pins resolved");
   }
   {
-    Port ports[] = {makeService(16, PORT_ROLE_UART_RX, 1, PORT_OWNER_SERIAL),
-                    makeService(17, PORT_ROLE_UART_TX, 1, PORT_OWNER_SERIAL)};
-    expect(!servicePinsValidate(ports, 2, esp32), "legacy serial owner rejected");
+    Port ports[] = {makeService(16, PORT_ROLE_UART_RX, 1, 1),
+                    makeService(17, PORT_ROLE_UART_TX, 1, 1)};
+    const char* error = nullptr;
+    expect(!servicePinsValidate(ports, 2, esp32, &error), "owner 1 rejected");
+    expect(error != nullptr && strcmp(error, "unknown pin owner") == 0,
+           "owner 1 rejected as unknown pin owner");
   }
   {
-    Port ports[] = {makeService(16, PORT_ROLE_UART_RX, 1, PORT_OWNER_MODBUS),
-                    makeService(17, PORT_ROLE_UART_TX, 1, PORT_OWNER_MODBUS)};
-    expect(!servicePinsValidate(ports, 2, esp32), "legacy modbus owner rejected");
+    Port ports[] = {makeService(16, PORT_ROLE_UART_RX, 1, 2),
+                    makeService(17, PORT_ROLE_UART_TX, 1, 2)};
+    const char* error = nullptr;
+    expect(!servicePinsValidate(ports, 2, esp32, &error), "owner 2 rejected");
+    expect(error != nullptr && strcmp(error, "unknown pin owner") == 0,
+           "owner 2 rejected as unknown pin owner");
   }
   {
     Port ports[] = {makeService(16, PORT_ROLE_UART_RX, 0, PORT_OWNER_FREE),

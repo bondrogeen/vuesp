@@ -8,9 +8,13 @@
 
 class Print;
 
+// UART clients: runtime modules that select a shared UART channel.
+#define UART_CLIENT_SERIAL 1
+#define UART_CLIENT_MODBUS 2
+
 struct UartChannelHandle {
   bool valid;
-  uint8_t owner;  // Module/client that selected the channel (serial/modbus).
+  uint8_t client;  // Client that selected the channel (serial/modbus).
   uint8_t channel;
   int8_t rxPin;
   int8_t txPin;
@@ -18,9 +22,9 @@ struct UartChannelHandle {
 };
 
 // Resolves and controls a shared hardware UART channel assigned through the
-// ports table. Channel 0 (system console) is never returned. `owner` identifies
+// ports table. Channel 0 (system console) is never returned. `client` identifies
 // the module so two modules cannot drive the same channel at the same time.
-bool uartManagerFindChannel(uint8_t channel, uint8_t owner, UartChannelHandle& handle);
+bool uartManagerFindChannel(uint8_t channel, uint8_t client, UartChannelHandle& handle);
 bool uartManagerStart(const UartChannelHandle& handle, uint32_t baud, uint32_t config);
 void uartManagerStop(const UartChannelHandle& handle);
 bool uartManagerReady(const UartChannelHandle& handle);

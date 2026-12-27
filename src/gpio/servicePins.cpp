@@ -152,8 +152,8 @@ bool servicePinsValidate(const Port* ports, uint8_t count, const BoardInfo* boar
       if (error) *error = "unknown pin role";
       return false;
     }
-    if (port.owner > PORT_OWNER_I2C ||
-        port.owner == PORT_OWNER_SERIAL || port.owner == PORT_OWNER_MODBUS) {
+    if (port.owner != PORT_OWNER_FREE && port.owner != PORT_OWNER_USB_BRIDGE &&
+        port.owner != PORT_OWNER_I2C) {
       if (error) *error = "unknown pin owner";
       return false;
     }

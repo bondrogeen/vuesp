@@ -14,12 +14,8 @@
 #define PORT_ROLE_I2C_SDA 4
 #define PORT_ROLE_I2C_SCL 5
 
-// Port.owner values. Ordinary UART channels belong to no module: they are
-// shared resources selected by Serial and Modbus in their own configs.
+// Port.owner values: the pin assignment (free / usb bridge / i2c).
 #define PORT_OWNER_FREE 0
-// Legacy v2 owners, migrated to PORT_OWNER_FREE when ports are loaded.
-#define PORT_OWNER_SERIAL 1
-#define PORT_OWNER_MODBUS 2
 #define PORT_OWNER_USB_BRIDGE 3
 #define PORT_OWNER_I2C 4
 

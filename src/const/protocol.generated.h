@@ -98,7 +98,7 @@ static_assert(offsetof(Port, isButton) == 9, "Port.isButton: смещение н
 static_assert(offsetof(Port, command) == 10, "Port.command: смещение не совпадает");
 static_assert(offsetof(Port, isPressed) == 11, "Port.isPressed: смещение не совпадает");
 static_assert(offsetof(Port, count) == 12, "Port.count: смещение не совпадает");
-static_assert(offsetof(Port, empty) == 13, "Port.empty: смещение не совпадает");
+static_assert(offsetof(Port, debounce) == 13, "Port.debounce: смещение не совпадает");
 static_assert(offsetof(Port, valueOld) == 14, "Port.valueOld: смещение не совпадает");
 static_assert(offsetof(Port, pressStart) == 16, "Port.pressStart: смещение не совпадает");
 static_assert(offsetof(Port, role) == 20, "Port.role: смещение не совпадает");
@@ -143,18 +143,6 @@ static_assert(offsetof(Discovery, empty) == 3, "Discovery.empty: смещени�
 static_assert(offsetof(Discovery, id) == 4, "Discovery.id: смещение не совпадает");
 static_assert(offsetof(Discovery, ip) == 8, "Discovery.ip: смещение не совпадает");
 static_assert(offsetof(Discovery, lastSeen) == 12, "Discovery.lastSeen: смещение не совпадает");
-static_assert(sizeof(I2c) == 124, "I2c: размер не совпадает с protocol.h");
-static_assert(offsetof(I2c, key) == 0, "I2c.key: смещение не совпадает");
-static_assert(offsetof(I2c, command) == 1, "I2c.command: смещение не совпадает");
-static_assert(offsetof(I2c, status) == 2, "I2c.status: смещение не совпадает");
-static_assert(offsetof(I2c, address) == 3, "I2c.address: смещение не совпадает");
-static_assert(offsetof(I2c, reg) == 4, "I2c.reg: смещение не совпадает");
-static_assert(offsetof(I2c, flags) == 5, "I2c.flags: смещение не совпадает");
-static_assert(offsetof(I2c, length) == 6, "I2c.length: смещение не совпадает");
-static_assert(offsetof(I2c, reserved) == 7, "I2c.reserved: смещение не совпадает");
-static_assert(offsetof(I2c, elapsed) == 8, "I2c.elapsed: смещение не совпадает");
-static_assert(offsetof(I2c, data) == 10, "I2c.data: смещение не совпадает");
-static_assert(offsetof(I2c, frequencyKhz) == 122, "I2c.frequencyKhz: смещение не совпадает");
 static_assert(sizeof(ScriptCmd) == 21, "ScriptCmd: размер не совпадает с protocol.h");
 static_assert(offsetof(ScriptCmd, key) == 0, "ScriptCmd.key: смещение не совпадает");
 static_assert(offsetof(ScriptCmd, action) == 1, "ScriptCmd.action: смещение не совпадает");

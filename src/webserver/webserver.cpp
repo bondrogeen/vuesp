@@ -11,6 +11,9 @@
 #include "../runner/bytecode/BytecodeHttp.h"
 #include "../runner/bytecode/ScriptProtocol.h"
 #endif
+#if VUESP_DISCOVERY
+#include "../discovery/PeerRpcHttp.h"
+#endif
 
 #if VUESP_MODBUS
 #include "../modbus/modbus.h"
@@ -389,6 +392,9 @@ void setupServer() {
 
 #if VUESP_SCRIPT
   setupBytecodeHttp(server);
+#endif
+#if VUESP_DISCOVERY
+  setupPeerRpcHttp(server);
 #endif
 #if VUESP_USB
   setupUsbHttp(server);

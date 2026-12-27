@@ -5,7 +5,7 @@
 
 export const PROTOCOL_VERSION = 2;
 
-export const MODULES = ['dashboard', 'discovery', 'i2c', 'script', 'storage'] as const;
+export const MODULES = ['dashboard', 'discovery', 'script', 'storage'] as const;
 export type TModule = (typeof MODULES)[number];
 
 export const ENUMS = {
@@ -134,7 +134,7 @@ export const STRUCTS = {
     { name: 'command', type: 'uint8_t' },
     { name: 'isPressed', type: 'uint8_t' },
     { name: 'count', type: 'uint8_t' },
-    { name: 'empty', type: 'uint8_t' },
+    { name: 'debounce', type: 'uint8_t' },
     { name: 'valueOld', type: 'uint16_t' },
     { name: 'pressStart', type: 'uint32_t' },
     { name: 'role', type: 'uint8_t' },
@@ -460,7 +460,7 @@ export interface IPort {
   command: TCommand;
   isPressed: number;
   count: number;
-  empty: number;
+  debounce: number;
   valueOld: number;
   pressStart: number;
   role: number;

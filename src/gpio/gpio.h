@@ -22,7 +22,8 @@ constexpr uint16_t PORT_ALL_NOT_DAC_AND_ADC =
 #define LONG_PRESS_TIME 1000
 #define REPEAT_START_TIME 2000
 #define REPEAT_INTERVAL 100
-#define CLICK_WINDOW 200
+// Окно после отпускания для накопления серии нажатий в один btn_c count.
+#define CLICK_WINDOW 1000
 
 #define EVENT_NONE 0
 #define EVENT_LONG_PRESS 1
@@ -43,8 +44,6 @@ void setValue(uint8_t gpio, uint16_t value);
 void setValue(uint8_t gpio, uint16_t value, uint8_t mode);
 void updatePort(uint8_t gpio, uint16_t value);
 void gpioReservePin(uint8_t gpio);
-uint8_t gpioLegacySerialChannel();
-uint8_t gpioLegacyModbusChannel();
 
 extern Port ports[];
 extern int ports_len;

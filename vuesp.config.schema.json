@@ -774,6 +774,10 @@
                   "type": "string"
                 }
               },
+              "dynamicArgs": {
+                "type": "boolean",
+                "default": false
+              },
               "description": {
                 "type": "string"
               },

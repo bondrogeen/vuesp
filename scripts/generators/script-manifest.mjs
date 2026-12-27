@@ -97,6 +97,7 @@ try {
     params: event.params,
     args: splitArgs(event.args),
     description: event.description,
+    dynamicArgs: event.dynamicArgs === true,
   }));
   const functions = manifest.functions.map((fn) => ({
     id: fn.id,
@@ -117,7 +118,8 @@ try {
   for (const event of events) {
     lines.push(
       `  { id: ${event.id}, name: ${quote(event.name)}, params: ${event.params}, ` +
-        `args: [${event.args.map(quote).join(', ')}], description: ${quote(event.description)} },`,
+        `args: [${event.args.map(quote).join(', ')}], description: ${quote(event.description)}, ` +
+        `dynamicArgs: ${event.dynamicArgs} },`,
     );
   }
 

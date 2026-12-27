@@ -48,6 +48,7 @@ const fixtures = [
   { name: 'data_read', source: '$info.date = 1800000000; $u0 = $info.date;' },
   { name: 'handler_return', source: "on('btn', () => { $p2 = 1; return; $p2 = 2; })" },
   { name: 'div_zero', source: '$u0 = 1 / 0;' },
+  { name: 'remote_subscribe', source: "subscribe(12345678, 'remote_evt', (a, b, c, d) => { $u0 = a; });" },
 ];
 
 function toArray(bytes) {

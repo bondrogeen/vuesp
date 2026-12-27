@@ -24,7 +24,6 @@
 #endif
 
 #include "./board.h"
-#include "./modbus_config.h"
 
 #define MODBUS_FRAME_GAP_MS 5
 #define MODBUS_MAX_FRAME 256
@@ -54,51 +53,19 @@ static uint32_t lastByte = 0;
 static uint32_t lastStatus = 0;
 static bool uartStarted = false;
 static bool statusDirty = false;
-static UartChannelHandle modbusUart = {false, PORT_OWNER_MODBUS, 0, -1, -1, -1};
+static UartChannelHandle modbusUart = {false, UART_CLIENT_MODBUS, 0, -1, -1, -1};
 
-static bool modbusChannelMatches(uint8_t channel, uint8_t rxPin, uint8_t txPin) {
-  int8_t rx = -1;
-  int8_t tx = -1;
-  int8_t de = -1;
-  if (!servicePinsFindUartChannel(ports, (uint8_t)ports_len,
-                                  servicePinsCurrentBoard(), channel, rx, tx, de)) {
-    return false;
-  }
-  return (uint8_t)rx == rxPin && (uint8_t)tx == txPin;
-}
-
-// Picks the shared UART channel for the initial Modbus config: an assigned
-// channel matching old saved pins or the legacy ports owner, then channel 1,
-// otherwise none (0).
-static uint8_t pickInitialModbusChannel(bool haveLegacy, uint8_t rxPin, uint8_t txPin) {
+// Picks the shared UART channel for the initial Modbus config: channel 1 if
+// assigned, otherwise the first assigned channel, otherwise none (0).
+static uint8_t pickInitialModbusChannel() {
   uint8_t channels[4] = {};
   const uint8_t count = servicePinsUartChannels(
       ports, (uint8_t)ports_len, servicePinsCurrentBoard(), channels, 4);
   if (count == 0) return 0;
-
-  if (haveLegacy) {
-    for (uint8_t i = 0; i < count; i++) {
-      if (modbusChannelMatches(channels[i], rxPin, txPin)) return channels[i];
-    }
-    const uint8_t legacy = gpioLegacyModbusChannel();
-    if (legacy != 0) {
-      for (uint8_t i = 0; i < count; i++) {
-        if (channels[i] == legacy) return legacy;
-      }
-    }
-  }
   for (uint8_t i = 0; i < count; i++) {
     if (channels[i] == 1) return 1;
   }
-  if (!haveLegacy) {
-    for (uint8_t i = 0; i < count; i++) {
-      if (modbusChannelMatches(channels[i], MODBUS_MAP_DEFAULT_RX,
-                               MODBUS_MAP_DEFAULT_TX)) {
-        return channels[i];
-      }
-    }
-  }
-  return 0;
+  return channels[0];
 }
 
 void modbusAppendCrc(uint8_t* frame, size_t len) {
@@ -707,7 +674,7 @@ static void stopUart() {
 
 static bool syncChannelPins() {
   if (modbus.channel == 0 ||
-      !uartManagerFindChannel(modbus.channel, PORT_OWNER_MODBUS, modbusUart)) {
+      !uartManagerFindChannel(modbus.channel, UART_CLIENT_MODBUS, modbusUart)) {
     modbusUart.valid = false;
     modbus.txPin = 0;
     modbus.rxPin = 0;
@@ -800,9 +767,6 @@ void setupFirstModbus() {
     modbus.requests = 0;
     modbus.errors = 0;
   } else {
-    bool haveLegacy = false;
-    uint8_t legacyRx = MODBUS_DEFAULT_RX_PIN;
-    uint8_t legacyTx = MODBUS_DEFAULT_TX_PIN;
     memset(&modbus, 0, sizeof(modbus));
     modbus.key = KEY_MODBUS;
     modbus.role = MODBUS_DEFAULT_ROLE;
@@ -814,25 +778,7 @@ void setupFirstModbus() {
     modbus.txPin = MODBUS_DEFAULT_TX_PIN;
     modbus.rxPin = MODBUS_DEFAULT_RX_PIN;
     modbus.dePin = MODBUS_DEFAULT_DE_PIN;
-
-    if (status == TConfigStatus::VersionMismatch) {
-      ModbusConfigV5 legacy = {};
-      if (configStore.read("modbus", &legacy, sizeof(legacy), 5) == TConfigStatus::Ok) {
-        haveLegacy = true;
-        modbus.role = legacy.role;
-        modbus.address = legacy.address;
-        modbus.baud = legacy.baud;
-        modbus.dataBits = legacy.dataBits;
-        modbus.parity = legacy.parity;
-        modbus.stopBits = legacy.stopBits;
-        modbus.txPin = legacy.txPin;
-        modbus.rxPin = legacy.rxPin;
-        modbus.dePin = legacy.dePin;
-        legacyRx = legacy.rxPin;
-        legacyTx = legacy.txPin;
-      }
-    }
-    modbus.channel = pickInitialModbusChannel(haveLegacy, legacyRx, legacyTx);
+    modbus.channel = pickInitialModbusChannel();
   }
 
   if (modbus.role > MODBUS_ROLE_MASTER) modbus.role = MODBUS_ROLE_OFF;

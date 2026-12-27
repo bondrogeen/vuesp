@@ -77,7 +77,6 @@ enum scriptState : uint8_t {
   SCRIPT_STATE_BOOT = 0x08
 };
 
-// Firmware-only flag: the web triggers a run with the HTTP query run=1.
 #define SCRIPT_FLAG_RUN 0x01
 
 enum portMode : uint16_t {
@@ -124,8 +123,6 @@ struct Settings {
   char authLogin[12];
   char authPass[12];
 
-  // Ethernet settings stay in the struct even when features.ethernet is off:
-  // the binary layout must match between firmware and web builds.
   uint8_t ethEnabled;
   uint8_t ethDhcp;
   uint8_t ethIp[4];
@@ -216,13 +213,9 @@ struct Port {
   uint8_t command;
   uint8_t isPressed;
   uint8_t count;
-  uint8_t empty;
+  uint8_t debounce; // 1 = debounce enabled, 0 = disabled
   uint16_t valueOld;
   uint32_t pressStart;
-  // Service pin assignment (see src/gpio/servicePins.h):
-  // role: 0 gpio, 1 uart rx, 2 uart tx, 3 uart de, 4 i2c sda, 5 i2c scl;
-  // channel: uart controller (1, 2), i2c 0;
-  // owner: 0 free (ordinary UART/GPIO), 3 usb bridge, 4 i2c.
   uint8_t role;
   uint8_t channel;
   uint8_t owner;
@@ -266,9 +259,6 @@ struct Device {
   char message[32];
 };
 
-// Module-owned protocol structs. Generated from vuesp.config.yaml; enabled
-// modules are included in a deterministic order (see config/modules/*.yaml).
-// Included inside the packed region so module structs keep 1-byte alignment.
 #include "generated/protocol.modules.h"
 
 #pragma pack(pop)

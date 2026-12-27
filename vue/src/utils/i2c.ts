@@ -12,6 +12,4 @@ export {
   normalizeI2cKhz,
   parseI2cHexBytes,
   parseI2cNumber,
-  resolveI2cPins,
 } from 'vuesp-components/helpers';
-export type { II2cPins } from 'vuesp-components/helpers';

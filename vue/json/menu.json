@@ -28,10 +28,5 @@
     "name": "GPIO",
     "icon": "gpio",
     "path": "/device/gpio/"
-  },
-  {
-    "name": "I2C",
-    "icon": "socket",
-    "path": "/device/i2c/"
   }
 ]

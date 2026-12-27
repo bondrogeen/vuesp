@@ -1,6 +1,6 @@
 {
   "name": "vuesp",
-  "version": "7.0.1",
+  "version": "7.1.0",
   "author": "bondrogeen",
   "description": "This is a Vue 3 web application for managing devices (e.g., IoT devices). The app interacts with devices via WebSockets, displays firmware and file system information, provides functions for uploading, deleting, and formatting files, and manages device services through a user-friendly interface.",
   "repository": {
@@ -50,7 +50,8 @@
     "typecheck": "vue-tsc -b",
     "lint": "eslint .",
     "format": "prettier --write src/**/*.{vue,js,ts,json,css}",
-    "check": "npm run config:check && npm run board-pins:check && npm run manifest:check && npm run default-scripts:check && npm run data-schema:check && npm run protocol:check && npm run typecheck && npm run lint",
+    "check": "npm run repo:check && npm run config:check && npm run board-pins:check && npm run manifest:check && npm run default-scripts:check && npm run data-schema:check && npm run protocol:check && npm run typecheck && npm run lint",
+    "repo:check": "node ../scripts/check-repo-hygiene.mjs",
     "screen": "node ./scripts/screen/capture.mjs",
     "screen:install": "playwright install chromium",
     "screen:mock": "node ./scripts/screen/mock-device.mjs",
@@ -77,7 +78,7 @@
     "tailwindcss": "4.1.13",
     "vue": "3.5.45",
     "vue-router": "4.5.1",
-    "vuesp-components": "7.0.2",
+    "vuesp-components": "7.1.1",
     "vuesp-struct": "^2.1.0"
   },
   "devDependencies": {

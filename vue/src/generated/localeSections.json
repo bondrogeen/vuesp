@@ -1,6 +1,7 @@
 {
   "drop": [
     "eth",
+    "i2c",
     "modbus",
     "serial",
     "usb"

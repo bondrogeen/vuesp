@@ -13,7 +13,7 @@
 
 SerialPort serialPort = {KEY_SERIALPORT, CMD_GET, 0, 1, 9600, 8, 0, 1, 0, 0, 0, 0, 0, {}, {}, 0};
 
-static UartChannelHandle uartHandle = {false, PORT_OWNER_SERIAL, 0, -1, -1, -1};
+static UartChannelHandle uartHandle = {false, UART_CLIENT_SERIAL, 0, -1, -1, -1};
 static bool uartStarted = false;
 static uint8_t rxBuffer[SERIAL_BUFFER];
 static uint16_t rxLen = 0;
@@ -53,16 +53,11 @@ static void sanitize() {
   serialPort.txLen = 0;
 }
 
-static uint8_t pickDefaultChannel(uint8_t preferred) {
+static uint8_t pickDefaultChannel() {
   uint8_t channels[4] = {};
   const uint8_t count = servicePinsUartChannels(
       ports, (uint8_t)ports_len, servicePinsCurrentBoard(), channels, 4);
   if (count == 0) return 0;
-  if (preferred != 0) {
-    for (uint8_t i = 0; i < count; i++) {
-      if (channels[i] == preferred) return preferred;
-    }
-  }
   for (uint8_t i = 0; i < count; i++) {
     if (channels[i] == 2) return 2;
   }
@@ -86,7 +81,7 @@ static bool startUart() {
     uartStarted = false;
   }
   if (serialPort.channel == 0 ||
-      !uartManagerFindChannel(serialPort.channel, PORT_OWNER_SERIAL, uartHandle)) {
+      !uartManagerFindChannel(serialPort.channel, UART_CLIENT_SERIAL, uartHandle)) {
     uartHandle.valid = false;
     serialPort.status = 0;
     return false;
@@ -180,27 +175,6 @@ static void feedVuespCommand(uint8_t value) {
   if (vuespLen <= 6 && strncmp(vuespLine, "VUESP:", vuespLen) != 0) vuespCandidate = false;
 }
 
-// Saved serial config layout up to CONFIG_SERIAL_VERSION 1 (no channel).
-struct LegacySerialPort {
-  uint8_t key;
-  uint8_t command;
-  uint8_t status;
-  uint8_t enabled;
-  uint32_t baud;
-  uint8_t dataBits;
-  uint8_t parity;
-  uint8_t stopBits;
-  uint8_t flags;
-  uint32_t rxCount;
-  uint32_t txCount;
-  uint16_t rxLen;
-  uint16_t txLen;
-  uint8_t rx[128];
-  uint8_t tx[128];
-} __attribute__((packed));
-
-static_assert(sizeof(LegacySerialPort) == 280, "legacy serial v1 layout");
-
 static void setSerialDefaults() {
   serialPort.key = KEY_SERIALPORT;
   serialPort.command = CMD_GET;
@@ -221,31 +195,9 @@ static void setSerialDefaults() {
 void setupSerial() {
   const TConfigStatus status =
       configStore.read("serial", &serialPort, sizeof(serialPort), CONFIG_SERIAL_VERSION);
-  if (status == TConfigStatus::Ok) {
-    // Channel comes from the saved config.
-  } else if (status == TConfigStatus::VersionMismatch) {
-    LegacySerialPort legacy = {};
-    if (configStore.read("serial", &legacy, sizeof(legacy), 1) == TConfigStatus::Ok) {
-      memset(&serialPort, 0, sizeof(serialPort));
-      serialPort.key = KEY_SERIALPORT;
-      serialPort.command = CMD_GET;
-      serialPort.status = 0;
-      serialPort.enabled = legacy.enabled;
-      serialPort.baud = legacy.baud;
-      serialPort.dataBits = legacy.dataBits;
-      serialPort.parity = legacy.parity;
-      serialPort.stopBits = legacy.stopBits;
-      serialPort.flags = legacy.flags;
-      serialPort.rxCount = legacy.rxCount;
-      serialPort.txCount = legacy.txCount;
-      serialPort.channel = pickDefaultChannel(gpioLegacySerialChannel());
-    } else {
-      setSerialDefaults();
-      serialPort.channel = pickDefaultChannel(0);
-    }
-  } else {
+  if (status != TConfigStatus::Ok) {
     setSerialDefaults();
-    serialPort.channel = pickDefaultChannel(0);
+    serialPort.channel = pickDefaultChannel();
   }
   sanitize();
   if (serialPort.enabled) {
@@ -298,7 +250,7 @@ void loopSerial(uint32_t now) {
       serialPort.parity = 0;
       serialPort.stopBits = 1;
       serialPort.flags = 0;
-      serialPort.channel = pickDefaultChannel(0);
+      serialPort.channel = pickDefaultChannel();
       sanitize();
       saveConfig();
       startUart();

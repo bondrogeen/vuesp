@@ -45,23 +45,23 @@ static const ScriptLimits kScriptLimits = {
 };
 
 static const vuesp::bytecode::EventSpec kScriptEvents[] = {
-    {1, "btn", 2, "gpio,value", "button edge"},
-    {2, "btn_c", 3, "gpio,value,count", "button click"},
-    {3, "btn_l", 2, "gpio,value", "button long press"},
-    {4, "btn_r", 2, "gpio,value", "button hold repeat"},
-    {6, "time", 2, "hours,minutes", "uptime clock"},
-    {10, "udp", 3, "peer,type,size", "UDP packet"},
+    {1, "btn", 2, "gpio,value", "button edge", false},
+    {2, "btn_c", 3, "gpio,value,count", "button click", false},
+    {3, "btn_l", 2, "gpio,value", "button long press", false},
+    {4, "btn_r", 2, "gpio,value", "button hold repeat", false},
+    {6, "time", 2, "hours,minutes", "uptime clock", false},
+    {10, "udp", 3, "peer,type,size", "UDP packet", false},
+    {30, "remote", 0, "", "remote event from peer", true},
 };
 
 static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
     {1, "fade", 3, 3, vuesp::bytecode::VALUE_INT, "PWM fade"},
     {2, "udp", 2, 2, vuesp::bytecode::VALUE_INT, "send UDP data"},
+    {3, "subscribe", 2, 3, vuesp::bytecode::VALUE_INT, "subscribe to peer event"},
+    {4, "unsubscribe", 1, 2, vuesp::bytecode::VALUE_INT, "unsubscribe from peer event"},
     {8, "udpData", 1, 1, vuesp::bytecode::VALUE_ANY, "read UDP payload"},
     {14, "ds", 1, 1, vuesp::bytecode::VALUE_FLOAT, "Dallas temperature"},
     {15, "dsCount", 0, 0, vuesp::bytecode::VALUE_UINT, "Dallas sensor count"},
-    {23, "i2cScan", 0, 0, vuesp::bytecode::VALUE_ARRAY, "scan I2C bus addresses"},
-    {24, "i2cRead", 2, 3, vuesp::bytecode::VALUE_ARRAY, "read I2C bytes or register"},
-    {25, "i2cWrite", 2, 3, vuesp::bytecode::VALUE_INT, "write I2C bytes or register"},
 };
 
 static const uint8_t kScriptEventCount =

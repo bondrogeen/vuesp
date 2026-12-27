@@ -7,12 +7,10 @@
 #include "./ConfigFormat.h"
 
 #define CONFIG_STORE_PATH "/tmp/config.bin"
-#define CONFIG_LEGACY_DEVICE_PATH "/tmp/device.io"
-#define CONFIG_LEGACY_GPIO_PATH "/tmp/gpio.bin"
 
 #define CONFIG_STORE_FORMAT_VERSION 1
 #define CONFIG_DEVICE_VERSION 1
-#define CONFIG_PORTS_VERSION 3
+#define CONFIG_PORTS_VERSION 5
 #define CONFIG_MODBUS_VERSION 6
 #define CONFIG_SERIAL_VERSION 2
 #define CONFIG_I2C_VERSION 1

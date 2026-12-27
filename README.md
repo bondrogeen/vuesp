@@ -322,7 +322,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 - 8-байтный broadcast announce `0x07`: ID устройства, тип устройства и HTTP-порт.
 
 **ScriptRunner**
-- События объявляются только стрелочными функциями с именованными параметрами; удалён legacy-вид `$e0`/`on(name){}`.
+- События объявляются только стрелочными функциями с именованными параметрами; удалён старый вид `$e0`/`on(name){}`.
 
 ### 7.0.0 (2026-12-23)
 
@@ -341,11 +341,11 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 - Новый модуль `features.i2c` и описатель `config/modules/i2c.yaml`: шина I2C, страница `/device/i2c/`, протокол `I2c` (`KEY_I2C`), локали `i2c`.
 - Сканирование и обмен: адреса `0x08…0x77`, до 32 байт за передачу, чтение/запись с регистром и без; функции ScriptRunner `i2cScan()`, `i2cRead(address, register?, count?)`, `i2cWrite(address, register?, value|array)`.
 - Поддержка ESP8266 (программная шина) и ESP32/ESP32-C3/ESP32-S3; допустимые частоты 100/400/1000 кГц (по умолчанию 400), пины SDA/SCL назначаются в разделе GPIO, частота — на странице I2C (хранится в `ConfigStore` ключ `i2c`, `CONFIG_I2C_VERSION=1`, применяется сразу через `i2cBusSetClock`).
-- Протокол `I2c` — 124 байта (`frequencyKhz` в конце), команды `CMD.GET`/`CMD.SET` для частоты и `SCAN`/`READ`/`WRITE`; старые значения частоты из `PortsBlob` мигрируют в `i2c`.
+- Протокол `I2c` — 124 байта (`frequencyKhz` в конце), команды `CMD.GET`/`CMD.SET` для частоты и `SCAN`/`READ`/`WRITE`; частота хранится только в ключе `i2c` (`CONFIG_I2C_VERSION=1`), `PortsBlob` её не хранит и старое значение оттуда не читается.
 
 **Карта пинов и служебные интерфейсы**
 - Декларативные карты пинов плат `config/boards/*.yaml` (UART, I2C, ADC/PWM/OneWire, занятые/зарезервированные GPIO) и генератор `scripts/generators/board-pins.mjs`: `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts`, `github/docs/boards/pins.md`.
-- Новые поля `Port`: `role`, `channel`, `owner` (`Port` — 23 байта, без частоты I2C); `PortsBlob` без частоты I2C (`CONFIG_PORTS_VERSION` 3, миграция v1/v2: частота переносится в `i2c`, старые владельцы `serial`/`modbus` — в общий UART-канал). `owner`: `0` обычный GPIO/общий UART-канал, `3` usb_bridge, `4` i2c.
+- Новые поля `Port`: `role`, `channel`, `owner`, а `empty` переименовано в `debounce` (`Port` — 23 байта, без частоты I2C); `PortsBlob` в `ConfigStore` хранит только сохраняемые поля `PortConfig` (`gpio`, `value`, `mode`, `interrupt`, `list`, `disabled`, `isButton`, `debounce`, `role`, `channel`, `owner`), без runtime-полей (`command`, `isPressed`, `count`, `valueOld`, `pressStart`), `CONFIG_PORTS_VERSION=5`. `debounce`: `1` — антидребезг включён, `0` — выключен (по умолчанию `1`); настраивается в GPIO для input с interrupt `CHANGE`; при `debounce = 0` изменение обрабатывается на первом проходе основного цикла после прерывания, при `1` — выборка изменения подтверждается через 20 мс. Старые таблицы портов не читаются: при отсутствующей, старой (включая версию 4) или несовместимой версии берутся дефолтные service pins платы. `owner`: `0` free, `3` usb_bridge, `4` i2c; владельцев `serial`/`modbus` нет — клиент UART (serial/modbus) это runtime-понятие и в порте не хранится.
 - В разделе GPIO назначаются пины I2C (SDA/SCL) и общие UART-каналы (контроллер UART1/UART2 + RX/TX + опциональный DE): ESP32 — UART1/UART2, ESP8266 — только UART1 TX, ESP32-C3 — без UART2; изменения применяются после сохранения и перезагрузки.
 - Serial выбирает UART-канал на своей странице (`channel`, `SerialPort` — 281 байт, `CONFIG_SERIAL_VERSION=2`, RX/TX read-only, DE из канала); Modbus выбирает канал, не занятый Serial (`Modbus.channel`, `CONFIG_MODBUS_VERSION=6`, `txPin`/`rxPin`/`dePin` синхронизируются из канала); два модуля не могут использовать один канал.
 - Пины USB-моста (`usb.uartBridge`) закреплены с `owner=3` и нативный USB OTG ESP32-S3 (GPIO19/20) заняты и недоступны для назначения (read-only/зарезервированы).

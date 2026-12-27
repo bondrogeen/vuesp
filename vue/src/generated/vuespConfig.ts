@@ -7,14 +7,14 @@ export const VUESP_CONFIG = {
     "name": "vuesp.",
     "board": "esp8266",
     "buildProfile": "standard",
-    "firmwareVersion": "7.0.1",
+    "firmwareVersion": "7.1.0",
     "deviceName": "vuesp.device"
   },
   "features": {
     "dashboard": true,
     "discovery": true,
     "ethernet": false,
-    "i2c": true,
+    "i2c": false,
     "modbus": false,
     "script": true,
     "serial": false,
@@ -152,6 +152,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button edge",
         "requires": null
       },
@@ -164,6 +165,7 @@ export const VUESP_CONFIG = {
           "count"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "button click",
         "requires": null
       },
@@ -175,6 +177,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button long press",
         "requires": null
       },
@@ -186,6 +189,7 @@ export const VUESP_CONFIG = {
           "value"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "button hold repeat",
         "requires": null
       },
@@ -197,6 +201,7 @@ export const VUESP_CONFIG = {
           "minutes"
         ],
         "params": 2,
+        "dynamicArgs": false,
         "description": "uptime clock",
         "requires": null
       },
@@ -209,7 +214,17 @@ export const VUESP_CONFIG = {
           "size"
         ],
         "params": 3,
+        "dynamicArgs": false,
         "description": "UDP packet",
+        "requires": null
+      },
+      {
+        "id": 30,
+        "name": "remote",
+        "args": [],
+        "params": 0,
+        "dynamicArgs": true,
+        "description": "remote event from peer",
         "requires": null
       }
     ],
@@ -230,6 +245,24 @@ export const VUESP_CONFIG = {
         "maxArgs": 2,
         "ret": "int",
         "description": "send UDP data",
+        "requires": null
+      },
+      {
+        "id": 3,
+        "name": "subscribe",
+        "minArgs": 2,
+        "maxArgs": 3,
+        "ret": "int",
+        "description": "subscribe to peer event",
+        "requires": null
+      },
+      {
+        "id": 4,
+        "name": "unsubscribe",
+        "minArgs": 1,
+        "maxArgs": 2,
+        "ret": "int",
+        "description": "unsubscribe from peer event",
         "requires": null
       },
       {
@@ -257,33 +290,6 @@ export const VUESP_CONFIG = {
         "maxArgs": 0,
         "ret": "uint",
         "description": "Dallas sensor count",
-        "requires": null
-      },
-      {
-        "id": 23,
-        "name": "i2cScan",
-        "minArgs": 0,
-        "maxArgs": 0,
-        "ret": "array",
-        "description": "scan I2C bus addresses",
-        "requires": null
-      },
-      {
-        "id": 24,
-        "name": "i2cRead",
-        "minArgs": 2,
-        "maxArgs": 3,
-        "ret": "array",
-        "description": "read I2C bytes or register",
-        "requires": null
-      },
-      {
-        "id": 25,
-        "name": "i2cWrite",
-        "minArgs": 2,
-        "maxArgs": 3,
-        "ret": "int",
-        "description": "write I2C bytes or register",
         "requires": null
       }
     ]
@@ -340,11 +346,6 @@ export const VUESP_CONFIG = {
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
-      },
-      {
-        "name": "I2C",
-        "icon": "socket",
-        "path": "/device/i2c/"
       }
     ]
   }

@@ -6,7 +6,7 @@
 
 | Файл | Вход | Выход |
 |---|---|---|
-| `config.mjs` | `vuesp.config.yaml` | `src/generated/vuespConfig.h`, `src/generated/scriptManifest.h`, веб-конфиг, меню, локали |
+| `config.mjs` | `vuesp.config.yaml` | `src/generated/vuespConfig.h`, `src/generated/scriptManifest.h`, `src/generated/scriptEventsText.h`, веб-конфиг, меню, локали |
 | `board-pins.mjs` | `config/boards/*.yaml` | `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts`, `github/docs/boards/pins.md` |
 | `script-manifest.mjs` + `script_manifest_gen.cpp` | `src/generated/scriptManifest.h` | `vue/src/generated/scriptManifest.ts` |
 | `data-schema.mjs` + `data_schema_gen.cpp` | `src/data/DataSchema.h` | `vue/src/generated/scriptData.ts` |

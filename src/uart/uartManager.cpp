@@ -7,7 +7,7 @@
 namespace {
 
 bool channelStarted[3] = {false, false, false};
-uint8_t channelOwner[3] = {0, 0, 0};
+uint8_t channelClient[3] = {0, 0, 0};
 
 #if defined(ESP8266)
 HardwareSerial* serialForChannel(uint8_t channel) {
@@ -29,21 +29,20 @@ HardwareSerial* serialForChannel(uint8_t) { return nullptr; }
 HardwareSerial* activeSerial(const UartChannelHandle& handle) {
   if (!handle.valid || handle.channel == 0 || handle.channel >= 3) return nullptr;
   if (!channelStarted[handle.channel]) return nullptr;
-  if (channelOwner[handle.channel] != handle.owner) return nullptr;
+  if (channelClient[handle.channel] != handle.client) return nullptr;
   return serialForChannel(handle.channel);
 }
 
 }  // namespace
 
-bool uartManagerFindChannel(uint8_t channel, uint8_t owner, UartChannelHandle& handle) {
+bool uartManagerFindChannel(uint8_t channel, uint8_t client, UartChannelHandle& handle) {
   handle.valid = false;
-  handle.owner = owner;
+  handle.client = client;
   handle.channel = 0;
   handle.rxPin = -1;
   handle.txPin = -1;
   handle.dePin = -1;
-  if (owner == PORT_OWNER_FREE || owner == PORT_OWNER_I2C ||
-      owner == PORT_OWNER_USB_BRIDGE) {
+  if (client != UART_CLIENT_SERIAL && client != UART_CLIENT_MODBUS) {
     return false;
   }
 
@@ -55,7 +54,7 @@ bool uartManagerFindChannel(uint8_t channel, uint8_t owner, UartChannelHandle& h
     return false;
   }
   handle.valid = true;
-  handle.owner = owner;
+  handle.client = client;
   handle.channel = channel;
   handle.rxPin = rxPin;
   handle.txPin = txPin;
@@ -70,10 +69,10 @@ bool uartManagerStart(const UartChannelHandle& handle, uint32_t baud, uint32_t c
   if (!serial) return false;
 
   if (channelStarted[handle.channel]) {
-    if (channelOwner[handle.channel] != handle.owner) return false;
+    if (channelClient[handle.channel] != handle.client) return false;
     serial->end();
     channelStarted[handle.channel] = false;
-    channelOwner[handle.channel] = 0;
+    channelClient[handle.channel] = 0;
   }
 
   if (handle.dePin >= 0) {
@@ -90,20 +89,20 @@ bool uartManagerStart(const UartChannelHandle& handle, uint32_t baud, uint32_t c
   serial->begin(baud, config, handle.rxPin, handle.txPin);
 #endif
   channelStarted[handle.channel] = true;
-  channelOwner[handle.channel] = handle.owner;
+  channelClient[handle.channel] = handle.client;
   return true;
 }
 
 void uartManagerStop(const UartChannelHandle& handle) {
   if (!handle.valid) return;
   if (handle.channel == 0 || handle.channel >= 3) return;
-  if (!channelStarted[handle.channel] || channelOwner[handle.channel] != handle.owner) {
+  if (!channelStarted[handle.channel] || channelClient[handle.channel] != handle.client) {
     return;
   }
   HardwareSerial* serial = serialForChannel(handle.channel);
   if (serial) serial->end();
   channelStarted[handle.channel] = false;
-  channelOwner[handle.channel] = 0;
+  channelClient[handle.channel] = 0;
   if (handle.dePin >= 0) {
     pinMode((uint8_t)handle.dePin, OUTPUT);
     digitalWrite((uint8_t)handle.dePin, LOW);

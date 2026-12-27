@@ -8,6 +8,7 @@
 // Outputs:
 //   src/generated/vuespConfig.h
 //   src/generated/scriptManifest.h
+//   src/generated/scriptEventsText.h
 //   vue/src/generated/vuespConfig.ts
 //   vue/src/generated/modules.ts
 //   vue/json/menu.json
@@ -21,6 +22,8 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { formatPublishedEventLines, sliceEventPages } from './events-text.mjs';
 
 const requireFromWeb = createRequire(new URL('../../vue/package.json', import.meta.url));
 let YAML;
@@ -653,6 +656,10 @@ const events = rawEvents.map((event, index) => {
   if (args.length > maxEventParams) {
     fail(`${label}.args: ${args.length} arguments exceed maxEventParams=${maxEventParams}`);
   }
+  const dynamicArgs = boolean(event.dynamicArgs, false, `${label}.dynamicArgs`);
+  if (dynamicArgs && args.length > 0) {
+    fail(`${label}: dynamicArgs cannot be combined with args`);
+  }
   if (event.requires !== undefined && !EVENT_REQUIRES.includes(event.requires)) {
     fail(`${label}.requires: expected one of ${EVENT_REQUIRES.join(', ')}`);
   }
@@ -661,12 +668,20 @@ const events = rawEvents.map((event, index) => {
     name,
     args,
     params: args.length,
+    dynamicArgs,
     description: optionalString(event.description, '', `${label}.description`),
     requires: event.requires ?? null,
   };
 }).filter(Boolean);
 unique(events, 'id', 'script.events');
 unique(events, 'name', 'script.events');
+
+let eventsTextPages = [];
+try {
+  eventsTextPages = sliceEventPages(formatPublishedEventLines(events));
+} catch (error) {
+  fail(`script.events: ${error.message}`);
+}
 
 const rawFunctions = [...(Array.isArray(rawScript.functions) ? rawScript.functions : []), ...moduleFunctions];
 const functions = rawFunctions.map((fn, index) => {
@@ -1085,7 +1100,7 @@ const renderScriptManifest = () => {
   for (const event of events) {
     if (event.requires === 'modbus') lines.push('#if VUESP_MODBUS');
     lines.push(
-      `    {${event.id}, ${cString(event.name)}, ${event.params}, ${cString(event.args.join(','))}, ${cString(event.description)}},`,
+      `    {${event.id}, ${cString(event.name)}, ${event.params}, ${cString(event.args.join(','))}, ${cString(event.description)}, ${event.dynamicArgs ? 'true' : 'false'}},`,
     );
     if (event.requires === 'modbus') lines.push('#endif');
   }
@@ -1117,6 +1132,33 @@ const renderScriptManifest = () => {
   lines.push('');
   lines.push('#endif');
   lines.push('');
+  return lines.join('\n');
+};
+
+const renderScriptEventsText = () => {
+  const lines = [
+    '#ifndef VUESP_SCRIPT_EVENTS_TEXT_H',
+    '#define VUESP_SCRIPT_EVENTS_TEXT_H',
+    '',
+    '#include <stdint.h>',
+    '',
+    '// AUTO-GENERATED from vuesp.config.yaml — do not edit by hand.',
+    '// Run: node scripts/generators/config.mjs',
+    '',
+  ];
+  if (eventsTextPages.length === 0) {
+    lines.push('static const char* const kScriptEventsPages[] = {""};');
+    lines.push('static const uint8_t kScriptEventsPageCount = 0;');
+  } else {
+    lines.push('static const char* const kScriptEventsPages[] = {');
+    for (const page of eventsTextPages) {
+      lines.push(`    ${cString(page)},`);
+    }
+    lines.push('};');
+    lines.push('static const uint8_t kScriptEventsPageCount =');
+    lines.push('    (uint8_t)(sizeof(kScriptEventsPages) / sizeof(kScriptEventsPages[0]));');
+  }
+  lines.push('', '#endif', '');
   return lines.join('\n');
 };
 
@@ -1608,6 +1650,7 @@ const renderSchema = () => {
                 id: { type: 'integer', minimum: 1, maximum: 255 },
                 name: { type: 'string' },
                 args: { type: 'array', items: { type: 'string' } },
+                dynamicArgs: { type: 'boolean', default: false },
                 description: { type: 'string' },
                 requires: { enum: EVENT_REQUIRES },
               },
@@ -1725,6 +1768,7 @@ const resolved = {
 
 writeOrCheck('src/generated/vuespConfig.h', renderConfigHeader());
 writeOrCheck('src/generated/scriptManifest.h', renderScriptManifest());
+writeOrCheck('src/generated/scriptEventsText.h', renderScriptEventsText());
 writeOrCheck('vue/src/generated/vuespConfig.ts', renderTsConfig());
 writeOrCheck('vue/src/generated/modules.ts', renderModulesTs());
 writeOrCheck('vue/src/generated/servicePages.ts', renderServicePages());
@@ -1763,7 +1807,7 @@ if (check) {
   }
   console.log('[config] up to date');
 } else {
-  console.log('[config] generated vuespConfig.h, scriptManifest.h, web config, pages, locales and menu');
+  console.log('[config] generated vuespConfig.h, scriptManifest.h, scriptEventsText.h, web config, pages, locales and menu');
 }
 
 if (process.argv.includes('--preview')) {
