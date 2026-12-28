@@ -191,19 +191,19 @@ static void testScriptListOverflow() {
 }
 
 static void testScriptListMaxEntries() {
-  ScriptListEntry entries[kPackMaxEntries];
-  for (uint8_t i = 0; i < kPackMaxEntries; i++) {
-    memset(entries[i].name, 'a' + (i % 26), kPackNameLen);
-    entries[i].name[kPackNameLen] = '\0';
+  ScriptListEntry entries[kMaxSavedScripts];
+  for (uint8_t i = 0; i < kMaxSavedScripts; i++) {
+    memset(entries[i].name, 'a' + (i % 26), kMaxScriptNameLen - 1);
+    entries[i].name[kMaxScriptNameLen - 1] = '\0';
     entries[i].state = 255;
   }
   char buf[kListJsonBytes];
   const size_t len =
-      formatScriptList(buf, sizeof(buf), entries, kPackMaxEntries);
-  // 2 brackets + kPackMaxEntries entries of 39 bytes + kPackMaxEntries - 1
+      formatScriptList(buf, sizeof(buf), entries, kMaxSavedScripts);
+  // 2 brackets + kMaxSavedScripts entries of 38 bytes + kMaxSavedScripts - 1
   // separators.
   const size_t expected =
-      2 + (size_t)kPackMaxEntries * 39 + (size_t)kPackMaxEntries - 1;
+      2 + (size_t)kMaxSavedScripts * 38 + (size_t)kMaxSavedScripts - 1;
   expect(len == expected, "list max entries length");
   expect(len < kListJsonBytes, "list max entries has room for NUL");
   expect(buf[0] == '[' && buf[len - 1] == ']', "list max entries brackets");

@@ -51,9 +51,11 @@ private:
 #define PORT_TYPE_PWM 1
 
 extern uint32_t stub_millis;
+extern uint32_t stub_micros_offset;
+extern uint32_t stub_free_heap;
 
 inline uint32_t millis() { return stub_millis; }
-inline uint32_t micros() { return stub_millis * 1000; }
+inline uint32_t micros() { return stub_millis * 1000 + stub_micros_offset; }
 inline void delay(uint32_t ms) { stub_millis += ms; }
 
 inline long random(long max) { return rand() % max; }
@@ -81,5 +83,12 @@ public:
 };
 
 extern StubSerial Serial;
+
+class StubEsp {
+public:
+    uint32_t getFreeHeap() const { return stub_free_heap; }
+};
+
+extern StubEsp ESP;
 
 #endif

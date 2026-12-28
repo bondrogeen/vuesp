@@ -56,10 +56,6 @@ uint16_t currentFrequencyKhz() {
                                                      : I2C_FREQUENCY_KHZ_DEFAULT;
 }
 
-void saveI2cConfig() {
-  configStore.write("i2c", &i2cConfig, sizeof(i2cConfig), CONFIG_I2C_VERSION);
-}
-
 uint8_t mapStatus(TI2cStatus status) {
   switch (status) {
     case TI2cStatus::Ok:
@@ -102,9 +98,13 @@ void handleRequest(const I2c& req, I2c& response) {
       response.length = 0;
       return;
     }
-    loadI2cConfig();
-    i2cConfig.frequencyKhz = req.frequencyKhz;
-    saveI2cConfig();
+    const I2cConfig next = {req.frequencyKhz};
+    if (configStore.write("i2c", &next, sizeof(next), CONFIG_I2C_VERSION) != TConfigStatus::Ok) {
+      response.status = kI2cStatusIo;
+      response.length = 0;
+      return;
+    }
+    i2cConfig = next;
     if (i2cBusReady()) {
       i2cBusSetClock((uint32_t)i2cConfig.frequencyKhz * 1000UL);
     }

@@ -33,6 +33,7 @@
 #include "./setup/serialSetup.h"
 #include "./tasks/tasks.h"
 #include "./utils/log.h"
+#include "./utils/uptime.h"
 #if VUESP_USB
 #include "./usb/usb.h"
 #endif
@@ -170,9 +171,9 @@ void loop() {
     }
   }
 
-  if (now - lastTimeMain > 1000) {
-    lastTimeMain = now;
-    infoFS.uptime++;
+  const uint32_t steps = elapsedSeconds(now, lastTimeMain);
+  if (steps) {
+    infoFS.uptime += steps;
 #if VUESP_SCRIPT
     if (isSetup) {
       const uint32_t seconds = (uint32_t)infoFS.uptime;

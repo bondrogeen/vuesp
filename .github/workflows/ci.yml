@@ -73,7 +73,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: web-dist
-          path: data/www
+          path: |
+            data/www
+            data/scripts
           retention-days: 1
 
   backend:
@@ -129,7 +131,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: web-dist
-          path: data/www
+          path: data
 
       - name: List data folder
         run: ls -la data/www/

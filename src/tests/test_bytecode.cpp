@@ -243,6 +243,7 @@ static uint32_t g_date;
 static char g_log[256];
 static bool g_hasFade;
 static int32_t g_fadeArgs[3];
+static uint32_t g_fadeAdvanceUs;
 
 static void resetVmState() {
   memset(g_ports, 0, sizeof(g_ports));
@@ -250,7 +251,9 @@ static void resetVmState() {
   memset(g_log, 0, sizeof(g_log));
   memset(g_fadeArgs, 0, sizeof(g_fadeArgs));
   g_hasFade = false;
+  g_fadeAdvanceUs = 0;
   stub_millis = 0;
+  stub_micros_offset = 0;
 }
 
 static bool testPortProvider(uint8_t gpio, uint8_t action, uint16_t& value) {
@@ -283,6 +286,7 @@ static void testLogProvider(const char* message) {
 
 static bool testFadeHandler(uint8_t count, const Value* params, Value& result, void*) {
   g_hasFade = true;
+  stub_micros_offset += g_fadeAdvanceUs;
   for (uint8_t i = 0; i < 3; i++) {
     g_fadeArgs[i] = i < count ? (int32_t)params[i].uintVal : 0;
   }
@@ -416,6 +420,42 @@ static void testVmExternal() {
   expect(g_fadeArgs[0] == 2, "fade arg 0");
   expect(g_fadeArgs[1] == 255, "fade arg 1");
   expect(g_fadeArgs[2] == 1000, "fade arg 2");
+}
+
+// A 65 600 us external call must exhaust both the per-context and the update
+// budget: 65 600 truncated to uint16_t is 64, which wrongly fits a 300 us
+// budget. The deferred instruction and the next context run on the next
+// update() — including when micros() wraps during the call.
+static void checkBudgetLongCall(uint32_t startOffsetUs) {
+  BytecodeVM vm;
+  setupVm(vm);
+  resetVmState();
+  stub_micros_offset = startOffsetUs;
+
+  const fixtures::Vector* external = findFixture("external");
+  const fixtures::Vector* simple = findFixture("simple");
+  expect(external && simple, "budget fixtures found");
+  if (!external || !simple) return;
+  expect(vm.loadScript(1, external->data, external->size), "external loads");
+  expect(vm.loadScript(2, simple->data, simple->size), "simple loads");
+  vm.runScript(1);
+  vm.runScript(2);
+
+  g_fadeAdvanceUs = 65600;
+  vm.update(stub_millis);
+  expect(g_hasFade, "fade ran in first update");
+  expect(vm.getUintVar(1, 0) == 0, "instruction after fade deferred");
+  expect(vm.getUintVar(2, 0) == 0, "second context deferred");
+
+  vm.update(stub_millis);
+  expect(vm.getUintVar(1, 0) == 7, "first context finishes on next update");
+  expect(vm.getUintVar(2, 0) == 5, "second context finishes on next update");
+}
+
+static void testVmBudgetLongCall() {
+  checkBudgetLongCall(0);
+  checkBudgetLongCall(0xFFFFFF00UL);  // micros() wraps during the long call
+  stub_micros_offset = 0;
 }
 
 static void testVmLog() {
@@ -1094,6 +1134,7 @@ int main() {
   testVmRemoteEvents();
   testVmRemoteFixture();
   testVmStopAll();
+  testVmBudgetLongCall();
 
   if (failures == 0) {
     printf("All bytecode tests passed\n");

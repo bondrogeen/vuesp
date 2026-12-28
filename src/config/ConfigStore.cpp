@@ -202,22 +202,20 @@ TConfigStatus ConfigStore::write(const char* key, const void* data, size_t size,
   if (size > 0 && !data) return TConfigStatus::Invalid;
 
   Pending* pending = findPending(key);
+  const bool tail = pending && !pending->remove && pending->offset + pending->size == _arenaUsed;
+  const bool reuse = tail || (pending && !pending->remove && size <= pending->size);
+  const uint16_t offset = reuse ? pending->offset : _arenaUsed;
+  if (size > (size_t)(CONFIG_STORE_ARENA_SIZE - offset)) return TConfigStatus::NoSpace;
   if (!pending) {
     if (_pendingCount >= CONFIG_STORE_MAX_PENDING) return TConfigStatus::NoSpace;
     pending = &_pending[_pendingCount++];
     memset(pending, 0, sizeof(*pending));
     strncpy(pending->key, key, kStoreRecordKeyLen - 1);
   }
-
-  if (size > (size_t)(CONFIG_STORE_ARENA_SIZE - _arenaUsed)) {
-    return TConfigStatus::NoSpace;
-  }
-
-  const uint16_t offset = _arenaUsed;
   if (size > 0) memcpy(_arena + offset, data, size);
-  _arenaUsed += (uint16_t)size;
+  if (!reuse || tail) _arenaUsed = (uint16_t)(offset + size);
 
-  pending->offset = offset;
+  pending->offset = size ? offset : 0;
   pending->size = (uint16_t)size;
   pending->version = version;
   pending->remove = false;
@@ -308,17 +306,17 @@ TConfigStatus ConfigStore::flush() {
   }
 
   File oldFile;
-  bool oldValid = _fileValid;
+  const bool oldValid = _fileValid;
   if (oldValid) {
     oldFile = LittleFS.open(_path, "r");
-    if (!oldFile) oldValid = false;
+    if (!oldFile) return TConfigStatus::IoError;
   }
 
   uint16_t oldCount = 0;
   uint32_t oldPayload = 0;
   if (oldValid && !readHeader(oldFile, &oldCount, &oldPayload)) {
     oldFile.close();
-    oldValid = false;
+    return TConfigStatus::Corrupt;
   }
 
   LittleFS.remove(_tmpPath);

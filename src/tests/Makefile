@@ -12,9 +12,13 @@ BYTECODE_SOURCES := \
 	../runner/bytecode/OpMath.cpp \
 	../runner/bytecode/BytecodeVM.cpp
 
-PACK_SOURCES := \
-	../runner/bytecode/BytecodeFormat.cpp \
-	../runner/bytecode/BytecodePack.cpp
+SCRIPT_FILES_SOURCES := \
+	../runner/bytecode/ScriptFiles.cpp \
+	../runner/bytecode/BytecodeService.cpp \
+	../runner/bytecode/BytecodeJson.cpp \
+	../data/DataRegistry.cpp \
+	$(BYTECODE_SOURCES) \
+	../discovery/RemoteEvents.cpp
 
 DATA_SOURCES := ../data/DataRegistry.cpp
 
@@ -36,13 +40,15 @@ REMOTE_EVENTS_SOURCES := $(DISCOVERY_SOURCES)
 
 BUILD := $(CXX) $(CXXFLAGS) $(INCLUDES)
 
-all: test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins test_gpio_debounce test_discovery test_text_rpc test_remote_events
+CONFIG_STORE_SOURCES := ../config/ConfigStore.cpp ../config/ConfigFormat.cpp
+
+all: test_bytecode test_script_files test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_timing
 
 test_bytecode: test_bytecode.cpp arduino_stub.cpp arduino_stub.h $(BYTECODE_SOURCES) ../discovery/RemoteEvents.cpp
 	$(BUILD) -o $@ test_bytecode.cpp arduino_stub.cpp $(BYTECODE_SOURCES) ../discovery/RemoteEvents.cpp
 
-test_bytecode_pack: test_bytecode_pack.cpp $(PACK_SOURCES)
-	$(BUILD) -o $@ test_bytecode_pack.cpp $(PACK_SOURCES)
+test_script_files: test_script_files.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h stubs/LittleFS.h $(SCRIPT_FILES_SOURCES)
+	$(BUILD) -Istubs -o $@ test_script_files.cpp arduino_stub.cpp $(SCRIPT_FILES_SOURCES)
 
 test_data: test_data.cpp $(DATA_SOURCES)
 	$(BUILD) -o $@ test_data.cpp $(DATA_SOURCES)
@@ -74,9 +80,15 @@ test_text_rpc: test_text_rpc.cpp arduino_stub.cpp arduino_stub.h $(TEXT_RPC_SOUR
 test_remote_events: test_remote_events.cpp arduino_stub.cpp arduino_stub.h $(REMOTE_EVENTS_SOURCES)
 	$(BUILD) -o $@ test_remote_events.cpp arduino_stub.cpp $(REMOTE_EVENTS_SOURCES)
 
+test_config_store: test_config_store.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h stubs/LittleFS.h $(CONFIG_STORE_SOURCES)
+	$(BUILD) -Istubs -o $@ test_config_store.cpp arduino_stub.cpp $(CONFIG_STORE_SOURCES)
+
+test_timing: test_timing.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h ../utils/uptime.h ../diag/diag.h ../const/protocol.h
+	$(BUILD) -Istubs -DVUESP_SCRIPT=0 -DVUESP_DISCOVERY=0 -o $@ test_timing.cpp arduino_stub.cpp ../diag/diag.cpp
+
 run: all
 	./test_bytecode
-	./test_bytecode_pack
+	./test_script_files
 	./test_data
 	./test_bytecode_json
 	./test_modbus
@@ -87,8 +99,10 @@ run: all
 	./test_discovery
 	./test_text_rpc
 	./test_remote_events
+	./test_config_store
+	./test_timing
 
 clean:
-	rm -f test_bytecode test_bytecode_pack test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format test_gpio_debounce test_discovery test_text_rpc test_remote_events
+	rm -f test_bytecode test_script_files test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_timing
 
 .PHONY: all run clean

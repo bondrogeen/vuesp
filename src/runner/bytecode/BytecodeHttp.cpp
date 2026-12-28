@@ -8,8 +8,8 @@
 
 #include "../../const/protocol.h"
 #include "../../webserver/webserver.h"
-#include "./BytecodePack.h"
 #include "./BytecodeService.h"
+#include "./ScriptFiles.h"
 #include "./ScriptProtocol.h"
 
 using namespace vuesp::bytecode;
@@ -17,37 +17,27 @@ using namespace vuesp::bytecode;
 namespace {
 
 static const char kUploadTmp[] = "/tmp/upload.vbc";
-static const char kDownloadTmp[] = "/tmp/download.vbc";
 static File g_uploadFile;
 static bool g_uploadOpen = false;
 static uint32_t g_uploadLen = 0;
 static bool g_uploadFailed = false;
 static bool g_uploadHandedOff = false;
 static uint32_t g_uploadSeq = 0;
-static bool g_downloadBusy = false;
 
-static bool bytecodeNameFromRequest(AsyncWebServerRequest* request, String& name) {
+static bool bytecodeNameFromRequest(AsyncWebServerRequest* request,
+                                  char name[kMaxScriptNameLen]) {
   const AsyncWebParameter* param = request->getParam("name");
   if (!param) return false;
   const String& value = param->value();
-  if (value.length() == 0 || value.length() >= kPackNameLen) return false;
-  name = value;
+  if (!normalizeScriptName(value.c_str(), name)) return false;
+  // A NUL inside the parameter would truncate the name silently.
+  if (strlen(name) != value.length()) return false;
   return true;
 }
 
 static uint16_t bytecodeRequestId(AsyncWebServerRequest* request) {
   const AsyncWebParameter* param = request->getParam("request");
   return param ? (uint16_t)param->value().toInt() : 0;
-}
-
-static bool readFull(File& file, uint8_t* buffer, uint16_t len) {
-  uint16_t offset = 0;
-  while (offset < len) {
-    const size_t read = file.read(buffer + offset, len - offset);
-    if (read == 0) return false;
-    offset = (uint16_t)(offset + read);
-  }
-  return true;
 }
 
 static void onBytecodeBody(AsyncWebServerRequest* request, uint8_t* data,
@@ -105,7 +95,7 @@ static void onBytecodePost(AsyncWebServerRequest* request) {
     g_uploadOpen = false;
   }
 
-  String name;
+  char name[kMaxScriptNameLen];
   if (!bytecodeNameFromRequest(request, name)) {
     LittleFS.remove(kUploadTmp);
     request->send(400, RES_TYPE_JSON, status(0));
@@ -125,7 +115,7 @@ static void onBytecodePost(AsyncWebServerRequest* request) {
   const AsyncWebParameter* run = request->getParam("run");
   const uint8_t flags = (run && run->value() == "1") ? SCRIPT_FLAG_RUN : 0;
   const uint16_t requestId = bytecodeRequestId(request);
-  if (!scriptProtocol.queueSave(name.c_str(), requestId, flags)) {
+  if (!scriptProtocol.queueSave(name, requestId, flags)) {
     LittleFS.remove(kUploadTmp);
     request->send(409, RES_TYPE_JSON, status(0));
     return;
@@ -139,99 +129,19 @@ static void onBytecodePost(AsyncWebServerRequest* request) {
 }
 
 static void onBytecodeGet(AsyncWebServerRequest* request) {
-  String name;
+  char name[kMaxScriptNameLen];
   if (!bytecodeNameFromRequest(request, name)) {
     request->send(400, RES_TYPE_JSON, status(0));
     return;
   }
-  if (g_downloadBusy) {
-    request->send(409, RES_TYPE_JSON, status(0));
-    return;
-  }
 
-  File pack = LittleFS.open("/www/scripts.bc", "r");
-  if (!pack) {
+  char path[kScriptPathSize];
+  scriptPath(name, path);
+  if (!LittleFS.exists(path)) {
     request->send(404, RES_TYPE_JSON, status(0));
     return;
   }
-
-  uint8_t header[kPackHeaderSize];
-  if (!readFull(pack, header, sizeof(header))) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-  const uint16_t tocSize = readU16(header + 8);
-  if (tocSize > (uint16_t)kPackMaxEntries * kPackEntrySize) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-  const uint16_t tocTotal = (uint16_t)(kPackHeaderSize + tocSize);
-  uint8_t toc[kPackHeaderSize + (uint16_t)kPackMaxEntries * kPackEntrySize];
-  if (!pack.seek(0) || !readFull(pack, toc, tocTotal)) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  PackView view;
-  PackError parseError;
-  if (!parsePackToc(toc, tocTotal, (uint32_t)pack.size(), view, parseError)) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  uint16_t index = 0;
-  if (!findPackEntry(view, name.c_str(), index)) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  PackEntry entry;
-  if (!getPackEntry(view, index, entry) || !pack.seek(entry.codeOff)) {
-    pack.close();
-    request->send(404, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  LittleFS.remove(kDownloadTmp);
-  File out = LittleFS.open(kDownloadTmp, "w");
-  if (!out) {
-    pack.close();
-    request->send(500, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  uint8_t buffer[64];
-  uint16_t remaining = entry.codeLen;
-  bool ok = true;
-  while (remaining > 0) {
-    const uint16_t chunk =
-        remaining > sizeof(buffer) ? (uint16_t)sizeof(buffer) : remaining;
-    if (!readFull(pack, buffer, chunk) || out.write(buffer, chunk) != chunk) {
-      ok = false;
-      break;
-    }
-    remaining = (uint16_t)(remaining - chunk);
-  }
-  pack.close();
-  out.close();
-
-  if (!ok) {
-    LittleFS.remove(kDownloadTmp);
-    request->send(500, RES_TYPE_JSON, status(0));
-    return;
-  }
-
-  g_downloadBusy = true;
-  request->onDisconnect([]() {
-    g_downloadBusy = false;
-    LittleFS.remove(kDownloadTmp);
-  });
-  request->send(LittleFS, kDownloadTmp, "application/octet-stream", true);
+  request->send(LittleFS, path, "application/octet-stream", true);
 }
 
 static void onBytecodeCapabilities(AsyncWebServerRequest* request) {

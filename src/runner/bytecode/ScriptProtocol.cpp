@@ -91,7 +91,6 @@ void ScriptProtocol::sendStatus(const Request& request, uint8_t result) {
   status.result = result;
   status.requestId = request.requestId;
   status.state = bytecodeService.scriptState(request.name);
-  status.packError = bytecodeService.packErrorCode();
   status.error = bytecodeService.lastErrorCode();
   status.errorPc = bytecodeService.lastErrorPc();
   strncpy(status.name, request.name, sizeof(status.name) - 1);
@@ -103,7 +102,7 @@ void ScriptProtocol::sendStatus(const Request& request, uint8_t result) {
 }
 
 void ScriptProtocol::sendState(uint8_t id) {
-  char name[vuesp::bytecode::kPackNameLen + 1] = {0};
+  char name[vuesp::bytecode::kMaxScriptNameLen] = {0};
   if (!bytecodeService.scriptName(id, name)) return;
 
   Request request = {};
@@ -118,7 +117,6 @@ void ScriptProtocol::sendBusy(uint32_t clientId, uint16_t requestId) {
   status.key = KEY_SCRIPTSTATUS;
   status.result = SCRIPTRES_BUSY;
   status.requestId = requestId;
-  status.packError = bytecodeService.packErrorCode();
   status.error = bytecodeService.lastErrorCode();
   status.errorPc = bytecodeService.lastErrorPc();
   if (clientId) {
@@ -144,7 +142,7 @@ void ScriptProtocol::process(const Request& request) {
       bytecodeService.stopAll();
       break;
     case SCRIPTACT_REMOVE:
-      if (!bytecodeService.removeScript(request.name)) result = SCRIPTRES_NOT_FOUND;
+      result = bytecodeService.removeScript(request.name);
       break;
     case SCRIPTACT_SAVE:
       result = bytecodeService.saveScriptFromFile(

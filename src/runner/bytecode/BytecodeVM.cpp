@@ -679,10 +679,10 @@ void BytecodeVM::update(uint32_t now) {
     const uint32_t contextStart = micros();
     uint16_t budget = perContextBudget;
     while (budget-- > 0 && ctx.active && !ctx.waiting) {
-      if (perContextUs && (uint16_t)(micros() - contextStart) >= perContextUs) break;
+      if (perContextUs && (uint32_t)(micros() - contextStart) >= perContextUs) break;
       if (!execute(ctx, now)) break;
     }
-    if (updateBudget && (uint16_t)(micros() - updateStart) >= updateBudget) break;
+    if (updateBudget && (uint32_t)(micros() - updateStart) >= updateBudget) break;
   }
   _nextContext = (uint8_t)((_nextContext + 1) % kMaxContexts);
 }
