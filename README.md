@@ -309,6 +309,19 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 7.1.3 (2026-12-28)
+
+**Протокол**
+- Удалённые события `EVENT` (`0x0A`) v2: `kind 0` — целочисленные аргументы, `kind 1` — типизированное значение; общий typed codec/guard. Лимиты значения: text до 31 символа, bytes до 64, numeric — 4 байта. Обратной совместимости с `EVENT` v1 нет.
+- Имя события — ключ данных (lowercase 1–16 символов); доставка unicast только активным подписчикам, lease 30 с с продлением, лимит 10 событий/с на пира.
+
+**ScriptRunner**
+- `emit(name, value)` публикует типизированное значение именованным подписчикам через `subscribe(peer, name, (type, size))`.
+- Единый `getData(type)` вместо `udpData`: читает значение текущего события в `on('udp')` и в удалённых типизированных подписках.
+
+**Тесты и документация**
+- Тесты удалённых событий, `emit`/`getData`, bytecode и UI обновлены; документация ScriptRunner, `DOCS.md` и конфигурация приведены к новому API.
+
 ### 7.1.2 (2026-12-28)
 
 **ScriptRunner**
@@ -554,14 +567,14 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 ### 6.1.0 (2026-11-29)
 
 **Прошивка и скрипты**
-- `udpData(type)` заменил `udpText/udpInt/udpUint/udpFloat/udpByte/udpPeer`.
+- `getData(type)` заменил `udpText/udpInt/udpUint/udpFloat/udpByte/udpPeer`.
 - Добавлены константы `DEF_` и `vue/json/constants.json`.
 - `DataRegistry` перенесён внутрь `BytecodeService`; `device.cpp` больше не содержит `dataProvider`.
 - Добавлено writable-поле `Info.date` и `$info.date`.
 - Удалены `/cmd` и функция `http()`.
 
 **Web UI**
-- Автодополнение `udpData` и констант `DEF_`.
+- Автодополнение `getData` и констант `DEF_`.
 - Декомпилятор подставляет имена констант.
 - Общая страница документации `/vuesp/dev/`, компоненты `VNote` и `VCodeBlock`.
 

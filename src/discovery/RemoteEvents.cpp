@@ -154,6 +154,24 @@ bool remoteEventNameEquals(const char stored[REMOTE_EVENT_NAME_MAX],
          (length == REMOTE_EVENT_NAME_MAX || stored[length] == 0);
 }
 
+bool remoteEventValueValid(uint8_t valueType, const uint8_t* payload,
+                           uint16_t payloadLen) {
+  if (valueType > REMOTE_VALUE_BYTES) return false;
+  if (payloadLen > 0 && !payload) return false;
+  switch (valueType) {
+    case REMOTE_VALUE_TEXT:
+      return payloadLen <= MAX_STRING_LEN - 1;
+    case REMOTE_VALUE_INT:
+    case REMOTE_VALUE_UINT:
+    case REMOTE_VALUE_FLOAT:
+      return payload && payloadLen == 4;
+    case REMOTE_VALUE_BYTES:
+      return payloadLen <= MAX_ARRAY_SIZE;
+    default:
+      return false;
+  }
+}
+
 size_t encodeRemoteSubscribeFrame(uint8_t* out, size_t capacity,
                                   uint32_t sourceId, uint32_t targetId,
                                   uint8_t lease, uint16_t filter,
@@ -211,7 +229,7 @@ size_t encodeRemoteEventFrame(uint8_t* out, size_t capacity, uint32_t sourceId,
   if (!remoteEventNameValid(name, nameLen)) return 0;
   if (count > REMOTE_EVENT_MAX_ARGS) return 0;
   if (count > 0 && !args) return 0;
-  const size_t total = kHeaderSize + 4 + 1 + (size_t)nameLen + 1 +
+  const size_t total = kHeaderSize + 4 + 1 + (size_t)nameLen + 1 + 1 +
                        (size_t)count * sizeof(int32_t);
   if (total > capacity) return 0;
 
@@ -222,10 +240,41 @@ size_t encodeRemoteEventFrame(uint8_t* out, size_t capacity, uint32_t sourceId,
   out[pos++] = nameLen;
   memcpy(out + pos, name, nameLen);
   pos += nameLen;
+  out[pos++] = REMOTE_EVENT_KIND_ARGS;
   out[pos++] = count;
   for (uint8_t i = 0; i < count; i++) {
     writeU32LE(out + pos, (uint32_t)args[i]);
     pos += sizeof(int32_t);
+  }
+  return total;
+}
+
+size_t encodeRemoteEventValueFrame(uint8_t* out, size_t capacity,
+                                   uint32_t sourceId, uint32_t targetId,
+                                   const char* name, uint8_t nameLen,
+                                   uint8_t valueType, const uint8_t* payload,
+                                   uint16_t payloadLen) {
+  if (!out || !isValidDeviceId(sourceId) || !isValidDeviceId(targetId)) {
+    return 0;
+  }
+  if (!remoteEventNameValid(name, nameLen)) return 0;
+  if (!remoteEventValueValid(valueType, payload, payloadLen)) return 0;
+  const size_t total = kHeaderSize + 4 + 1 + (size_t)nameLen + 1 + 1 +
+                       (size_t)payloadLen;
+  if (total > capacity) return 0;
+
+  writeHeader(out, REMOTE_EVENT_PACKET_EVENT, sourceId);
+  size_t pos = kHeaderSize;
+  writeU32LE(out + pos, targetId);
+  pos += 4;
+  out[pos++] = nameLen;
+  memcpy(out + pos, name, nameLen);
+  pos += nameLen;
+  out[pos++] = REMOTE_EVENT_KIND_VALUE;
+  out[pos++] = valueType;
+  if (payloadLen > 0) {
+    memcpy(out + pos, payload, payloadLen);
+    pos += payloadLen;
   }
   return total;
 }
@@ -304,7 +353,11 @@ bool decodeRemoteEventFrame(const uint8_t* data, size_t length,
   out.sourceId = 0;
   out.targetId = 0;
   out.nameLen = 0;
+  out.kind = REMOTE_EVENT_KIND_ARGS;
   out.count = 0;
+  out.valueType = 0;
+  out.payload = nullptr;
+  out.payloadLen = 0;
   memset(out.name, 0, sizeof(out.name));
   memset(out.args, 0, sizeof(out.args));
   if (!data || length < kHeaderSize + 4 + 1 + 1) return false;
@@ -318,22 +371,49 @@ bool decodeRemoteEventFrame(const uint8_t* data, size_t length,
   }
   size_t pos = kHeaderSize + 4;
   const uint8_t nameLen = data[pos++];
-  if (!remoteEventNameValid((const char*)(data + pos), nameLen)) return false;
   if (length < pos + (size_t)nameLen + 1) return false;
   const char* name = (const char*)(data + pos);
+  if (!remoteEventNameValid(name, nameLen)) return false;
   pos += nameLen;
-  const uint8_t count = data[pos++];
-  if (count > REMOTE_EVENT_MAX_ARGS) return false;
-  const size_t expected = pos + (size_t)count * sizeof(int32_t);
-  if (length != expected) return false;
+  const uint8_t kind = data[pos++];
+
+  uint8_t count = 0;
+  uint8_t valueType = 0;
+  const uint8_t* payload = nullptr;
+  uint16_t payloadLen = 0;
+
+  if (kind == REMOTE_EVENT_KIND_ARGS) {
+    if (length < pos + 1) return false;
+    count = data[pos++];
+    if (count > REMOTE_EVENT_MAX_ARGS) return false;
+    const size_t expected = pos + (size_t)count * sizeof(int32_t);
+    if (length != expected) return false;
+  } else if (kind == REMOTE_EVENT_KIND_VALUE) {
+    if (length < pos + 1) return false;
+    valueType = data[pos++];
+    const size_t rest = length - pos;
+    if (rest > 0xFFFFu) return false;
+    payloadLen = (uint16_t)rest;
+    payload = data + pos;
+    if (!remoteEventValueValid(valueType, payload, payloadLen)) return false;
+  } else {
+    return false;
+  }
 
   out.sourceId = sourceId;
   out.targetId = targetId;
   out.nameLen = nameLen;
   remoteEventNameStore(out.name, name, nameLen);
-  out.count = count;
-  for (uint8_t i = 0; i < count; i++) {
-    out.args[i] = (int32_t)readU32LE(data + pos + (size_t)i * 4);
+  out.kind = kind;
+  if (kind == REMOTE_EVENT_KIND_ARGS) {
+    out.count = count;
+    for (uint8_t i = 0; i < count; i++) {
+      out.args[i] = (int32_t)readU32LE(data + pos + (size_t)i * 4);
+    }
+  } else {
+    out.valueType = valueType;
+    out.payload = payload;
+    out.payloadLen = payloadLen;
   }
   return true;
 }
@@ -505,6 +585,32 @@ size_t RemoteEventPublisher::publish(const char* name, size_t nameLen,
     if (!allowPeer(entry.peerId, now)) continue;
     if (deliver) {
       deliver(entry.peerId, name, (uint8_t)nameLen, clamped, safeArgs);
+    }
+    delivered++;
+  }
+  return delivered;
+}
+
+size_t RemoteEventPublisher::publishTyped(
+    const char* name, size_t nameLen, uint8_t valueType, const uint8_t* payload,
+    uint16_t payloadLen, uint32_t now, const TypedDeliveryCallback& deliver) {
+  if (!remoteEventNameValid(name, nameLen)) return 0;
+  // Transport/internal events must never bounce back over the network.
+  if (nameEqualsLiteral(name, nameLen, "udp") ||
+      nameEqualsLiteral(name, nameLen, "remote")) {
+    return 0;
+  }
+  if (!remoteEventValueValid(valueType, payload, payloadLen)) return 0;
+  cleanup(now);
+
+  size_t delivered = 0;
+  for (uint8_t i = 0; i < _count; i++) {
+    const Entry& entry = _entries[i];
+    if (!remoteEventNameEquals(entry.name, name, (uint8_t)nameLen)) continue;
+    if (!allowPeer(entry.peerId, now)) continue;
+    if (deliver) {
+      deliver(entry.peerId, name, (uint8_t)nameLen, valueType, payload,
+              payloadLen);
     }
     delivered++;
   }

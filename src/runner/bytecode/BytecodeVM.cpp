@@ -1578,6 +1578,37 @@ bool BytecodeVM::hasActiveEventHandler(uint8_t eventId) const {
   return false;
 }
 
+bool BytecodeVM::hasActiveRemoteEventHandler(uint32_t peerId,
+                                             const char* name) const {
+  if (peerId == 0 || peerId == 0xFFFFFFFFu || !name) return false;
+  const size_t nameLen = strlen(name);
+  if (nameLen == 0 || nameLen > kRemoteEventNameMax) return false;
+  uint8_t remoteId = 0;
+  if (!findRemoteEventId(remoteId)) return false;
+
+  for (uint8_t i = 0; i < kMaxContexts; i++) {
+    const Context& ctx = _contexts[i];
+    if (!ctx.active || !ctx.handler) continue;
+    if (ctx.scriptIndex >= kMaxScripts || !_scripts[ctx.scriptIndex].used) {
+      continue;
+    }
+    const ContainerView& view = _scripts[ctx.scriptIndex].view;
+    HandlerRef handler;
+    if (!getHandler(view, ctx.handlerIndex, handler)) continue;
+    if (handler.eventId != remoteId || handler.peerId != peerId) continue;
+    ConstantRef ref;
+    if (!getConstant(view, handler.nameConst, ref)) continue;
+    if (ref.tag != ConstantTag::STRING && ref.tag != ConstantTag::NAME) {
+      continue;
+    }
+    if ((size_t)ref.len != nameLen || memcmp(ref.data, name, nameLen) != 0) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 bool BytecodeVM::hasEventHandler(uint8_t eventId) const {
   for (uint8_t s = 0; s < kMaxScripts; s++) {
     if (!_scripts[s].used) continue;

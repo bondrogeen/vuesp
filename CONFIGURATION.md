@@ -542,6 +542,10 @@ bytecodeService.vm().emitEvent("time", 2, hours, minutes);
 
 Не вызывай эмиттер из ISR.
 
+Для удалённых подписчиков предназначена внешняя функция `emit(name, value)`:
+она публикует типизированное значение по имени события, а подписчик читает
+его через `getData(type)` в обработчике `subscribe(peerId, 'event', (type, size) => ...)`.
+
 ### 9. Добавить внешнюю функцию скрипта
 
 ```yaml
@@ -560,7 +564,7 @@ script:
 - `id` уникален и стабилен;
 - `minArgs <= maxArgs`;
 - `ret` — `int`, `uint`, `float`, `string`, `array`, `none` или `any`;
-- `ret: any` — для функций с динамическим типом, например `udpData(type)`;
+- `ret: any` — для функций с динамическим типом, например `getData(type)`;
 - `requires: modbus` — для Modbus-функций.
 
 Обработчик получает аргументы и заполняет `result`:
@@ -612,7 +616,7 @@ bytecodeService.vm().registerFunction(6, tempHandler);
     "DEF_UDP_UINT": { "value": 2, "group": "udp", "description": "uint32" }
   },
   "args": {
-    "udpData": ["udp"]
+    "getData": ["udp"]
   }
 }
 ```
@@ -620,9 +624,9 @@ bytecodeService.vm().registerFunction(6, tempHandler);
 - имя начинается с `DEF_`;
 - `value` — число, строка или boolean;
 - `type` можно указать явно: `int`, `uint`, `float`, `string`, `bool`;
-- `result` — `number`, `string` или `array`; используется для проверки результата `udpData(<константа>)`;
+- `result` — `number`, `string` или `array`; используется для проверки результата `getData(<константа>)`;
 - `group` связывает константу с аргументом функции;
-- `args` задаёт группу для аргумента: `"udpData": ["udp"]`;
+- `args` задаёт группу для аргумента: `"getData": ["udp"]`;
 - `description` — необязательный короткий текст.
 
 После изменения:

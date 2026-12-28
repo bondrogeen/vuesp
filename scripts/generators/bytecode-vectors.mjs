@@ -51,6 +51,12 @@ const fixtures = [
   { name: 'handler_return', source: "on('btn', () => { $p2 = 1; return; $p2 = 2; })" },
   { name: 'div_zero', source: '$u0 = 1 / 0;' },
   { name: 'remote_subscribe', source: "subscribe(12345678, 'remote_evt', (a, b, c, d) => { $u0 = a; });" },
+  { name: 'emit_typed', source: "$u0 = emit('temp', 21); $u1 = emit('msg', 'hi'); $u2 = emit('blob', $a0);" },
+  {
+    name: 'typed_remote',
+    source:
+      "subscribe(12345678, 'temp', (type, size) => { $u0 = size; $u1 = getData(type); });",
+  },
 ];
 
 function toArray(bytes) {

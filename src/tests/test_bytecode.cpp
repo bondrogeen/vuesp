@@ -15,6 +15,8 @@ static const FunctionSpec kFunctions[] = {
     {1, "fade", 3, 3, VALUE_INT},
     {2, "udp", 1, 2, VALUE_INT},
     {3, "subscribe", 2, 3, VALUE_INT},
+    {5, "emit", 2, 2, VALUE_INT},
+    {8, "getData", 1, 1, VALUE_ANY},
 };
 
 static const EventSpec kEvents[] = {
@@ -37,7 +39,7 @@ static const Capabilities kCaps = {
     300,
     3000,
     kFunctions,
-    3,
+    5,
     kEvents,
     6,
 };
@@ -1091,6 +1093,23 @@ static bool testSubscribeHandler(uint8_t count, const Value* params, Value& resu
   return true;
 }
 
+static int g_getDataCalls;
+static int g_getDataType;
+static uint32_t g_getDataResult;
+
+static bool testGetDataHandler(uint8_t count, const Value* params, Value& result,
+                               void*) {
+  g_getDataCalls++;
+  if (count > 0) {
+    g_getDataType = params[0].type == VAL_UINT
+                        ? (int)params[0].uintVal
+                        : (int)params[0].intVal;
+  }
+  result.type = VAL_UINT;
+  result.uintVal = g_getDataResult;
+  return true;
+}
+
 static void testVmRemoteFixture() {
   BytecodeVM vm;
   setupVm(vm);
@@ -1107,14 +1126,58 @@ static void testVmRemoteFixture() {
   for (uint8_t i = 0; i < 4; i++) vm.update(stub_millis);
   expect(g_subscribeCalls == 1 && g_subscribedPeer == 12345678u,
          "hidden subscribe call runs with peer id");
+  expect(!vm.hasActiveRemoteEventHandler(12345678u, "remote_evt"),
+         "no active remote handler before event");
 
   int32_t args[4] = {77, 1, 2, 3};
   expect(vm.emitRemoteEvent(12345678u, "remote_evt", 4, args),
          "compiled remote handler matches peer and name");
+  expect(vm.hasActiveRemoteEventHandler(12345678u, "remote_evt"),
+         "active remote handler matches peer and name");
+  expect(!vm.hasActiveRemoteEventHandler(87654321u, "remote_evt"),
+         "active remote handler ignores other peers");
+  expect(!vm.hasActiveRemoteEventHandler(12345678u, "other"),
+         "active remote handler ignores other names");
+  expect(!vm.hasActiveRemoteEventHandler(0, "remote_evt") &&
+             !vm.hasActiveRemoteEventHandler(0xFFFFFFFFu, "remote_evt") &&
+             !vm.hasActiveRemoteEventHandler(12345678u, nullptr),
+         "active remote handler rejects invalid peer or name");
   vm.update(stub_millis);
   expect(vm.getUintVar(1, 0) == 77, "compiled remote handler stores first arg");
+  expect(!vm.hasActiveRemoteEventHandler(12345678u, "remote_evt"),
+         "remote handler is no longer active after completion");
   expect(!vm.emitRemoteEvent(87654321u, "remote_evt", 4, args),
          "compiled remote handler ignores other peers");
+}
+
+static void testVmTypedRemoteFixture() {
+  BytecodeVM vm;
+  setupVm(vm);
+  resetVmState();
+  g_getDataCalls = 0;
+  g_getDataType = -1;
+  g_getDataResult = 1234;
+  vm.registerFunction(8, testGetDataHandler);
+
+  const fixtures::Vector* fixture = findFixture("typed_remote");
+  expect(fixture != nullptr, "typed_remote fixture");
+  if (!fixture) return;
+  expect(vm.loadScript(1, fixture->data, fixture->size), "typed_remote loads");
+  vm.runScript(1);
+  for (uint8_t i = 0; i < 2; i++) vm.update(stub_millis);
+
+  const int32_t typedParams[2] = {2, 4};
+  expect(vm.emitRemoteEvent(12345678u, "temp", 2, typedParams),
+         "typed remote handler matches peer and name");
+  expect(vm.hasActiveRemoteEventHandler(12345678u, "temp"),
+         "typed remote handler is active");
+  vm.update(stub_millis);
+  expect(g_getDataCalls == 1 && g_getDataType == 2,
+         "getData receives the event type inside typed handler");
+  expect(vm.getUintVar(1, 0) == 4 && vm.getUintVar(1, 1) == 1234,
+         "typed remote handler receives size and stores getData result");
+  expect(!vm.emitRemoteEvent(87654321u, "temp", 2, typedParams),
+         "typed remote handler ignores other peers");
 }
 
 static void testVmStopAll() {
@@ -1175,6 +1238,7 @@ int main() {
   testVerifierRemoteEvents();
   testVmRemoteEvents();
   testVmRemoteFixture();
+  testVmTypedRemoteFixture();
   testVmStopAll();
   testVmBudgetLongCall();
 

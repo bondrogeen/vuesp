@@ -302,8 +302,9 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 - чтение/запись дискретных входов/выходов;
 - ADC;
 - события входов;
-- ScriptRunner-функции (`fade`, `udp`, `udpData`, `ds`, `dsCount`, `mbRead`,
-  `mbWrite`, `mbWritable`, `mbQuality`, `i2cScan`, `i2cRead`, `i2cWrite`);
+- ScriptRunner-функции (`fade`, `udp`, `emit`, `getData`, `subscribe`,
+  `unsubscribe`, `ds`, `dsCount`, `mbRead`, `mbWrite`, `mbWritable`,
+  `mbQuality`, `i2cScan`, `i2cRead`, `i2cWrite`);
   регистрируются в `gpio`/`discovery`/`modbus`/`i2c`;
 - периодическая отправка `Device` только при изменении или с разумным интервалом.
 
@@ -448,13 +449,13 @@ npm run build-web
 
 Эмиттер события и реализацию внешней функции всё равно нужно написать в
 прошивке. Лимит внешних функций — `script.maxExternalFunctions` в YAML.
-Для функций с динамическим типом используйте `ret: any` (например, `udpData`).
+Для функций с динамическим типом используйте `ret: any` (например, `getData`).
 
 Константы скриптов лежат в `vue/json/constants.json`, начинаются с `DEF_` и
 автоматически попадают в `default.json`. Поле `args` связывает группу констант
-с аргументом функции, например `"udpData": ["udp"]`. Поле `result`
+с аргументом функции, например `"getData": ["udp"]`. Поле `result`
 (`number`, `string` или `array`) задаёт тип результата для проверки
-`udpData(<константа>)`.
+`getData(<константа>)`.
 
 #### Внешняя функция (handler)
 

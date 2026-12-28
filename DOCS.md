@@ -165,18 +165,23 @@ other devices (DS2438 humidity, DS2408/DS2413 PIO, DS2450 ADC) behind
 `ow(id, field)` / `owSet(id, field, value)`, keeping `ds()` as temperature sugar.
 This is a design note only; it is not implemented.
 
-## UDP data and constants
+## Typed data, getData and emit
 
-`udpData(type)` reads the payload of the last UDP packet. `peer`, `type` and
-`size` are event arguments, so they are not duplicated:
+`getData(type)` reads the typed payload of the current event. It works in a
+UDP handler and in a remote typed event handler; `type` and `size` are event
+arguments, so the payload is not duplicated:
 
 ```js
 on('udp', (peer, type, size) => {
-  log(peer, type, size, udpData(type));
+  log(peer, type, size, getData(type));
+});
+
+subscribe(12882553, 'temperature', (type, size) => {
+  if (type == DEF_UDP_FLOAT) log(getData(type)); // read only inside handler
 });
 ```
 
-Type codes:
+Type codes (one shared set for UDP and remote payloads):
 
 | `type` | result |
 | --- | --- |
@@ -186,15 +191,39 @@ Type codes:
 | `3` | `float` |
 | `4` | byte array, up to 64 items |
 
-Use the `DEF_UDP_*` constants instead of magic numbers:
+`getData` returns zero or an empty value on a type mismatch. The payload is
+readable only while the active event handler runs (UDP receive pauses during
+that handler). Use the `DEF_UDP_*` constants instead of magic numbers:
 
 ```js
-if (type == DEF_UDP_FLOAT) log(udpData(DEF_UDP_FLOAT));
+if (type == DEF_UDP_FLOAT) log(getData(DEF_UDP_FLOAT));
 if (type == DEF_UDP_BYTES) {
-  $a0 = udpData(DEF_UDP_BYTES);
+  $a0 = getData(DEF_UDP_BYTES);
   log(len($a0), $a0[0]);
 }
 ```
+
+`emit(name, value)` publishes a typed value to subscribers of the named event.
+The event name is the data key, lowercase 1..16 characters
+(`[a-z_][a-z0-9_-]*`); `udp` and `remote` are rejected. Supported values are
+text (up to 31 characters), `int32`, `uint32`, `float32` and a byte array (up to
+64 items). It returns the number of deliveries (`0` when there are no
+subscribers or the arguments are invalid):
+
+```js
+emit('temperature', $f0);     // float32 -> (type, size) in subscriber
+emit('mode', 'auto');         // text
+emit('levels', [1, 2, 3]);    // bytes
+
+subscribe(12882553, 'temperature', (type, size) => {
+  if (type == DEF_UDP_FLOAT) log(getData(type));
+});
+```
+
+Delivery is unicast to devices with an active `SUBSCRIBE` entry only (no
+broadcast), lease 30 s renewed about every 10 s, with a shared outgoing rate
+limit of 10 sends/s per peer. Subscription tables are RAM only: incoming 16,
+outgoing 8 (4/4 on ESP8266).
 
 Constants live in [`vue/json/constants.json`](./vue/json/constants.json), are
 merged into `default.json` automatically and are available in the editor by the

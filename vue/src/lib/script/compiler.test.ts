@@ -33,7 +33,7 @@ const constantsManifest: CapabilityManifest = {
     { name: 'DEF_UDP_FLOAT', type: 'int', value: 3, group: 'udp', result: 'number', description: 'float32' },
     { name: 'DEF_UDP_BYTES', type: 'int', value: 4, group: 'udp', result: 'array', description: 'Bytes, 64 max' },
   ],
-  constantArgs: { udpData: ['udp'] },
+  constantArgs: { getData: ['udp'] },
 };
 
 function roundTrip(
@@ -86,18 +86,18 @@ test('shared vars fields read and write', () => {
   assert.match(result.source, /\$s0 = \$vars\.s1;/);
 });
 
-test('udpData receives the event type', () => {
+test('getData receives the event type', () => {
   const result = roundTrip(
-    "on('udp', (peer, type, size) => {\n  log(peer, type, size, udpData(type));\n});",
+    "on('udp', (peer, type, size) => {\n  log(peer, type, size, getData(type));\n});",
     constantsManifest,
   );
   assert.match(result.source, /on\('udp'/);
-  assert.match(result.source, /udpData\(type\)/);
+  assert.match(result.source, /getData\(type\)/);
 });
 
-test('udpData constant compiles to the same bytecode as its value', () => {
-  const constant = compile('$u0 = udpData(DEF_UDP_UINT);', { manifest: constantsManifest });
-  const literal = compile('$u0 = udpData(2);', { manifest: constantsManifest });
+test('getData constant compiles to the same bytecode as its value', () => {
+  const constant = compile('$u0 = getData(DEF_UDP_UINT);', { manifest: constantsManifest });
+  const literal = compile('$u0 = getData(2);', { manifest: constantsManifest });
   const withoutCrc = (bytes: Uint8Array) => {
     const copy = Array.from(bytes);
     for (let i = 20; i < 24; i++) copy[i] = 0;
@@ -106,35 +106,75 @@ test('udpData constant compiles to the same bytecode as its value', () => {
   assert.deepEqual(withoutCrc(ok(constant)), withoutCrc(ok(literal)));
 });
 
-test('udpData decompiles its argument back to a constant', () => {
-  const result = roundTrip('$u0 = udpData(2);', constantsManifest);
-  assert.match(result.source, /udpData\(DEF_UDP_UINT\)/);
+test('getData decompiles its argument back to a constant', () => {
+  const result = roundTrip('$u0 = getData(2);', constantsManifest);
+  assert.match(result.source, /getData\(DEF_UDP_UINT\)/);
 });
 
-test('udpData constant assignment checks the target type', () => {
-  assert.equal(compile('$u1 = udpData(DEF_UDP_UINT);', { manifest: constantsManifest }).ok, true);
-  assert.equal(compile('$s0 = udpData(DEF_UDP_TEXT);', { manifest: constantsManifest }).ok, true);
-  assert.equal(compile('$a1 = udpData(DEF_UDP_BYTES);', { manifest: constantsManifest }).ok, true);
+test('getData constant assignment checks the target type', () => {
+  assert.equal(compile('$u1 = getData(DEF_UDP_UINT);', { manifest: constantsManifest }).ok, true);
+  assert.equal(compile('$s0 = getData(DEF_UDP_TEXT);', { manifest: constantsManifest }).ok, true);
+  assert.equal(compile('$a1 = getData(DEF_UDP_BYTES);', { manifest: constantsManifest }).ok, true);
 
-  const numericFromArray = compile('$u1 = udpData(DEF_UDP_BYTES);', { manifest: constantsManifest });
+  const numericFromArray = compile('$u1 = getData(DEF_UDP_BYTES);', { manifest: constantsManifest });
   assert.equal(numericFromArray.ok, false);
   assert.equal(numericFromArray.errors[0]?.code, 'E_TYPE');
 
-  const stringFromNumber = compile('$s0 = udpData(DEF_UDP_UINT);', { manifest: constantsManifest });
+  const stringFromNumber = compile('$s0 = getData(DEF_UDP_UINT);', { manifest: constantsManifest });
   assert.equal(stringFromNumber.ok, false);
   assert.equal(stringFromNumber.errors[0]?.code, 'E_TYPE');
 
-  const arrayFromNumber = compile('$a1 = udpData(DEF_UDP_UINT);', { manifest: constantsManifest });
+  const arrayFromNumber = compile('$a1 = getData(DEF_UDP_UINT);', { manifest: constantsManifest });
   assert.equal(arrayFromNumber.ok, false);
   assert.equal(arrayFromNumber.errors[0]?.code, 'E_TYPE');
 });
 
-test('dynamic udpData type stays unchecked', () => {
+test('dynamic getData type stays unchecked', () => {
   const result = compile(
-    "on('udp', (peer, type, size) => { $u1 = udpData(type); });",
+    "on('udp', (peer, type, size) => { $u1 = getData(type); });",
     { manifest: constantsManifest },
   );
   assert.equal(result.ok, true);
+});
+
+test('emit publishes typed values and round-trips', () => {
+  const result = roundTrip(
+    "$u0 = emit('temp', 21);\n$u1 = emit('msg', 'hi');\n$u2 = emit('blob', $a0);",
+  );
+  assert.match(result.source, /emit\('temp', 21\);/);
+  assert.match(result.source, /emit\('msg', 'hi'\);/);
+  assert.match(result.source, /emit\('blob', \$a0\);/);
+});
+
+test('emit compiles external function id 5 with two arguments', () => {
+  const result = compile("emit('temp', 21);");
+  ok(result);
+  assert.match(result.disassembly ?? '', /CALL_EXT 5 2/);
+});
+
+test('typed remote subscribe handler receives type and size and calls getData', () => {
+  const source =
+    "subscribe(12882553, 'temp', (type, size) => {\n  $u0 = size;\n  $u1 = getData(type);\n});";
+  const bytecode = ok(compile(source));
+  const container = readContainer(bytecode);
+  assert.equal(container.handlers.length, 1);
+  assert.equal(container.handlers[0]?.eventId, 30);
+  assert.equal(container.handlers[0]?.peerId, 12882553);
+  const decoded = decompile(bytecode, {
+    manifest: DEFAULT_MANIFEST,
+    eventArgNames: { temp: ['type', 'size'] },
+  });
+  assert.ok(decoded.ok, errorsText(decoded.errors));
+  assert.match(decoded.source ?? '', /subscribe\(12882553, 'temp', \(type, size\) =>/);
+  assert.match(decoded.source ?? '', /getData\(type\)/);
+});
+
+test('typed remote subscribe handler round-trips without cached arg names', () => {
+  const result = roundTrip(
+    "subscribe(12882553, 'temp', (type, size) => {\n  $u0 = size;\n  $u1 = getData(type);\n});",
+  );
+  assert.match(result.source, /subscribe\(12882553, 'temp', \(param0, param1\) =>/);
+  assert.match(result.source, /getData\(param0\)/);
 });
 
 test('grouped constants do not leak into unrelated expressions', () => {
