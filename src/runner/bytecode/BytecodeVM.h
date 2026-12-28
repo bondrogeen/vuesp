@@ -215,6 +215,7 @@ class BytecodeVM {
   uint32_t valueToUint(const Value& value) const;
   float valueToFloat(const Value& value) const;
 
+  bool hasScratchReferences() const;
   void resetScratch();
   char* allocScratch(uint16_t len);
   bool valueToString(const Value& value, const char*& data, uint16_t& len);

@@ -11,10 +11,11 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
 
 ## What Changes
 
-- Add a new, independent `BytecodeRunner` for ESP8266/ESP32. The existing
-  text `ScriptRunner` stays untouched.
-- Add a versioned bytecode container (`.vbc`) with code, constants, block and
-  handler tables, optional source map, CRC and a load-time verifier.
+- Add a `BytecodeRunner` for ESP8266/ESP32 that replaces the text
+  `ScriptRunner`; no legacy text engine remains.
+- Add a versioned bytecode container (VBC2, magic `VBC1`, `version = 2`) with
+  code, constants, block and handler tables, CRC and a load-time verifier;
+  VBC1 (`version = 1`) containers are rejected.
 - Add a stack VM with tagged values, structured control flow, `WAIT`,
   script/external calls, events and the existing providers.
 - Add a TypeScript compiler and decompiler for a JavaScript-like language with
@@ -22,13 +23,22 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
   handlers using named parameters.
 - Add a capability manifest so the web compiles against the functions and
   events actually registered on the device.
-- Add HTTP endpoints for list/download/upload/delete/run and a flash store
-  (`scripts.bc`). `Message.text[256]` remains for the legacy path.
+- Add authenticated HTTP endpoints `/api/vm/list`, `/api/vm/bytecode` and
+  `/api/vm/capabilities`, plus WebSocket `SCRIPTCMD`/`SCRIPTSTATUS` control for
+  run/stop/remove/status. Binary uploads and downloads bypass
+  `Message.text[256]`.
+- Store each script as a separate VSF3 file `/scripts/<name>.bc`: a 12-byte
+  header (`magic "VSF3"`, `codeSize`, `sourceSize`, source CRC32), the raw VBC2
+  container and the original UTF-8 source (up to 2048 bytes). Uploads use
+  `/tmp/upload.vbc` → `rename`; the device verifies the header, source CRC,
+  UTF-8 and container before commit. Execution reads only the header and
+  bytecode.
 - Add a web studio with editor, compile diagnostics, hex/disassembly,
-  upload/run and decompile-on-open.
-- **BREAKING (new engine only):** the new engine reads `.vbc`, not
-  `scripts.txt`. No backward compatibility is required; the old engine remains
-  available behind a build flag.
+  upload/run and source restore from VSF3; the decompiler remains for
+  inspection/canonical representation, not for replacing the saved source.
+- **BREAKING:** only VBC2 bytecode is executed and only VSF3 `/scripts/<name>.bc`
+  files are read; `/www/scripts.bc`, `scripts.txt` and VBC1 containers are not
+  used. There is no backward compatibility, migration path or legacy engine.
 
 ## Capabilities
 
@@ -39,16 +49,21 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
 
 ### Modified Capabilities
 
-None. Existing `firmware-runtime` and `web-interface` requirements are
-unchanged because the new engine is additive and disabled by default.
+`firmware-runtime`: the Script HTTP API and storage requirements move to
+`/api/vm/*` and per-script VSF3 files; the legacy text engine is removed.
 
 ## Impact
 
-- New code: `src/runner/bytecode/`, `src/tests/test_bytecode.cpp`,
+- New code: `src/runner/bytecode/` (including `ScriptFiles`),
+  `src/tests/test_bytecode.cpp`, `src/tests/test_script_files.cpp`,
   `vue/src/lib/script/`, a new script page/tab.
-- New HTTP routes under `/vm/*`; legacy `/cmd` is removed; `/fs`, `/update`
-  and `/esp` keep their behaviour.
-- New flash file `/www/scripts.bc`; existing `scripts.txt` is untouched.
-- CI: new C++ VM tests and TypeScript compiler tests.
-- Rollout: `ENABLE_BYTECODE_VM=0` by default; the new engine is tested
-  separately before being enabled per board.
+- New HTTP routes under `/api/vm/*` and WebSocket script control via
+  `SCRIPTCMD`/`SCRIPTSTATUS`; legacy `/cmd` is removed; `/api/fs`,
+  `/api/update` and `/esp` keep their behaviour.
+- New per-script flash files `/scripts/<name>.bc` (VSF3); `/www/scripts.bc`
+  and `/www/scripts.txt` are not used.
+- CI: new C++ VM/storage tests, TS↔C++ bytecode fixtures and TypeScript
+  compiler tests.
+- Rollout: single bytecode engine in all builds (no build flag); no migration
+  or backward compatibility. A LittleFS image update replaces user scripts, so
+  sources must be exported beforehand.

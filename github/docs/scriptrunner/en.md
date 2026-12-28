@@ -1,6 +1,6 @@
 # ScriptRunner — bytecode scripts
 
-Version: 7.1.0
+Version: 7.1.1
 Updated: 2026-12-27
 
 > The only engine: the source is compiled in the browser into a VBC2 container
@@ -12,7 +12,8 @@ Updated: 2026-12-27
 
 ScriptRunner controls ports, variables, events and external device functions.
 Scripts are written in the `/script/` studio, compiled in the browser and stored
-on the device as a single `/www/scripts.bc` pack.
+on the device as per-script VSF3 files `/scripts/<name>.bc`; the file keeps the
+original UTF-8 source, so the editor restores it verbatim (no decompile).
 
 Highlights:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Compiles scripts/defaults/*.js into raw VBC containers shipped in the
+// Compiles scripts/defaults/*.js into VSF3 script files shipped in the
 // littlefs image under /scripts/<name>.bc, plus a sha256 manifest used by
 // --check. Nothing is embedded in the firmware anymore.
 // Run: node scripts/generators/default-scripts.mjs [--check]
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_MANIFEST } from '../../vue/src/lib/script/types.ts';
+import { encodeScriptFile, SCRIPT_FILE_VERSION } from '../../vue/src/lib/script/scriptFile.ts';
 
 const requireFromVue = createRequire(new URL('../../vue/package.json', import.meta.url));
 const { compile } = await import(requireFromVue.resolve('vuesp-components/script/core'));
@@ -142,12 +143,12 @@ const scripts = sources.map((entry) => {
   if (result.bytecode.length > MAX_CODE) {
     fail(`${entry.file}: ${result.bytecode.length} bytes, max ${MAX_CODE}`);
   }
-  return { name: entry.name, code: Buffer.from(result.bytecode) };
+  return { name: entry.name, code: encodeScriptFile(result.bytecode, entry.source, MAX_CODE) };
 });
 
 const content = JSON.stringify(
   {
-    version: 2,
+    version: SCRIPT_FILE_VERSION,
     files: scripts.map(({ name, code }) => ({
       name: name + '.bc',
       sha256: createHash('sha256').update(code).digest('hex'),

@@ -675,7 +675,8 @@ void BytecodeVM::update(uint32_t now) {
       ctx.waiting = false;
     }
 
-    resetScratch();
+    // A preempted context may still hold scratch-backed values on its stack.
+    if (!hasScratchReferences()) resetScratch();
     const uint32_t contextStart = micros();
     uint16_t budget = perContextBudget;
     while (budget-- > 0 && ctx.active && !ctx.waiting) {
@@ -800,6 +801,30 @@ float BytecodeVM::valueToFloat(const Value& value) const {
     default:
       return (float)valueToInt(value);
   }
+}
+
+bool BytecodeVM::hasScratchReferences() const {
+  const uintptr_t scratchBegin = reinterpret_cast<uintptr_t>(_scratch);
+  const uintptr_t scratchEnd = scratchBegin + kScratchBytes;
+  for (uint8_t c = 0; c < kMaxContexts; c++) {
+    const Context& ctx = _contexts[c];
+    if (!ctx.active) continue;
+    for (uint16_t i = 0; i < ctx.sp; i++) {
+      const Value& value = _stack[ctx.stackBase + i];
+      const void* data = nullptr;
+      if (value.type == VAL_STRING) {
+        data = value.stringVal.data;
+      } else if (value.type == VAL_ARRAY) {
+        data = value.arrayVal.data;
+      } else {
+        continue;
+      }
+      if (!data) continue;
+      const uintptr_t address = reinterpret_cast<uintptr_t>(data);
+      if (address >= scratchBegin && address < scratchEnd) return true;
+    }
+  }
+  return false;
 }
 
 void BytecodeVM::resetScratch() { _scratchUsed = 0; }
@@ -1094,7 +1119,8 @@ bool BytecodeVM::callExternal(Context& ctx, uint8_t functionId, uint8_t argc) {
   }
 
   if (spec->ret == VALUE_NONE) {
-    resetScratch();
+    // Preserve scratch if another preempted context still references it on its stack.
+    if (!hasScratchReferences()) resetScratch();
     return true;
   }
   if (result.type == VAL_NONE) {
@@ -1516,7 +1542,8 @@ bool BytecodeVM::execute(Context& ctx, uint32_t now) {
       return abort();
   }
 
-  if (resetsScratch(inst.op)) resetScratch();
+  // Do not drop scratch memory still referenced by an active preempted context.
+  if (resetsScratch(inst.op) && !hasScratchReferences()) resetScratch();
   return ctx.active && !ctx.waiting;
 }
 

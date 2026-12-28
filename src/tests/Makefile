@@ -47,7 +47,7 @@ all: test_bytecode test_script_files test_data test_bytecode_json test_modbus te
 test_bytecode: test_bytecode.cpp arduino_stub.cpp arduino_stub.h $(BYTECODE_SOURCES) ../discovery/RemoteEvents.cpp
 	$(BUILD) -o $@ test_bytecode.cpp arduino_stub.cpp $(BYTECODE_SOURCES) ../discovery/RemoteEvents.cpp
 
-test_script_files: test_script_files.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h stubs/LittleFS.h $(SCRIPT_FILES_SOURCES)
+test_script_files: test_script_files.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h stubs/LittleFS.h ../runner/bytecode/ScriptFiles.h fixtures/bytecode_vectors.h fixtures/script_files.h $(SCRIPT_FILES_SOURCES)
 	$(BUILD) -Istubs -o $@ test_script_files.cpp arduino_stub.cpp $(SCRIPT_FILES_SOURCES)
 
 test_data: test_data.cpp $(DATA_SOURCES)

@@ -419,8 +419,8 @@ npm run protocol
 
 Стартовые примеры — `BYTECODE_EXAMPLES` из пакета `vuesp-components/script/core`;
 примеры конфигурации модулей лежат в `config/modules/*/examples/`. После `build-web`
-они доступны в студии `/script/`, а пользовательский pack сохраняется в
-LittleFS как `/www/scripts.bc`.
+они доступны в студии `/script/`, а пользовательские скрипты сохраняются в
+LittleFS как `/scripts/<name>.bc` (VSF3).
 
 События и внешние функции описываются в `vuesp.config.yaml`:
 

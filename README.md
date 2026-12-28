@@ -279,7 +279,7 @@ Binary WebSocket messages at `/esp` endpoint:
 
 ## Bytecode script studio
 
-The template ships example sources as `BYTECODE_EXAMPLES` from the `vuesp-components/script/core` package. The studio at `/script/` compiles them in the browser and stores the pack in LittleFS as `/www/scripts.bc`:
+The template ships example sources as `BYTECODE_EXAMPLES` from the `vuesp-components/script/core` package. The studio at `/script/` compiles them in the browser and stores them in LittleFS as `/scripts/<name>.bc` files:
 
 - `boot` — logs a message and sets a port;
 - `blink` — `while` loop with `wait()`;
@@ -308,6 +308,28 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 7.1.1 (2026-12-28)
+
+**ScriptRunner**
+- Per-script хранилище `/scripts/<name>.bc` формата VSF3: 12-байтовый заголовок `VSF3` (`codeSize`, `sourceSize`, `sourceCrc`), затем VBC2-контейнер и оригинальный UTF-8 исходник до 2048 байт.
+- Загрузка через `/tmp/upload.vbc` с атомарным `rename`; перед сохранением проверяются заголовок, CRC32 исходника, строгий UTF-8 и контейнер.
+- Исполнение читает только заголовок и байткод — исходник в RAM не загружается; редактор восстанавливает сохранённый исходник без декомпиляции и предупреждает при несовпадении исходника с байткодом.
+- Старые `/www/scripts.bc`, `/www/scripts.txt` и контейнеры VBC1 не поддерживаются.
+
+**VM**
+- Исправлен сброс scratch-арены при вытеснении контекста посреди выражения: временные строки `chr()` и конкатенаций больше не теряются.
+
+**Web и демо**
+- `scriptFile`/`scriptStore`: скрипты демо сохраняются в `localStorage` между перезагрузками, в демо-ФС используются `.bc` вместо `.vsp`.
+- Локали ошибок и лимита размера исходника.
+
+**Генераторы, тесты и CLI**
+- `compile-script` и `default-scripts` пишут VSF3; фикстуры TS→C++ (`script_files.h`).
+- Тесты UTF-8, повреждений, цикла save-reload-edit-save-run, UI и E2E.
+
+**Документация**
+- OpenSpec, ScriptRunner docs, `CONFIGURATION.md`, `DOCS.md` и `README.md` обновлены под VSF3.
 
 ### 7.0.1 (2026-12-25)
 
@@ -467,7 +489,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 - `src/serial` и WS-обработчики включаются только при `features.serial`; выключение убирает код из сборки.
 - Пины UART2 задаются в `hardware.serial.rx/tx`, а не в `define.h` платы.
 - `serialSetup` получил `Print& out` и `handleVuespCommand`; общие команды `PING/INFO/SCAN/SET/ETH*` работают и на USB, и на UART2.
-- Старые текстовые `/www/scripts.txt` удаляются при старте bytecode-сервиса.
+- Старые текстовые `/www/scripts.txt` больше не используются bytecode-сервисом.
 
 **Web UI**
 - Страница `/device/serial/` с реальным UART-транспортом вместо demo-страницы.
@@ -569,7 +591,7 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 **Прошивка**
 - Поддержка ESP32, ESP32-C3 и ESP8266.
-- Бинарный WebSocket, LittleFS, `default.json`, `dashboard.json` и `scripts.bc`.
+- Бинарный WebSocket, LittleFS, `default.json`, `dashboard.json` и `/scripts/<name>.bc`.
 - Обновлены зависимости, PlatformIO-сборка, CI и release-артефакты.
 - Добавлена сборка demo-бандла из актуальных данных прошивки.
 

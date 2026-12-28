@@ -365,7 +365,7 @@ LittleFS stores:
   suggestions), not device configuration;
 - `dashboard.json` — runtime dashboard file at `/tmp/dashboard.json`;
 - `/tmp/config.bin` — `ConfigStore` data (ports, device, profiles);
-- `/www/scripts.bc` — script pack;
+- `/scripts/<name>.bc` — script files (VSF3, one per script);
 - `www/` — the built web interface.
 
 The file manager on `/device/storage/` works with LittleFS and the optional SD

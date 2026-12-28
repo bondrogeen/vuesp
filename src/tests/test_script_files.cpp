@@ -8,10 +8,12 @@
 
 #include <LittleFS.h>
 
+#include "../runner/bytecode/BytecodeFormat.h"
 #include "../runner/bytecode/BytecodeService.h"
 #include "../runner/bytecode/ScriptFiles.h"
 #include "arduino_stub.h"
 #include "fixtures/bytecode_vectors.h"
+#include "fixtures/script_files.h"
 
 using namespace vuesp::bytecode;
 
@@ -67,9 +69,35 @@ static void seed(const char* path, const uint8_t* data, uint16_t size) {
   stubFsFiles[path].assign(data, data + size);
 }
 
-static void seedFixture(const char* path, const char* name) {
+// VSF3 file: 12-byte header (magic, u16 code size, u16 source size, u32
+// source CRC32), the raw VBC container, then the original UTF-8 source.
+static std::vector<uint8_t> scriptFileRaw(const fixtures::Vector& vec,
+                                          const std::vector<uint8_t>& source) {
+  static const char kMagic[4] = {'V', 'S', 'F', '3'};
+  std::vector<uint8_t> file;
+  file.insert(file.end(), kMagic, kMagic + 4);
+  file.push_back((uint8_t)(vec.size & 0xff));
+  file.push_back((uint8_t)(vec.size >> 8));
+  file.push_back((uint8_t)(source.size() & 0xff));
+  file.push_back((uint8_t)(source.size() >> 8));
+  const uint32_t crc =
+      crc32(source.data(), (uint16_t)source.size());
+  for (int i = 0; i < 4; i++) file.push_back((uint8_t)(crc >> (8 * i)));
+  file.insert(file.end(), vec.data, vec.data + vec.size);
+  file.insert(file.end(), source.begin(), source.end());
+  return file;
+}
+
+static std::vector<uint8_t> scriptFile(const fixtures::Vector& vec,
+                                       const std::string& source) {
+  return scriptFileRaw(vec, std::vector<uint8_t>(source.begin(), source.end()));
+}
+
+static void seedFixture(const char* path, const char* name,
+                        const std::string& source = "// saved by host test\n") {
   const fixtures::Vector* vec = fixture(name);
-  seed(path, vec->data, vec->size);
+  const std::vector<uint8_t> file = scriptFile(*vec, source);
+  seed(path, file.data(), (uint16_t)file.size());
 }
 
 static void seedUpload(const char* name) {
@@ -127,9 +155,9 @@ static void testSaveRunReopen() {
   expect(!LittleFS.exists("/tmp/upload.vbc"), "upload moved, not copied");
   const std::vector<uint8_t> stored = stubFsFiles["/scripts/demo.bc"];
   const fixtures::Vector* simple = fixture("simple");
-  expect(stored.size() == simple->size &&
-             memcmp(stored.data(), simple->data, simple->size) == 0,
-         "stored bytes equal uploaded container");
+  const std::vector<uint8_t> wanted =
+      scriptFile(*simple, "// saved by host test\n");
+  expect(stored == wanted, "stored file equals uploaded VSF3 bytes");
 
   expect(service.runScript("demo"), "demo runs");
   pump(service);
@@ -172,10 +200,11 @@ static void testCorruptUploadKeepsFiles() {
                SCRIPTRES_OK, "seed save ok");
   const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
 
-  // Same container with a broken code CRC must be rejected before commit.
+  // Broken VBC CRC inside a valid VSF3 file must be rejected before commit.
   seedUpload("simple");
   std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.vbc"];
-  upload.back() ^= 0x5A;
+  const fixtures::Vector* vec = fixture("simple");
+  upload[kScriptFileHeaderSize + vec->size - 1] ^= 0x5A;
   expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.vbc", false),
                SCRIPTRES_VERIFY, "corrupt container rejected");
   expect(!LittleFS.exists("/scripts/bad.bc"), "corrupt script not stored");
@@ -329,6 +358,402 @@ static void testLastScriptDeleteRecreatesDir() {
   expect(reopened.savedCount() == 1, "only new script persists");
 }
 
+
+// Cross-language pin: the VSF3 header for the "simple" fixture and source
+// "123456789" (CRC32 0xcbf43926) must match the TS codec byte for byte.
+static void testScriptFileLayoutPinned() {
+  const fixtures::Vector* vec = fixture("simple");
+  const std::vector<uint8_t> file = scriptFile(*vec, "123456789");
+  const uint8_t header[] = {'V', 'S', 'F', '3',
+                            (uint8_t)(vec->size & 0xff),
+                            (uint8_t)(vec->size >> 8),
+                            0x09, 0x00, 0x26, 0x39, 0xf4, 0xcb};
+  expect(file.size() == 12 + vec->size + 9, "file size is header+code+source");
+  expect(memcmp(file.data(), header, sizeof(header)) == 0, "header pinned");
+  expect(memcmp(file.data() + 12, vec->data, vec->size) == 0,
+         "VBC container follows header");
+  expect(memcmp(file.data() + 12 + vec->size, "123456789", 9) == 0,
+         "source follows container");
+}
+
+static void testHeaderRejections() {
+  resetFs();
+  BytecodeService service;
+  service.begin();
+  const fixtures::Vector* vec = fixture("simple");
+  const std::vector<uint8_t> good = scriptFile(*vec, "src\n");
+
+  struct Case {
+    const char* label;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<Case> cases;
+
+  Case badMagic = {"bad magic", good};
+  badMagic.bytes[0] = 'X';
+  cases.push_back(badMagic);
+
+  Case truncated = {"short file",
+                    std::vector<uint8_t>(good.begin(), good.begin() + 8)};
+  cases.push_back(truncated);
+
+  Case trailing = {"trailing byte", good};
+  trailing.bytes.push_back(0);
+  cases.push_back(trailing);
+
+  Case bigSource = {"oversized source size", good};
+  bigSource.bytes[6] = 0x01;
+  bigSource.bytes[7] = 0x09;  // 2305 > 2048
+  cases.push_back(bigSource);
+
+  Case bigCode = {"oversized code size", good};
+  bigCode.bytes[4] = 0xff;
+  bigCode.bytes[5] = 0x7f;
+  cases.push_back(bigCode);
+
+  Case tinyCode = {"code below VBC header", good};
+  tinyCode.bytes[4] = 0x08;
+  tinyCode.bytes[5] = 0x00;
+  cases.push_back(tinyCode);
+
+  for (const Case& c : cases) {
+    seed("/tmp/upload.vbc", c.bytes.data(), (uint16_t)c.bytes.size());
+    expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.vbc", false),
+                 SCRIPTRES_INVALID, c.label);
+    expect(LittleFS.exists("/tmp/upload.vbc"), "rejected upload kept");
+  }
+  expect(service.savedCount() == 0, "nothing stored from bad files");
+}
+
+static void testSourceCrcRejected() {
+  resetFs();
+  BytecodeService service;
+  service.begin();
+  seedUpload("simple");
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+               SCRIPTRES_OK, "seed save ok");
+  const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
+
+  seedUpload("simple");
+  std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.vbc"];
+  upload.back() ^= 0x5A;  // source byte, leaves container intact
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+               SCRIPTRES_CRC, "source CRC mismatch reported");
+  expect(stubFsFiles["/scripts/demo.bc"] == before, "target untouched");
+}
+
+static void testEmptyAndLargeSource() {
+  resetFs();
+  BytecodeService service;
+  service.begin();
+
+  // Valid file with zero source bytes (CRC32 of empty input is 0).
+  const fixtures::Vector* vec = fixture("simple");
+  const std::vector<uint8_t> noSource = scriptFile(*vec, "");
+  expect(noSource.size() == 12 + vec->size, "empty source file layout");
+  expect(noSource[8] == 0 && noSource[9] == 0 && noSource[10] == 0 &&
+             noSource[11] == 0,
+         "empty source CRC is zero");
+  seed("/tmp/upload.vbc", noSource.data(), (uint16_t)noSource.size());
+  expectStatus(service.saveScriptFromFile("bare", "/tmp/upload.vbc", true),
+               SCRIPTRES_OK, "zero-source file saved");
+  pump(service);
+  expect(service.vm().getUintVar(1, 0) == 5, "zero-source script ran");
+
+  // Source larger than the VBC code slot: 2048 bytes is the maximum.
+  const std::string big(2048, '#');
+  const std::vector<uint8_t> bigFile = scriptFile(*vec, big);
+  expect(bigFile.size() > kMaxCodeBytes, "file exceeds code-only limit");
+  expect(bigFile.size() <= kMaxScriptFileBytes, "file within VSF3 limit");
+  seed("/tmp/upload.vbc", bigFile.data(), (uint16_t)bigFile.size());
+  expectStatus(service.saveScriptFromFile("big", "/tmp/upload.vbc", false),
+               SCRIPTRES_OK, "max-source file saved");
+
+  BytecodeService reopened;
+  reopened.begin();
+  expect(reopened.savedCount() == 2, "both scripts survive reopen");
+  expect(reopened.runScript("big"), "big-source script runs after reopen");
+  pump(reopened);
+  expect(reopened.vm().getUintVar(2, 0) == 5, "big-source result");
+}
+
+static void testExecutionSkipsSource() {
+  resetFs();
+  const fixtures::Vector* vec = fixture("simple");
+  const std::string big(2048, '#');
+  const std::vector<uint8_t> file = scriptFile(*vec, big);
+  seed("/scripts/demo.bc", file.data(), (uint16_t)file.size());
+
+  BytecodeService service;
+  service.begin();
+  stubFsReadBytes() = 0;
+  expect(service.runScript("demo"), "demo runs");
+  pump(service);
+  expect(service.vm().getUintVar(1, 0) == 5, "demo executed");
+  expect(stubFsReadBytes() == 12 + vec->size,
+         "only header and VBC read, source skipped");
+
+  BytecodeService reopened;
+  reopened.begin();
+  stubFsReadBytes() = 0;
+  expect(reopened.runScript("demo"), "reopened run");
+  pump(reopened);
+  expect(stubFsReadBytes() == 12 + vec->size,
+         "reopen also reads only header and VBC");
+}
+
+// ------------------------------------------------------------------ UTF-8
+
+static void testUtf8Validation() {
+  const fixtures::Vector* vec = fixture("simple");
+
+  const std::string cyrillic =
+      "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82, "
+      "\xD0\xBC\xD0\xB8\xD1\x80\n";
+  const std::string emoji = "// \xF0\x9F\x98\x80 ok\n";
+  std::string boundary(63, 'A');
+  boundary += "\xD1\x8F";  // 'я' starts at offset 63 and continues at 64
+  boundary += "tail\n";
+  expect(boundary.size() > 64, "boundary source spans two 64-byte blocks");
+  expect((uint8_t)boundary[63] == 0xD1 && (uint8_t)boundary[64] == 0x8F,
+         "multibyte char straddles the 64-byte read boundary");
+
+  struct ValidCase {
+    const char* label;
+    std::string source;
+  };
+  std::vector<ValidCase> valid;
+  valid.push_back({"valid cyrillic", cyrillic});
+  valid.push_back({"valid emoji", emoji});
+  valid.push_back({"valid across 64-byte boundary", boundary});
+  for (size_t i = 0; i < valid.size(); i++) {
+    resetFs();
+    BytecodeService service;
+    service.begin();
+    const std::vector<uint8_t> file = scriptFile(*vec, valid[i].source);
+    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("valid", "/tmp/upload.vbc", false),
+                 SCRIPTRES_OK, valid[i].label);
+    expect(service.runScript("valid"), valid[i].label);
+    pump(service);
+    expect(service.vm().getUintVar(1, 0) == 5, valid[i].label);
+  }
+
+  resetFs();
+  BytecodeService service;
+  service.begin();
+  seedUpload("simple");
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+               SCRIPTRES_OK, "utf8 seed save ok");
+  const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
+
+  struct InvalidCase {
+    const char* label;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<InvalidCase> invalid;
+  invalid.push_back({"lone continuation 0x80", {0x80}});
+  invalid.push_back({"overlong C0 AF", {0xC0, 0xAF}});
+  invalid.push_back({"truncated E2 82", {0xE2, 0x82}});
+  invalid.push_back({"surrogate ED A0 80", {0xED, 0xA0, 0x80}});
+  invalid.push_back({"above U+10FFFF F4 90 80 80", {0xF4, 0x90, 0x80, 0x80}});
+  for (size_t i = 0; i < invalid.size(); i++) {
+    const std::vector<uint8_t> file = scriptFileRaw(*vec, invalid[i].bytes);
+    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+                 SCRIPTRES_INVALID, invalid[i].label);
+    expect(stubFsFiles["/scripts/demo.bc"] == before,
+           "invalid UTF-8 leaves existing target untouched");
+
+    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.vbc", false),
+                 SCRIPTRES_INVALID, invalid[i].label);
+    expect(!LittleFS.exists("/scripts/fresh.bc"),
+           "invalid UTF-8 creates no new file");
+  }
+
+  // checkSource checks CRC before UTF-8, so both broken reports CRC.
+  const std::vector<uint8_t> invalidUtf8 =
+      scriptFileRaw(*vec, std::vector<uint8_t>{0xFF, 0xFE, 0x80});
+  std::vector<uint8_t> badCrc = invalidUtf8;
+  badCrc[8] ^= 0xFF;
+  seed("/tmp/upload.vbc", badCrc.data(), (uint16_t)badCrc.size());
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+               SCRIPTRES_CRC, "CRC checked before UTF-8 for existing target");
+  expect(stubFsFiles["/scripts/demo.bc"] == before,
+         "CRC priority leaves existing target untouched");
+  seed("/tmp/upload.vbc", badCrc.data(), (uint16_t)badCrc.size());
+  expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.vbc", false),
+               SCRIPTRES_CRC, "CRC checked before UTF-8 for new target");
+  expect(!LittleFS.exists("/scripts/fresh.bc"),
+         "CRC priority creates no new file");
+}
+
+// ------------------------------------------------- broken files on disk
+
+static void testCorruptStoredFiles() {
+  const fixtures::Vector* vec = fixture("simple");
+  const std::string source = "// stored source\n";
+  const std::vector<uint8_t> good = scriptFile(*vec, source);
+
+  struct Case {
+    const char* label;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<Case> headerCases;
+  Case badMagic = {"bad magic", good};
+  badMagic.bytes[0] = 'X';
+  headerCases.push_back(badMagic);
+  headerCases.push_back(
+      {"short file", std::vector<uint8_t>(good.begin(), good.begin() + 8)});
+  headerCases.push_back(
+      {"truncated file", std::vector<uint8_t>(good.begin(), good.end() - 3)});
+
+  Case wrongCode = {"wrong code size", good};
+  wrongCode.bytes[4] = (uint8_t)((vec->size + 1) & 0xff);
+  wrongCode.bytes[5] = (uint8_t)((vec->size + 1) >> 8);
+  headerCases.push_back(wrongCode);
+
+  Case wrongSource = {"wrong source size", good};
+  const uint16_t sourceSize = (uint16_t)source.size();
+  wrongSource.bytes[6] = (uint8_t)((sourceSize + 1) & 0xff);
+  wrongSource.bytes[7] = (uint8_t)((sourceSize + 1) >> 8);
+  headerCases.push_back(wrongSource);
+
+  for (size_t i = 0; i < headerCases.size(); i++) {
+    resetFs();
+    seed("/scripts/bad.bc", headerCases[i].bytes.data(),
+         (uint16_t)headerCases[i].bytes.size());
+    seed("/scripts/Upper.bc", (const uint8_t*)"x", 1);
+    seed("/scripts/note.txt", (const uint8_t*)"x", 1);
+
+    BytecodeService service;
+    service.begin();
+    expect(service.savedCount() == 1, "only canonical .bc counted");
+    expect(!service.runScript("bad"), headerCases[i].label);
+    const uint8_t state = service.scriptState("bad");
+    expect((state & (SCRIPT_STATE_LOADED | SCRIPT_STATE_ACTIVE)) == 0,
+           "corrupt header file not marked loaded/active");
+    expect(service.lastErrorCode() != (uint8_t)VmError::NONE,
+           "corrupt header file reports error");
+    expectStatus(service.removeScript("bad"), SCRIPTRES_OK,
+                 "corrupt header file removable");
+    expect(!LittleFS.exists("/scripts/bad.bc"),
+           "corrupt header file removed");
+  }
+
+  std::vector<Case> vbcCases;
+  Case badCrc = {"bad VBC CRC", good};
+  badCrc.bytes[kScriptFileHeaderSize + vec->size - 1] ^= 0x5A;
+  vbcCases.push_back(badCrc);
+  Case badStructure = {"bad VBC magic", good};
+  badStructure.bytes[kScriptFileHeaderSize] ^= 0x01;
+  vbcCases.push_back(badStructure);
+
+  for (size_t i = 0; i < vbcCases.size(); i++) {
+    resetFs();
+    seed("/scripts/bad.bc", vbcCases[i].bytes.data(),
+         (uint16_t)vbcCases[i].bytes.size());
+    BytecodeService service;
+    service.begin();
+    expect(service.savedCount() == 1, "valid VSF3 wrapper discovered");
+    expect(!service.runScript("bad"), vbcCases[i].label);
+    const uint8_t state = service.scriptState("bad");
+    expect((state & (SCRIPT_STATE_LOADED | SCRIPT_STATE_ACTIVE)) == 0,
+           "corrupt VBC not marked loaded/active");
+    expect(service.lastErrorCode() != (uint8_t)VmError::NONE,
+           "corrupt VBC reports error");
+    expect(service.scriptCount() == 0, "corrupt VBC leaves no VM entry");
+    expectStatus(service.removeScript("bad"), SCRIPTRES_OK,
+                 "corrupt VBC file removable");
+  }
+}
+
+// ------------------------------------------------ fixtures::kScriptFiles
+
+static void testCrossLanguageScriptFiles() {
+  for (uint16_t i = 0; i < fixtures::kScriptFileCount; i++) {
+    const fixtures::ScriptFileVector& f = fixtures::kScriptFiles[i];
+    resetFs();
+    BytecodeService service;
+    service.begin();
+    seed("/tmp/upload.vbc", f.data, f.size);
+    expectStatus(service.saveScriptFromFile("ts_fixture", "/tmp/upload.vbc", false),
+                 SCRIPTRES_OK, f.name);
+    expect(LittleFS.exists("/scripts/ts_fixture.bc"),
+           "cross-language fixture stored");
+    const std::vector<uint8_t> stored = stubFsFiles["/scripts/ts_fixture.bc"];
+    const std::vector<uint8_t> expected(f.data, f.data + f.size);
+    expect(stored == expected, "stored bytes equal fixture byte for byte");
+    expect(!LittleFS.exists("/tmp/upload.vbc"), "fixture upload moved");
+
+    BytecodeService reopened;
+    reopened.begin();
+    expect(reopened.savedCount() == 1, "fixture survives reopen");
+    expect(reopened.runScript("ts_fixture"), "fixture runs after reopen");
+    pump(reopened);
+    expect(reopened.vm().getUintVar(1, 0) == f.u0, "fixture $u0");
+    expect(reopened.vm().getUintVar(1, 1) == f.u1, "fixture $u1");
+  }
+}
+
+// ------------------------------------------- save/reload/edit cycle
+
+static void testSaveReloadEditCycle() {
+  resetFs();
+  const fixtures::Vector* simple = fixture("simple");
+  const fixtures::Vector* ternary = fixture("ternary");
+  const std::string sourceA = "// first version\n$u0 = 5;\n";
+  const std::string sourceB =
+      "// \xD0\xBE\xD1\x82\xD1\x80\xD0\xB5\xD0\xB4\xD0\xB0\xD0\xBA\xD1\x82"
+      "\xD0\xB8\xD1\x80\xD0\xBE\xD0\xB2\xD0\xB0\xD0\xBD\xD0\xBE\n"
+      "$u0 = $u1 > 0 ? 10 : 20;\n";
+
+  BytecodeService service;
+  service.begin();
+  const std::vector<uint8_t> first = scriptFile(*simple, sourceA);
+  seed("/tmp/upload.vbc", first.data(), (uint16_t)first.size());
+  expectStatus(service.saveScriptFromFile("edit", "/tmp/upload.vbc", false),
+               SCRIPTRES_OK, "first save ok");
+
+  BytecodeService reopened;
+  reopened.begin();
+  expect(reopened.savedCount() == 1, "first version survives reopen");
+  expect(reopened.runScript("edit"), "first version runs");
+  pump(reopened);
+  expect(reopened.vm().getUintVar(1, 0) == 5, "first version result");
+
+  const std::vector<uint8_t> edited = scriptFile(*ternary, sourceB);
+  seed("/tmp/upload.vbc", edited.data(), (uint16_t)edited.size());
+  expectStatus(reopened.saveScriptFromFile("edit", "/tmp/upload.vbc", false),
+               SCRIPTRES_OK, "edited version saves over same name");
+
+  BytecodeService finalService;
+  finalService.begin();
+  expect(finalService.savedCount() == 1, "edited version survives reopen");
+  expect(finalService.runScript("edit"), "edited version runs");
+  pump(finalService);
+  expect(finalService.vm().getUintVar(1, 0) == 20, "edited version result 20");
+
+  const std::vector<uint8_t>& stored = stubFsFiles["/scripts/edit.bc"];
+  expect(stored == edited, "on-disk VSF3 equals edited file");
+  expect(stored.size() == kScriptFileHeaderSize + ternary->size +
+                              sourceB.size(),
+         "edited source size on disk");
+  expect(stored[6] == (uint8_t)(sourceB.size() & 0xff) &&
+             stored[7] == (uint8_t)(sourceB.size() >> 8),
+         "edited source size in header");
+  const uint32_t crc =
+      crc32((const uint8_t*)sourceB.data(), (uint16_t)sourceB.size());
+  for (int i = 0; i < 4; i++) {
+    expect(stored[8 + i] == (uint8_t)(crc >> (8 * i)),
+           "edited source CRC in header");
+  }
+  expect(memcmp(stored.data() + kScriptFileHeaderSize + ternary->size,
+                sourceB.data(), sourceB.size()) == 0,
+         "edited source bytes on disk");
+}
+
 static void testUnrelatedFilesSkipped() {
   resetFs();
   seed("/scripts/evil.txt", (const uint8_t*)"x", 1);
@@ -357,6 +782,15 @@ int main() {
   testInvalidNamesRejected();
   testUnrelatedFilesSkipped();
   testLastScriptDeleteRecreatesDir();
+  testScriptFileLayoutPinned();
+  testHeaderRejections();
+  testSourceCrcRejected();
+  testEmptyAndLargeSource();
+  testExecutionSkipsSource();
+  testUtf8Validation();
+  testCorruptStoredFiles();
+  testCrossLanguageScriptFiles();
+  testSaveReloadEditCycle();
 
   if (failures) {
     printf("%d failure(s)\n", failures);

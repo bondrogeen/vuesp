@@ -23,6 +23,12 @@ extern unsigned stubFsFailRename;  // next N renames fail
 extern unsigned stubFsFailRemove;  // next N removes fail
 extern unsigned stubFsRenameCalls;
 
+// Bytes returned by File::read, for tests asserting what is touched.
+inline unsigned& stubFsReadBytes() {
+  static unsigned count = 0;
+  return count;
+}
+
 namespace fs {
 
 struct StubFileState {
@@ -53,6 +59,7 @@ class File {
     const size_t got = count < available ? count : available;
     if (got > 0) memcpy(dst, _state->data->data() + _state->pos, got);
     _state->pos += got;
+    stubFsReadBytes() += (unsigned)got;
     return got;
   }
 

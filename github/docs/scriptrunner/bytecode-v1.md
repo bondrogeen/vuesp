@@ -1,6 +1,6 @@
 # ScriptRunner Bytecode v1 (контейнер VBC2)
 
-Версия: 7.1.0
+Версия: 7.1.1
 Обновлено: 2026-12-27
 
 Единственный движок ScriptRunner: исходник компилируется в байткод в вебе,
@@ -108,15 +108,15 @@ call('display', 1, 2);
 - **Compile** — исходник → `.vbc`, diagnostics, disassembly, hex, размер и
   глубина стека;
 - **Upload & Run** — сохранить в LittleFS и запустить;
-- **Load from device** — скачать `.vbc` и декомпилировать в канонический
-  исходник;
+- **Load from device** — скачать `.bc` и показать сохранённый исходник
+  (UTF-8 из VSF3, без декомпиляции);
 - **Import** — загрузить `.js`, `.txt` или `.vjs` в редактор;
 - **Download** — сохранить текущий исходник как `.js`.
 
-CLI:
+CLI (на выходе файл VSF3):
 
 ```bash
-node scripts/compile-script.mjs source.js out.vbc
+node scripts/compile-script.mjs source.js out.bc
 ```
 
 Канонический кодогенератор детерминирован: одинаковый исходник и capability
@@ -171,26 +171,25 @@ Magic остался `"VBC1"`, версия контейнера — `version = 
 
 ## Хранение
 
-v1: единый `/www/scripts.bc`.
+v3: по одному файлу VSF3 на скрипт — `/scripts/<name>.bc` (включая `boot`).
 
 ```text
-Header 14 байт:
-  magic "VSP1" | version | count | flags | reserved | tocSize | tocCrc
+Header 12 байт:
+  magic "VSF3" | codeSize u16le | sourceSize u16le | sourceCrc u32le
 
-TOC: count × 25 байт:
-  name[16] | flags | codeOff u16 | codeLen u16 | codeCrc u32
-
-Code blobs
+VBC2-контейнер (codeSize байт, собственный CRC)
+UTF-8 исходник (sourceSize байт, <= 2048, без нормализации)
 ```
 
 - имена lowercase, 1–15 символов, уникальные;
 - `boot` ищется по точному имени; если его нет — автозапуска нет;
-- запись идёт через `scripts.bc.tmp` → `rename`, с `.bak` для отката;
-- TOC и каждый code blob защищены CRC;
-- старые `/www/scripts/<id>.vbc` не мигрируются и не используются;
-- `/www/scripts.txt` больше не используется.
+- загрузка идёт через `/tmp/upload.vbc` → `rename`; перед переименованием
+  проверяются заголовок, CRC исходника (блоками по 64 байта) и контейнер;
+- VM читает только заголовок и байткод, исходник при выполнении не трогается;
+- Файлы с неподдерживаемой версией отклоняются. Перед обновлением
+  экспортируйте исходники; образ LittleFS заменяет пользовательские файлы.
 
-В RAM держатся TOC, карта `name → внутренний id` и кэш контейнеров
+В RAM держатся имена, карта `name → внутренний id` и кэш контейнеров
 (`VBC_CACHE_SLOTS`, default 6). Неактивные скрипты вытесняются.
 
 ## HTTP API
@@ -202,20 +201,22 @@ Code blobs
 |---|---|---|
 | GET | `/api/vm/capabilities` | JSON: VM, лимиты, слоты, функции, события |
 | GET | `/api/vm/list` | JSON: `[{"name":"boot","state":10}]` |
-| GET | `/api/vm/bytecode?name=boot` | скачать контейнер (потоково) |
-| POST | `/api/vm/bytecode?name=boot&request=1&run=1` | загрузить контейнер (тело запроса) |
+| GET | `/api/vm/bytecode?name=boot` | скачать файл VSF3 целиком |
+| POST | `/api/vm/bytecode?name=boot&request=1&run=1` | загрузить файл VSF3 (тело запроса) |
 | GET | `/api/peer/rpc?peer=<id>&cmd=events.list[&page=]` | локальный прокси read-only TEXT RPC к пиру (по требованию, таймаут 400 мс) |
 
 Загрузка возвращает `202 Accepted` и `requestId`; результат сохранения
 приходит сообщением `KEY_SCRIPTSTATUS`. Тело запроса пишется сразу во временный
-файл, без 1-КБ буфера в RAM; проверка контейнера выполняется в `loop()`.
+файл, без буфера на весь файл в RAM; проверка VSF3 и контейнера выполняется в `loop()`.
+Максимальный размер файла — 12 + codeSize + sourceSize (по умолчанию
+12 + 512 + 2048 = 2572 байта).
 
 Пример:
 
 ```bash
 curl -u admin:admin \
   -H 'Content-Type: application/octet-stream' \
-  --data-binary @out.vbc \
+  --data-binary @out.bc \
   'http://<device>/api/vm/bytecode?name=boot&request=1&run=1'
 ```
 
@@ -453,12 +454,9 @@ g++ -std=c++11 -I src -I src/tests -o /tmp/test_bytecode \
   src/tests/arduino_stub.cpp
 /tmp/test_bytecode
 
-# C++ pack format
-g++ -std=c++11 -I src -I src/tests -o /tmp/test_bytecode_pack \
-  src/tests/test_bytecode_pack.cpp \
-  src/runner/bytecode/BytecodeFormat.cpp \
-  src/runner/bytecode/BytecodePack.cpp
-/tmp/test_bytecode_pack
+# C++ хранилище скриптов (VSF3 + ScriptFiles + сервис)
+make -C src/tests test_script_files
+src/tests/test_script_files
 ```
 
 ## Не входит в v1

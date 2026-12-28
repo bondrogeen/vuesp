@@ -1,17 +1,17 @@
 {
-  "version": 2,
+  "version": 3,
   "files": [
     {
       "name": "boot.bc",
-      "sha256": "68f774940505b535029a4c210a94c35566c76171e0c049fdc96f549bcdc47524"
+      "sha256": "a918b9d0f48415db492e9ff43a60de3dbb46098e77c860efd8236684d9362e80"
     },
     {
       "name": "gpio_demo.bc",
-      "sha256": "b4969c245aae55d42a0e8844247448b53813f116c33e46024df731edee92d3c8"
+      "sha256": "9da44953b753acaeb0dcc263f7413864bb85782fe2b41d1d0125afce4f02dd3c"
     },
     {
       "name": "gpio_events.bc",
-      "sha256": "e5179117e16cbc0c4f2e39606161a00b51b6856afea6e3cd35e87c9bc9e8cc24"
+      "sha256": "5e2608230f64e55a092ce9c734ebc9cfe9ef23648a0c27f4b84c29e5164176aa"
     }
   ]
 }

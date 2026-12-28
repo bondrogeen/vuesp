@@ -2,8 +2,9 @@ import VuespStructModule from 'vuesp-struct';
 import { CMD, ENUMS, KEY, PORT, SCRIPT, SCRIPTACT, SCRIPTRES, STRUCTS } from '@/generated/protocol';
 import { DEFAULT_MANIFEST } from '@/scriptProfile';
 import { API } from '@/utils/const';
+import { decodeScriptFile } from '@/lib/script/scriptFile';
 import { createDemoFileSystem } from './filesystem';
-import { createDemoScripts } from './scripts';
+import { createDemoScripts, persistDemoScripts } from './scripts';
 
 const VuespStruct = (VuespStructModule as unknown as { default?: typeof VuespStructModule }).default ?? VuespStructModule;
 
@@ -664,6 +665,7 @@ export const installDemoRuntime = (): void => {
 						}
 						clearScriptTimers(requestName);
 						scripts.delete(requestName);
+						persistDemoScripts(scripts);
 						emitScriptStatus(socket, SCRIPTRES.OK, 0, requestId, requestName);
 						updateScriptInfo();
 						break;
@@ -747,14 +749,21 @@ export const installDemoRuntime = (): void => {
 				setTimeout(() => broadcastScriptStatus(SCRIPTRES.NO_SPACE, 0, requestId, scriptName), 0);
 				return jsonResponse({ state: false, request: requestId });
 			}
-			const bytes = new Uint8Array(await readRequestBody(init?.body));
+			const file = new Uint8Array(await readRequestBody(init?.body));
+			let decoded: { bytes: Uint8Array; source: string };
+			try {
+				decoded = decodeScriptFile(file, DEFAULT_MANIFEST.maxCodeBytes);
+			} catch {
+				return new Response('Invalid script file', { status: 400 });
+			}
 			clearScriptTimers(scriptName);
 			const state = SCRIPT.STATE_LOADED | (run ? SCRIPT.STATE_ACTIVE : 0);
 			scripts.set(scriptName, {
-				source: existing?.source ?? '',
-				bytes,
+				source: decoded.source,
+				bytes: file,
 				state,
 			});
+			persistDemoScripts(scripts);
 			updateScriptInfo();
 			if (run) {
 				const target = [...sockets].find((socket) => socket.readyState === DemoWebSocket.OPEN);

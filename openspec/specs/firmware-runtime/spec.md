@@ -85,14 +85,31 @@
 ### Requirement: Script HTTP API
 
 Устройство SHALL управлять сохранёнными скриптами только через `/api/vm/list`,
-`/api/vm/bytecode` и `/api/vm/capabilities`. `/api/vm/bytecode` SHALL принимать VBC1-контейнер,
-сохранять его по имени и при `run=1` запускать; `/api/vm/list` SHALL возвращать имена
-и состояние, `/api/vm/capabilities` — функции, события и лимиты.
+`/api/vm/bytecode` и `/api/vm/capabilities`. Каждый скрипт SHALL храниться отдельным
+VSF3-файлом в `/scripts/<name>.bc`: 12-байтовый заголовок (magic `VSF3`, `u16 codeSize`,
+`u16 sourceSize`, `u32 sourceCrc`), затем VBC2-контейнер (magic `VBC1`, version 2), затем
+UTF-8 исходник размером не более 2048 байт. `/api/vm/bytecode` POST SHALL принимать
+VSF3-файл, проверять заголовок, CRC исходника, UTF-8 и VBC2-контейнер (контейнер VBC1
+с version 1 отклоняется), сохранять его через `/tmp/upload.vbc` и rename в
+`/scripts/<name>.bc` и при `run=1` запускать; GET SHALL отдавать точный VSF3-файл;
+`/api/vm/list` SHALL возвращать имена и состояние; `/api/vm/capabilities` — функции,
+события и лимиты. Исполнение SHALL читать только заголовок и байткод, не загружая
+исходник в RAM. Старые `/www/scripts.bc` и `/www/scripts.txt` SHALL не использоваться.
 
 #### Scenario: Script is uploaded and run
 
-- **WHEN** валидный VBC1-контейнер отправлен на `/api/vm/bytecode` с именем и `run=1`
-- **THEN** устройство сохраняет скрипт и запускает его
+- **WHEN** валидный VSF3-файл отправлен на `/api/vm/bytecode` с именем и `run=1`
+- **THEN** устройство сохраняет его в `/scripts/<name>.bc` и запускает
+
+#### Scenario: Legacy VBC1 container is rejected
+
+- **WHEN** на `/api/vm/bytecode` отправлен контейнер VBC1 с version 1
+- **THEN** устройство отклоняет загрузку
+
+#### Scenario: Saved script is returned as VSF3
+
+- **WHEN** клиент запрашивает GET `/api/vm/bytecode` для сохранённого скрипта
+- **THEN** устройство возвращает точный VSF3-файл из `/scripts/<name>.bc`
 
 #### Scenario: Script capabilities are available
 

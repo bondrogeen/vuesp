@@ -12,7 +12,7 @@
 | `data-schema.mjs` + `data_schema_gen.cpp` | `src/data/DataSchema.h` | `vue/src/generated/scriptData.ts` |
 | `opcodes.mjs` | `src/runner/bytecode/opcodes.yaml` | `src/runner/bytecode/Opcode.h` |
 | `bytecode-vectors.mjs` | `vuesp-components/script/core` | `src/tests/fixtures/bytecode_vectors.h` |
-| `default-scripts.mjs` | `scripts/defaults/*.js` | `src/generated/defaultScripts.h` |
+| `default-scripts.mjs` | `scripts/defaults/*.js` | `data/scripts/*.bc`, `scripts/defaults/files.generated.json` |
 
 Каждый генератор поддерживает `--check`: он не пишет файл, а проверяет, что
 сгенерированный артефакт актуален. Это используется в CI.

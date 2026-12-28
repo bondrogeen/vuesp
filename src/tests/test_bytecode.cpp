@@ -458,6 +458,44 @@ static void testVmBudgetLongCall() {
   stub_micros_offset = 0;
 }
 
+// Compiled offline from: log('S', len('Test'), chr(66));
+static const uint8_t kScratchPreempt[] = {
+    0x56, 0x42, 0x43, 0x31, 0x02, 0x00, 0x1c, 0x00, 0x0d, 0x00, 0x02, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x2e, 0x18, 0x9c, 0xe7,
+    0x74, 0x1c, 0x7a, 0x61, 0x04, 0x01, 0x00, 0x53, 0x04, 0x04, 0x00, 0x54,
+    0x65, 0x73, 0x74, 0x08, 0x00, 0x00, 0x08, 0x01, 0x00, 0x4b, 0x04, 0x42,
+    0x4c, 0x46, 0x03, 0x43};
+
+// One instruction per update preempts the context between CHR and LOG. The
+// temporary string returned by chr(66) lives in scratch and must survive until
+// log() formats its arguments; formatting the number 4 also uses scratch.
+static void testVmScratchPreempt() {
+  BytecodeVM vm;
+  setupVm(vm);
+  Capabilities preemptCaps = kCaps;
+  preemptCaps.instrPerTick = 1;
+  preemptCaps.usPerTick = 1;
+  vm.setCapabilities(preemptCaps);
+
+  expect(vm.loadScript(1, kScratchPreempt, (uint16_t)sizeof(kScratchPreempt)),
+         "scratch_preempt loads");
+  for (uint8_t run = 0; run < 20; run++) {
+    resetVmState();
+    if (vm.runScript(1) < 0) {
+      expect(false, "scratch_preempt runs");
+      break;
+    }
+    for (uint16_t i = 0; i < 32 && vm.isBusy(); i++) vm.update(stub_millis);
+    const bool logged = strcmp(g_log, "LOG[1]: S 4 B") == 0;
+    if (!logged || vm.isBusy() || vm.lastError() != VmError::NONE) {
+      expect(!vm.isBusy(), "scratch_preempt completes");
+      expect(vm.lastError() == VmError::NONE, "scratch_preempt has no error");
+      expect(logged, "chr result survives preemption until log");
+      break;
+    }
+  }
+}
+
 static void testVmLog() {
   BytecodeVM vm;
   setupVm(vm);
@@ -1106,6 +1144,7 @@ int main() {
   testVmData();
   testVmExternal();
   testVmLog();
+  testVmScratchPreempt();
   testVmStrings();
   testVmArrayOps();
   testVmFloat();

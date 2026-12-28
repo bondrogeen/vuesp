@@ -8,8 +8,10 @@ of static RAM. The target is ESP8266 (80 KB RAM, 4 MB flash) and ESP32. The
 firmware is cooperative: `loop()` calls `loopRunner(now)`, `wait()` must not
 block, and HTTP/WebSocket work is served by `ESPAsyncWebServer`.
 
-The bytecode engine replaces the legacy text engine. `/cmd` and `scripts.txt`
-are removed; scripts are managed through `/vm/*`.
+The bytecode engine is the only engine. `/cmd` is removed and `scripts.txt` /
+`/www/scripts.bc` are not used; scripts are stored as per-script VSF3 files
+`/scripts/<name>.bc` and managed through `/api/vm/*` and WebSocket script
+messages.
 
 ## Goals / Non-Goals
 
@@ -27,7 +29,8 @@ are removed; scripts are managed through `/vm/*`.
 **Non-Goals:**
 
 - Full JavaScript, closures, dynamic typing beyond current slots, or recursion.
-- Replacing the text engine or migrating `scripts.txt`.
+- Migrating `scripts.txt` or providing backward compatibility with old
+  script files.
 - Hand-editing bytecode in the UI; hex and disassembly are read-only.
 - Cross-device bytecode portability: bytecode is compiled for a capability
   profile (function/event ids) and is not portable between different profiles.
@@ -110,7 +113,9 @@ The codegen is canonical: no optimization passes in v1, fixed statement order,
 fixed formatting. The decompiler walks instructions, rebuilds expressions by
 simulating the value stack, and uses the block table for `if/else`, `while`,
 `on` and ternary. This makes `compile(decompile(x))` equal to `x` and
-`decompile(compile(s))` stable.
+`decompile(compile(s))` stable. The editor shows the original UTF-8 source
+stored in the VSF3 file; the decompiler is for inspection and canonical
+representation, not for replacing the saved source.
 
 Semantic checks cover block balance, slot bounds, arity, known functions and
 events, string/array limits, stack depth and code size. Errors carry a stable
@@ -132,18 +137,35 @@ or events are compile errors. This removes the current drift between
 
 ### 7. Storage and transport
 
-- Flash: `/www/scripts.bc`, a header plus TOC plus code blobs. Writes use
-  `scripts.bc.tmp` → flush → rename; a failed write leaves the old file intact.
-- Flash is the source of truth; RAM holds the TOC, a `name → id` map and the
-  active code cache (default 3 slots).
-- HTTP: `GET /script/list`, `GET/POST/DELETE /script/bytecode?name=N`,
-  `POST /script/run?name=N`, `GET /script/capabilities`, `GET /script/status`.
-  Uploads and downloads are binary and bypass `Message.text[256]`.
-- Run/stop/status can also use existing WebSocket messages. `/fs`, `/update`
-  and `/esp` are untouched; legacy `/cmd` is removed.
-- The web page fetches list + bytecode, decompiles on open, compiles on save,
-  shows diagnostics/hex/disassembly, and uploads. It can download a `.vbc`
-  file for inspection.
+- Flash: one VSF3 file per script at `/scripts/<name>.bc` (including `boot`).
+  The 12-byte header is `magic "VSF3" | codeSize u16le | sourceSize u16le |
+  sourceCrc u32le`, followed by the raw VBC2 container (`magic "VBC1"`,
+  `version = 2`, own CRC) and the original UTF-8 source (at most 2048 bytes,
+  not normalized). Names are lowercase `1..15` chars and unique. There is no
+  `/www/scripts.bc`, `scripts.bc.tmp` or `scripts.txt` store.
+- Upload: HTTP streams the body to `/tmp/upload.vbc`; on device commit, the
+  firmware validates the VSF3 header (magic, code/source sizes, exact file
+  size), source CRC32, UTF-8 source and the VBC2 container
+  (`parseContainer` + `verifyContainer`), then `rename()`s the temp file to
+  `/scripts/<name>.bc`. On any failure the previous file stays intact and no
+  new script is stored.
+- Flash is the source of truth; RAM holds script names, a `name → internal id`
+  map and the active container cache (`VBC_CACHE_SLOTS`, default 6). Runtime
+  loads only the 12-byte header plus `codeSize` bytes of VBC2 bytecode; the
+  stored source is not read or loaded into RAM during execution.
+- HTTP: `GET /api/vm/capabilities`, `GET /api/vm/list`,
+  `GET /api/vm/bytecode?name=N` (download VSF3 file),
+  `POST /api/vm/bytecode?name=N&request=1&run=1` (upload VSF3 file, returns
+  `202` and the final result arrives in `KEY_SCRIPTSTATUS`). Run, stop,
+  stop-all, remove and status use WebSocket `KEY_SCRIPTCMD` (`SCRIPTACT_*`) and
+  `KEY_SCRIPTSTATUS`; there is no `/api/vm/status`. Uploads and downloads are
+  binary and bypass `Message.text[256]`. `/api/fs`, `/api/update` and `/esp`
+  are untouched; legacy `/cmd` is removed.
+- The web page fetches list + VSF3 files, restores the saved UTF-8 source on
+  open (without decompilation), compiles on save, wraps the VBC2 container and
+  source into VSF3, shows diagnostics/hex/disassembly, and uploads. The
+  decompiler remains for inspection/canonical representation and does not
+  replace the stored source.
 
 ### 8. Execution model
 
@@ -196,15 +218,18 @@ This prevents format and VM drift.
    golden vectors and round-trip tests.
 3. **Phase 2** — C++ reader, verifier, VM and host tests against the same
    vectors; no firmware integration yet.
-4. **Phase 3** — `scripts.bc` store, `/script/*` endpoints, capability
-   manifest, status/errors.
-5. **Phase 4** — web studio: editor, diagnostics, hex/disasm, upload/run,
-   decompile-on-open.
-6. **Phase 5** — enable behind `ENABLE_BYTECODE_VM`, on-device smoke tests,
-   document the new language and limits. The old engine remains the default.
+4. **Phase 3** — per-script VSF3 store at `/scripts/<name>.bc` with
+   `/tmp/upload.vbc` → rename, `/api/vm/*` endpoints, capability manifest,
+   status/errors.
+5. **Phase 4** — web studio: editor, diagnostics, hex/disasm, source restore
+   from VSF3, compile/upload/run.
+6. **Phase 5** — single engine enabled in all builds, on-device smoke tests,
+   document the language, VSF3 storage and limits. The old text engine and
+   `ENABLE_BYTECODE_VM` are removed.
 
-Rollback: disable the flag and keep using `ScriptRunner`; no data migration is
-required because `scripts.txt` is untouched.
+Rollback: there is no legacy engine and no migration path; scripts are backed
+up via Download/export or copied from `/scripts/<name>.bc` before a LittleFS
+image update, which replaces user files.
 
 ## Open Questions
 

@@ -45,6 +45,87 @@ bool readFull(File& file, uint8_t* buffer, uint16_t len) {
   return true;
 }
 
+struct ScriptHeader {
+  uint16_t codeSize;
+  uint16_t sourceSize;
+  uint32_t sourceCrc;
+};
+
+bool readScriptHeader(File& file, ScriptHeader& header) {
+  uint8_t raw[kScriptFileHeaderSize];
+  if (!readFull(file, raw, sizeof(raw)) || memcmp(raw, "VSF3", 4) != 0) {
+    return false;
+  }
+  header.codeSize = readU16(raw + 4);
+  header.sourceSize = readU16(raw + 6);
+  header.sourceCrc = readU32(raw + 8);
+  return header.codeSize >= kHeaderSize && header.codeSize <= kMaxCodeBytes &&
+         header.sourceSize <= kMaxSourceBytes &&
+         file.size() ==
+             (size_t)kScriptFileHeaderSize + header.codeSize + header.sourceSize;
+}
+
+struct Utf8State {
+  uint8_t remaining;
+  uint8_t lo;
+  uint8_t hi;
+};
+
+bool utf8Feed(Utf8State& state, uint8_t byte) {
+  if (state.remaining == 0) {
+    if (byte <= 0x7f) return true;
+    if (byte >= 0xc2 && byte <= 0xdf) {
+      state.remaining = 1;
+      state.lo = 0x80;
+      state.hi = 0xbf;
+      return true;
+    }
+    if (byte >= 0xe0 && byte <= 0xef) {
+      state.remaining = 2;
+      state.lo = byte == 0xe0 ? 0xa0 : 0x80;
+      state.hi = byte == 0xed ? 0x9f : 0xbf;
+      return true;
+    }
+    if (byte >= 0xf0 && byte <= 0xf4) {
+      state.remaining = 3;
+      state.lo = byte == 0xf0 ? 0x90 : 0x80;
+      state.hi = byte == 0xf4 ? 0x8f : 0xbf;
+      return true;
+    }
+    return false;
+  }
+  if (byte < state.lo || byte > state.hi) return false;
+  state.remaining--;
+  state.lo = 0x80;
+  state.hi = 0xbf;
+  return true;
+}
+
+uint8_t checkSource(File& file, const ScriptHeader& header) {
+  uint8_t buf[64];
+  uint32_t crc = 0xffffffffu;
+  Utf8State utf8 = {0, 0x80, 0xbf};
+  bool utf8Valid = true;
+  uint16_t remaining = header.sourceSize;
+  while (remaining) {
+    const uint16_t n = remaining < sizeof(buf) ? remaining : sizeof(buf);
+    if (!readFull(file, buf, n)) return SCRIPTRES_IO;
+    crc = crc32Update(crc, buf, n);
+    if (utf8Valid) {
+      for (uint16_t i = 0; i < n; i++) {
+        if (!utf8Feed(utf8, buf[i])) {
+          utf8Valid = false;
+          break;
+        }
+      }
+    }
+    remaining = (uint16_t)(remaining - n);
+  }
+  if ((crc ^ 0xffffffffu) != header.sourceCrc) return SCRIPTRES_CRC;
+  if (!utf8Valid || utf8.remaining != 0) return SCRIPTRES_INVALID;
+  return SCRIPTRES_OK;
+}
+
 }  // namespace
 
 BytecodeService bytecodeService;
@@ -124,13 +205,13 @@ int8_t BytecodeService::loadEntryToSlot(uint8_t index, uint8_t id,
     error = VmError::PARSE;
     return -1;
   }
-  const size_t size = file.size();
-  if (size == 0 || size > sizeof(_slots[slot].data)) {
+  ScriptHeader header;
+  if (!readScriptHeader(file, header)) {
     file.close();
-    error = VmError::BOUNDS;
+    error = VmError::PARSE;
     return -1;
   }
-  const bool ok = readFull(file, _slots[slot].data, (uint16_t)size);
+  const bool ok = readFull(file, _slots[slot].data, header.codeSize);
   file.close();
   if (!ok) {
     error = VmError::PARSE;
@@ -139,7 +220,7 @@ int8_t BytecodeService::loadEntryToSlot(uint8_t index, uint8_t id,
 
   _slots[slot].used = true;
   _slots[slot].id = id;
-  _slots[slot].len = (uint16_t)size;
+  _slots[slot].len = header.codeSize;
   return slot;
 }
 
@@ -150,22 +231,28 @@ uint8_t BytecodeService::saveScriptFromFile(const char* name, const char* path,
   {
     File file = LittleFS.open(path, "r");
     if (!file) return SCRIPTRES_IO;
-    size = file.size();
-    if (size == 0 || size > kMaxCodeBytes) {
+    ScriptHeader header;
+    if (!readScriptHeader(file, header)) {
       file.close();
       return SCRIPTRES_INVALID;
     }
+    size = header.codeSize;
     data = (uint8_t*)malloc(size);
     if (!data) {
       file.close();
       return SCRIPTRES_NO_SPACE;
     }
-    if (!readFull(file, data, (uint16_t)size)) {
+    if (!readFull(file, data, header.codeSize)) {
       file.close();
       free(data);
       return SCRIPTRES_IO;
     }
+    const uint8_t status = checkSource(file, header);
     file.close();
+    if (status != SCRIPTRES_OK) {
+      free(data);
+      return status;
+    }
   }
 
   ContainerView view;

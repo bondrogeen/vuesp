@@ -67,12 +67,12 @@ Generated-файлы прошивки и web UI SHALL соответствова
 
 ### Requirement: Scripts and user files
 
-Пользовательские скрипты SHALL храниться в `scripts.txt` и/или `scripts/`, а файловые операции через `/fs` SHALL работать только внутри LittleFS устройства.
+Пользовательские скрипты SHALL храниться отдельными VSF3-файлами в `/scripts/<name>.bc`, а файловые операции через `/fs` SHALL работать только внутри LittleFS устройства.
 
 #### Scenario: Scripts persist
 
 - **WHEN** пользователь сохраняет скрипт и перезагружает устройство
-- **THEN** скрипт остаётся доступным
+- **THEN** VSF3-файл остаётся доступным в `/scripts/<name>.bc`
 
 #### Scenario: Files stay inside LittleFS
 

@@ -42,6 +42,7 @@ static uint16_t bytecodeRequestId(AsyncWebServerRequest* request) {
 
 static void onBytecodeBody(AsyncWebServerRequest* request, uint8_t* data,
                            size_t len, size_t index, size_t total) {
+  if (request->_tempObject == (void*)1) return;
   if (index == 0) {
     if (g_uploadOpen || scriptProtocol.isBusy()) {
       request->_tempObject = (void*)1;
@@ -72,8 +73,8 @@ static void onBytecodeBody(AsyncWebServerRequest* request, uint8_t* data,
     g_uploadFailed = true;
     return;
   }
-  if ((total > 0 && total > kMaxCodeBytes) ||
-      g_uploadLen + len > kMaxCodeBytes) {
+  if ((total > 0 && total > kMaxScriptFileBytes) ||
+      len > kMaxScriptFileBytes - g_uploadLen) {
     g_uploadFailed = true;
     return;
   }
