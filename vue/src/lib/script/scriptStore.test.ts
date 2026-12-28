@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { compile, configureScriptCore, crc32 } from 'vuesp-components/script/core';
-import { encodeScriptFile } from './scriptFile.ts';
+import { decodeScriptFile, encodeScriptFile } from './scriptFile.ts';
 import { decodeScriptStore, encodeScriptStore, SCRIPT_STORE_VERSION } from './scriptStore.ts';
-import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './types.ts';
+import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './profile.ts';
 
 configureScriptCore({ manifest: DEFAULT_MANIFEST, eventArgNames: EVENT_ARG_NAMES });
 
@@ -45,12 +45,17 @@ test('encode/decode round-trips several scripts with cyrillic, comments and CRLF
     decoded.map((entry) => entry.name),
     ['alpha', 'zeta']
   );
+  assert.deepEqual(decoded[0], { name: 'alpha', file: b.file });
+  assert.deepEqual(decoded[1], { name: 'zeta', file: a.file });
   assert.deepEqual(decoded[0].file, b.file);
-  assert.deepEqual(decoded[0].bytes, b.bytes);
-  assert.equal(decoded[0].source, sourceB);
   assert.deepEqual(decoded[1].file, a.file);
-  assert.deepEqual(decoded[1].bytes, a.bytes);
-  assert.equal(decoded[1].source, sourceA);
+
+  const decodedB = decodeScriptFile(decoded[0].file, MAX_CODE);
+  assert.deepEqual(decodedB.bytes, b.bytes);
+  assert.equal(decodedB.source, sourceB);
+  const decodedA = decodeScriptFile(decoded[1].file, MAX_CODE);
+  assert.deepEqual(decodedA.bytes, a.bytes);
+  assert.equal(decodedA.source, sourceA);
   assert.deepEqual(
     [...decoded[1].file.subarray(0, 4)],
     [...'VSF3'].map((c) => c.charCodeAt(0))
@@ -159,6 +164,7 @@ test('decode rejects files that are not valid VSF3 containers', () => {
   new DataView(badUtf8.buffer, badUtf8.byteOffset, badUtf8.byteLength).setUint32(8, crc32(Uint8Array.of(0x80)), true);
 
   for (const candidate of [new Uint8Array(40), file.subarray(0, 8), badMagic, badCrc, badUtf8]) {
+    assert.throws(() => decodeScriptFile(candidate, MAX_CODE), Error);
     expectInvalid(storeWithFile(candidate));
   }
 });

@@ -460,7 +460,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "deleteConfirm": "Delete script?",
-    "deleteHint": "The script will be removed from the pack.",
+    "deleteHint": "The script will be removed from the device.",
     "deleted": "Script deleted",
     "download": "Download",
     "reloaded": "Reset",

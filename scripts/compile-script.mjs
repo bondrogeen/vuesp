@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { DEFAULT_MANIFEST } from '../vue/src/lib/script/types.ts';
+import { DEFAULT_MANIFEST } from '../vue/src/lib/script/profile.ts';
 import { encodeScriptFile } from '../vue/src/lib/script/scriptFile.ts';
 
 const requireFromVue = createRequire(new URL('../vue/package.json', import.meta.url));

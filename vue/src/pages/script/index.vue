@@ -23,7 +23,6 @@ import { fetchPeerEventsList } from '@/utils/peerRpc';
 import {
   SCRIPT_STATE,
   getMessageText,
-  getPackErrorName,
   getVmErrorName,
   isScriptError,
 } from '@/utils/scriptStudio';
@@ -174,7 +173,6 @@ const loadedCount = computed(
 
 const metrics = computed<IRuntimeMetric[]>(() => {
   const value = runtime.value;
-  const packName = getPackErrorName(value?.packError ?? 0);
   const errorName = value?.error ? getVmErrorName(value.error) : $t('scriptStudio.noError');
   const errorScript = scripts.value.find((script) => isScriptError(script.state))?.name ?? '';
   const errorText = [errorName, errorScript].filter(Boolean).join(' · ');
@@ -182,7 +180,6 @@ const metrics = computed<IRuntimeMetric[]>(() => {
     { key: 'scripts', label: $t('scriptStudio.savedCount'), value: `${scripts.value.length}/${maxScripts.value}` },
     { key: 'cacheSlots', label: $t('scriptStudio.cacheSlots'), value: String(manifest.value.cacheSlots ?? projectConfig.cacheSlots) },
     { key: 'vm', label: 'VM', value: `v${manifest.value.vm}` },
-    { key: 'pack', label: 'Pack', value: packName, isError: Boolean(value?.packError) },
     {
       key: 'lastError',
       label: $t('scriptStudio.lastError'),

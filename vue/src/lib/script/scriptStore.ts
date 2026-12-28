@@ -7,9 +7,9 @@ export interface IScriptStoreEntry {
 	file: Uint8Array;
 }
 
-export interface IDecodedScriptStoreEntry extends IScriptStoreEntry {
-	bytes: Uint8Array;
-	source: string;
+export interface IDecodedScriptStoreEntry {
+	name: string;
+	file: Uint8Array;
 }
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -99,8 +99,8 @@ export const decodeScriptStore = (raw: string, maxCodeBytes: number): IDecodedSc
 		if (typeof name !== 'string' || !SCRIPT_NAME_PATTERN.test(name)) failStore();
 		if (typeof fileRaw !== 'string') failStore();
 		const file = decodeBase64(fileRaw);
-		const decoded = decodeScriptFile(file, maxCodeBytes);
-		entries.push({ name, file, bytes: decoded.bytes, source: decoded.source });
+		decodeScriptFile(file, maxCodeBytes);
+		entries.push({ name, file });
 	}
 	return entries;
 };

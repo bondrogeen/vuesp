@@ -13,9 +13,9 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
 
 - Add a `BytecodeRunner` for ESP8266/ESP32 that replaces the text
   `ScriptRunner`; no legacy text engine remains.
-- Add a versioned bytecode container (VBC2, magic `VBC1`, `version = 2`) with
-  code, constants, block and handler tables, CRC and a load-time verifier;
-  VBC1 (`version = 1`) containers are rejected.
+- Add a versioned bytecode container (VBC3, magic `VBC3`, `version = 3`,
+  24-byte header) with code, constants, block and handler tables, CRC and a
+  load-time verifier; containers with another version are rejected.
 - Add a stack VM with tagged values, structured control flow, `WAIT`,
   script/external calls, events and the existing providers.
 - Add a TypeScript compiler and decompiler for a JavaScript-like language with
@@ -28,17 +28,18 @@ diagnostics plus a lossless source ↔ bytecode round-trip.
   run/stop/remove/status. Binary uploads and downloads bypass
   `Message.text[256]`.
 - Store each script as a separate VSF3 file `/scripts/<name>.bc`: a 12-byte
-  header (`magic "VSF3"`, `codeSize`, `sourceSize`, source CRC32), the raw VBC2
+  header (`magic "VSF3"`, `codeSize`, `sourceSize`, source CRC32), the raw VBC3
   container and the original UTF-8 source (up to 2048 bytes). Uploads use
-  `/tmp/upload.vbc` → `rename`; the device verifies the header, source CRC,
+  `/tmp/upload.bc` → `rename`; the device verifies the header, source CRC,
   UTF-8 and container before commit. Execution reads only the header and
   bytecode.
 - Add a web studio with editor, compile diagnostics, hex/disassembly,
   upload/run and source restore from VSF3; the decompiler remains for
   inspection/canonical representation, not for replacing the saved source.
-- **BREAKING:** only VBC2 bytecode is executed and only VSF3 `/scripts/<name>.bc`
-  files are read; `/www/scripts.bc`, `scripts.txt` and VBC1 containers are not
-  used. There is no backward compatibility, migration path or legacy engine.
+- **BREAKING:** only VBC3 bytecode is executed and only VSF3 `/scripts/<name>.bc`
+  files are read; `/www/scripts.bc`, `scripts.txt` and containers with other
+  versions are not used. There is no backward compatibility, migration path or
+  legacy engine.
 
 ## Capabilities
 

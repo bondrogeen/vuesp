@@ -53,7 +53,6 @@ enum scriptAct : uint8_t {
   SCRIPTACT_STOP = 2,
   SCRIPTACT_STOP_ALL = 3,
   SCRIPTACT_REMOVE = 4,
-  SCRIPTACT_SAVE = 5,
   SCRIPTACT_END
 };
 
@@ -76,8 +75,6 @@ enum scriptState : uint8_t {
   SCRIPT_STATE_ERROR = 0x04,
   SCRIPT_STATE_BOOT = 0x08
 };
-
-#define SCRIPT_FLAG_RUN 0x01
 
 enum portMode : uint16_t {
   PORT_NONE = 0,

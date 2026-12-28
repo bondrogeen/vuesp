@@ -361,7 +361,6 @@ export const installDemoRuntime = (): void => {
 		send(socket, 'SCRIPTSTATUS', {
 			result,
 			state,
-			packError: 0,
 			requestId,
 			error: 0,
 			errorPc: 0,
@@ -670,16 +669,6 @@ export const installDemoRuntime = (): void => {
 						updateScriptInfo();
 						break;
 					}
-					case SCRIPTACT.SAVE: {
-						const script = scripts.get(requestName);
-						if (!script) {
-							emitScriptStatus(socket, SCRIPTRES.NOT_FOUND, 0, requestId, requestName);
-							break;
-						}
-						script.state = SCRIPT.STATE_LOADED;
-						emitScriptStatus(socket, SCRIPTRES.OK, script.state, requestId, requestName);
-						break;
-					}
 					default:
 						emitScriptStatus(socket, SCRIPTRES.INVALID, 0, requestId, requestName);
 						break;
@@ -731,7 +720,7 @@ export const installDemoRuntime = (): void => {
 			if (method !== 'POST') {
 				const script = scripts.get(name);
 				if (!script) return new Response('Not found', { status: 404 });
-				const bytes = new Uint8Array(script.bytes);
+				const bytes = new Uint8Array(script.file);
 				return new Response(bytes.buffer, {
 					status: 200,
 					headers: { 'Content-Type': 'application/octet-stream' },
@@ -750,17 +739,15 @@ export const installDemoRuntime = (): void => {
 				return jsonResponse({ state: false, request: requestId });
 			}
 			const file = new Uint8Array(await readRequestBody(init?.body));
-			let decoded: { bytes: Uint8Array; source: string };
 			try {
-				decoded = decodeScriptFile(file, DEFAULT_MANIFEST.maxCodeBytes);
+				decodeScriptFile(file, DEFAULT_MANIFEST.maxCodeBytes);
 			} catch {
 				return new Response('Invalid script file', { status: 400 });
 			}
 			clearScriptTimers(scriptName);
 			const state = SCRIPT.STATE_LOADED | (run ? SCRIPT.STATE_ACTIVE : 0);
 			scripts.set(scriptName, {
-				source: decoded.source,
-				bytes: file,
+				file,
 				state,
 			});
 			persistDemoScripts(scripts);

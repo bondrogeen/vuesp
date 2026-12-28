@@ -3,7 +3,7 @@
 ## Purpose
 
 Defines the bytecode-based ScriptRunner: the device stores each script as a
-VSF3 file (VBC2 bytecode plus the original UTF-8 source) and executes only
+VSF3 file (VBC3 bytecode plus the original UTF-8 source) and executes only
 verified bytecode, while the web compiles a JavaScript-like source, restores
 the saved source, and decompiles bytecode for inspection and canonical
 representation.
@@ -13,20 +13,19 @@ representation.
 ### Requirement: Bytecode container contract
 
 The device SHALL accept a versioned bytecode container identified by magic
-`VBC1` and version byte `2` (VBC2). Containers with `version = 1` (VBC1) or any
-other version SHALL be rejected; there is no backward compatibility. The
+`VBC3` and version byte `3` (VBC3). Containers with any other version SHALL be
+rejected; there is no backward compatibility. The
 container SHALL contain code, a typed constant pool, a block table, a handler
 table and a CRC. The web SHALL produce and consume the same container.
 
 #### Scenario: Valid container is accepted
 
-- **WHEN** the web uploads a VBC2 container with a valid CRC
+- **WHEN** the web uploads a VBC3 container with a valid CRC
 - **THEN** the device stores it and reports success
 
 #### Scenario: Unsupported version is rejected
 
-- **WHEN** the container version is not 2, including a VBC1 container with
-  `version = 1`
+- **WHEN** the container version is not 3
 - **THEN** the device rejects it with a version error and stores nothing
 
 #### Scenario: Corrupted container is rejected
@@ -92,7 +91,7 @@ with named parameters; and `return`.
 
 - **WHEN** a script executes `call('blink', 1, 2)`
 - **THEN** `blink` is loaded on demand from `/scripts/blink.bc` (header and
-  VBC2 bytecode only) and observes `$c0 == 1`, `$c1 == 2`; the caller does not
+  VBC3 bytecode only) and observes `$c0 == 1`, `$c1 == 2`; the caller does not
   wait for a return value
 
 #### Scenario: Recursive call is rejected
@@ -200,7 +199,7 @@ against the manifest and reject unknown symbols.
 
 The device SHALL persist each script as a separate LittleFS file
 `/scripts/<name>.bc` in VSF3 format, commit uploads atomically by rename from
-`/tmp/upload.vbc`, and leave the previous file intact on any failed write or
+`/tmp/upload.bc`, and leave the previous file intact on any failed write or
 validation. Script names SHALL match `[a-z_][a-z0-9_-]{0,14}`, be unique, and
 `boot` SHALL resolve by exact name; execution MUST NOT load stored source into
 RAM.
@@ -209,7 +208,7 @@ RAM.
 
 - **WHEN** a VSF3 file with a 12-byte header
   `magic "VSF3" | codeSize u16le | sourceSize u16le | sourceCrc u32le`, the raw
-  VBC2 container (`codeSize` bytes) and the original UTF-8 source
+  VBC3 container (`codeSize` bytes) and the original UTF-8 source
   (`sourceSize` bytes, not normalized) is uploaded and the device restarts
 - **THEN** the script is still available for download and execution from
   `/scripts/<name>.bc`
@@ -224,7 +223,7 @@ RAM.
 #### Scenario: Corrupt or truncated file is rejected
 
 - **WHEN** the VSF3 header has a bad magic, wrong sizes, trailing bytes, a code
-  size below the VBC2 header or above the configured limit
+  size below the VBC3 container header or above the configured limit
 - **THEN** the device rejects the file and stores nothing
 
 #### Scenario: Invalid source CRC is rejected
@@ -249,7 +248,7 @@ RAM.
 - **WHEN** a stored script with a large source is executed or reloaded after
   reboot
 - **THEN** the device reads only the 12-byte header and `codeSize` bytes of
-  VBC2 bytecode; the source is not read or loaded into RAM
+  VBC3 bytecode; the source is not read or loaded into RAM
 
 #### Scenario: Legacy files are not used
 
@@ -279,9 +278,9 @@ behavior.
 #### Scenario: Upload then run
 
 - **WHEN** the web sends `POST /api/vm/bytecode?name=N&request=1&run=1` with a
-  valid VSF3 binary body streamed to `/tmp/upload.vbc`
+  valid VSF3 binary body streamed to `/tmp/upload.bc`
 - **THEN** the device returns `202 Accepted` with the request id, verifies the
-  header, source CRC, UTF-8 and VBC2 container, stores and runs it, and reports
+  header, source CRC, UTF-8 and VBC3 container, stores and runs it, and reports
   the final save result in `KEY_SCRIPTSTATUS`
 
 #### Scenario: Oversized payload is rejected
@@ -365,8 +364,8 @@ contexts SHALL continue running.
 
 ### Requirement: Bytecode-only execution
 
-The firmware SHALL execute scripts only as verified VBC2 bytecode (magic
-`VBC1`, `version = 2`). The legacy text engine, `/cmd`, `/www/scripts.bc` and
+The firmware SHALL execute scripts only as verified VBC3 bytecode (magic
+`VBC3`, `version = 3`). The legacy text engine, `/cmd`, `/www/scripts.bc` and
 `/www/scripts.txt` SHALL NOT be present or used; scripts are stored only as
 per-script VSF3 files `/scripts/<name>.bc` and managed through `/api/vm/*` and
 the WebSocket script control messages.
@@ -379,6 +378,6 @@ the WebSocket script control messages.
 #### Scenario: Scripts are managed as bytecode
 
 - **WHEN** a script is saved or run
-- **THEN** it is stored as a VSF3 file `/scripts/<name>.bc` containing a VBC2
-  container plus the original source, and executed as verified VBC2 bytecode
+- **THEN** it is stored as a VSF3 file `/scripts/<name>.bc` containing a VBC3
+  container plus the original source, and executed as verified VBC3 bytecode
   through `/api/vm/*` or `KEY_SCRIPTCMD`

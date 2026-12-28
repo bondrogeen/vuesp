@@ -16,7 +16,6 @@ using namespace vuesp::bytecode;
 
 namespace {
 
-static const char kUploadTmp[] = "/tmp/upload.vbc";
 static File g_uploadFile;
 static bool g_uploadOpen = false;
 static uint32_t g_uploadLen = 0;
@@ -52,8 +51,8 @@ static void onBytecodeBody(AsyncWebServerRequest* request, uint8_t* data,
     g_uploadLen = 0;
     g_uploadFailed = false;
     g_uploadHandedOff = false;
-    LittleFS.remove(kUploadTmp);
-    g_uploadFile = LittleFS.open(kUploadTmp, "w");
+    LittleFS.remove(kScriptUploadPath);
+    g_uploadFile = LittleFS.open(kScriptUploadPath, "w");
     g_uploadOpen = (bool)g_uploadFile;
     if (!g_uploadOpen) {
       g_uploadFailed = true;
@@ -65,7 +64,7 @@ static void onBytecodeBody(AsyncWebServerRequest* request, uint8_t* data,
         g_uploadFile.close();
         g_uploadOpen = false;
       }
-      if (!g_uploadHandedOff) LittleFS.remove(kUploadTmp);
+      if (!g_uploadHandedOff) LittleFS.remove(kScriptUploadPath);
     });
   }
 
@@ -98,26 +97,26 @@ static void onBytecodePost(AsyncWebServerRequest* request) {
 
   char name[kMaxScriptNameLen];
   if (!bytecodeNameFromRequest(request, name)) {
-    LittleFS.remove(kUploadTmp);
+    LittleFS.remove(kScriptUploadPath);
     request->send(400, RES_TYPE_JSON, status(0));
     return;
   }
   if (g_uploadFailed) {
-    LittleFS.remove(kUploadTmp);
+    LittleFS.remove(kScriptUploadPath);
     request->send(413, RES_TYPE_JSON, status(0));
     return;
   }
   if (g_uploadLen == 0) {
-    LittleFS.remove(kUploadTmp);
+    LittleFS.remove(kScriptUploadPath);
     request->send(400, RES_TYPE_JSON, status(0));
     return;
   }
 
   const AsyncWebParameter* run = request->getParam("run");
-  const uint8_t flags = (run && run->value() == "1") ? SCRIPT_FLAG_RUN : 0;
+  const bool runAfter = run && run->value() == "1";
   const uint16_t requestId = bytecodeRequestId(request);
-  if (!scriptProtocol.queueSave(name, requestId, flags)) {
-    LittleFS.remove(kUploadTmp);
+  if (!scriptProtocol.queueSave(name, requestId, runAfter)) {
+    LittleFS.remove(kScriptUploadPath);
     request->send(409, RES_TYPE_JSON, status(0));
     return;
   }

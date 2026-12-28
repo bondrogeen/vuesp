@@ -15,8 +15,6 @@ using namespace vuesp::bytecode;
 
 namespace {
 
-const char kUploadTmp[] = "/tmp/upload.vbc";
-
 const Capabilities kCaps = {
     1,
     (uint16_t)kScriptLimits.maxCodeBytes,
@@ -131,7 +129,7 @@ uint8_t checkSource(File& file, const ScriptHeader& header) {
 BytecodeService bytecodeService;
 
 void BytecodeService::begin() {
-  LittleFS.remove(kUploadTmp);
+  LittleFS.remove(kScriptUploadPath);
   memset(_slots, 0, sizeof(_slots));
 
   _vm.setCapabilities(kCaps);

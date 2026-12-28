@@ -85,16 +85,20 @@ semantics can be added in v1.5 with a dedicated block kind.
 ### 4. Container layout
 
 ```
-magic "VBC1" | version | flags | header_size
+magic "VBC3" | version | flags | header_size
 code_len | const_count | block_count | handler_count
-entry_offset | stack_max | source_hash | code_crc32
-const pool | code | block table | handler table | optional source map
+entry_offset | stack_max | crc32
+const pool | code | block table | handler table
 ```
 
+The header is 24 bytes: magic `VBC3`, `version = 3`, flags, header size,
+section counts/offsets, `stack_max` and CRC32 at offset 20. The CRC covers the
+whole container with the CRC field zeroed.
+
 The constant pool is typed (`INT32`, `UINT32`, `FLOAT32`, `STRING`, `NAME`,
-`ARRAY`). The handler table maps event id → entry/end. The source map maps code
-offsets to line/column and is optional (flash budget); the compiler includes it
-by default for scripts up to the configured limit.
+`ARRAY`). The handler table maps event id → entry/end. The original UTF-8
+source lives in the VSF3 file; the block table is enough for the verifier and
+decompiler to reconstruct control flow.
 
 ### 5. Compiler and decompiler
 
@@ -104,7 +108,7 @@ tests:
 ```
 lexer → parser → AST → semantic checks → codegen → serializer
                                                  ↓
-                                          .vbc / hex / disasm
+                                          .bc / hex / disasm
                                                  ↑
 decompiler ← block table + stack simulation ← reader
 ```
@@ -139,19 +143,19 @@ or events are compile errors. This removes the current drift between
 
 - Flash: one VSF3 file per script at `/scripts/<name>.bc` (including `boot`).
   The 12-byte header is `magic "VSF3" | codeSize u16le | sourceSize u16le |
-  sourceCrc u32le`, followed by the raw VBC2 container (`magic "VBC1"`,
-  `version = 2`, own CRC) and the original UTF-8 source (at most 2048 bytes,
+  sourceCrc u32le`, followed by the raw VBC3 container (`magic "VBC3"`,
+  `version = 3`, own CRC) and the original UTF-8 source (at most 2048 bytes,
   not normalized). Names are lowercase `1..15` chars and unique. There is no
   `/www/scripts.bc`, `scripts.bc.tmp` or `scripts.txt` store.
-- Upload: HTTP streams the body to `/tmp/upload.vbc`; on device commit, the
+- Upload: HTTP streams the body to `/tmp/upload.bc`; on device commit, the
   firmware validates the VSF3 header (magic, code/source sizes, exact file
-  size), source CRC32, UTF-8 source and the VBC2 container
+  size), source CRC32, UTF-8 source and the VBC3 container
   (`parseContainer` + `verifyContainer`), then `rename()`s the temp file to
   `/scripts/<name>.bc`. On any failure the previous file stays intact and no
   new script is stored.
 - Flash is the source of truth; RAM holds script names, a `name → internal id`
   map and the active container cache (`VBC_CACHE_SLOTS`, default 6). Runtime
-  loads only the 12-byte header plus `codeSize` bytes of VBC2 bytecode; the
+  loads only the 12-byte header plus `codeSize` bytes of VBC3 bytecode; the
   stored source is not read or loaded into RAM during execution.
 - HTTP: `GET /api/vm/capabilities`, `GET /api/vm/list`,
   `GET /api/vm/bytecode?name=N` (download VSF3 file),
@@ -162,7 +166,7 @@ or events are compile errors. This removes the current drift between
   binary and bypass `Message.text[256]`. `/api/fs`, `/api/update` and `/esp`
   are untouched; legacy `/cmd` is removed.
 - The web page fetches list + VSF3 files, restores the saved UTF-8 source on
-  open (without decompilation), compiles on save, wraps the VBC2 container and
+  open (without decompilation), compiles on save, wraps the VBC3 container and
   source into VSF3, shows diagnostics/hex/disassembly, and uploads. The
   decompiler remains for inspection/canonical representation and does not
   replace the stored source.
@@ -198,7 +202,7 @@ This prevents format and VM drift.
 - **Decompiler fidelity vs optimization** → canonical codegen and block tables
   in v1; optimizations only if round-trip tests stay exact.
 - **ESP8266 RAM/flash** → early host and on-device measurements, bounded code
-  cache, configurable limits, source map optional.
+  cache, configurable limits.
 - **LittleFS read latency** → load code into RAM on run/event; cache active
   scripts; eviction only for inactive entries.
 - **Format/VM drift** → generated opcode tables and CI check.
@@ -219,7 +223,7 @@ This prevents format and VM drift.
 3. **Phase 2** — C++ reader, verifier, VM and host tests against the same
    vectors; no firmware integration yet.
 4. **Phase 3** — per-script VSF3 store at `/scripts/<name>.bc` with
-   `/tmp/upload.vbc` → rename, `/api/vm/*` endpoints, capability manifest,
+   `/tmp/upload.bc` → rename, `/api/vm/*` endpoints, capability manifest,
    status/errors.
 5. **Phase 4** — web studio: editor, diagnostics, hex/disasm, source restore
    from VSF3, compile/upload/run.
@@ -235,7 +239,5 @@ image update, which replaces user files.
 
 - Exact v1.5 priorities for user-defined functions, event queue, short-circuit
   logic and dynamic port indices — can be decided after v1 measurements.
-- Whether source maps stay enabled on ESP8266 release builds — default on until
-  flash measurements say otherwise.
 - Which additional boards join the first test matrix beyond ESP8266
   (`wemos-d1-mini`) and ESP32 (`kc868-a16`).

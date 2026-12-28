@@ -309,13 +309,23 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 ## Version History
 
+### 7.1.2 (2026-12-28)
+
+**ScriptRunner**
+- Хранилище скриптов — per-script VSF3 (`/scripts/<name>.bc`), байткод — VBC3; контейнеры с неподдерживаемой версией не читаются.
+- `vuesp-components@7.1.3` опубликован и используется.
+
+**Проверка**
+- Локальный CI, `pio run` для всех 5 env PlatformIO и `pio run -t buildfs` — PASS.
+- E2E 100/100 на ESP8266 и ESP32-S3, UI `/script/` 15/15 на каждом, демо 5/5.
+
 ### 7.1.1 (2026-12-28)
 
 **ScriptRunner**
-- Per-script хранилище `/scripts/<name>.bc` формата VSF3: 12-байтовый заголовок `VSF3` (`codeSize`, `sourceSize`, `sourceCrc`), затем VBC2-контейнер и оригинальный UTF-8 исходник до 2048 байт.
-- Загрузка через `/tmp/upload.vbc` с атомарным `rename`; перед сохранением проверяются заголовок, CRC32 исходника, строгий UTF-8 и контейнер.
+- Per-script хранилище `/scripts/<name>.bc` формата VSF3: 12-байтовый заголовок `VSF3` (`codeSize`, `sourceSize`, `sourceCrc`), затем VBC3-контейнер и оригинальный UTF-8 исходник до 2048 байт.
+- Загрузка через `/tmp/upload.bc` с атомарным `rename`; перед сохранением проверяются заголовок, CRC32 исходника, строгий UTF-8 и контейнер.
 - Исполнение читает только заголовок и байткод — исходник в RAM не загружается; редактор восстанавливает сохранённый исходник без декомпиляции и предупреждает при несовпадении исходника с байткодом.
-- Старые `/www/scripts.bc`, `/www/scripts.txt` и контейнеры VBC1 не поддерживаются.
+- Старые `/www/scripts.bc`, `/www/scripts.txt` и неподдерживаемые версии контейнеров не поддерживаются.
 
 **VM**
 - Исправлен сброс scratch-арены при вытеснении контекста посреди выражения: временные строки `chr()` и конкатенаций больше не теряются.
@@ -323,10 +333,25 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 **Web и демо**
 - `scriptFile`/`scriptStore`: скрипты демо сохраняются в `localStorage` между перезагрузками, в демо-ФС используются `.bc` вместо `.vsp`.
 - Локали ошибок и лимита размера исходника.
+- Единый `vue/src/lib/script/profile.ts` (`DEFAULT_MANIFEST`, `EVENT_ARG_NAMES`, `getEventArgNames`, `getRemoteEvent`); дублирующий `types.ts` удалён, типы — из `vuesp-components/script/core`.
 
 **Генераторы, тесты и CLI**
 - `compile-script` и `default-scripts` пишут VSF3; фикстуры TS→C++ (`script_files.h`).
 - Тесты UTF-8, повреждений, цикла save-reload-edit-save-run, UI и E2E.
+- Фикстуры и default scripts перегенерированы под VBC3.
+
+**Очистка legacy-модели**
+- Убраны неиспользуемые данные старой модели: `IScriptPayload.disassembly` (не считается на `load`), `IDemoScript.source` и дублирование в демо (используется `file` VSF3), лишние `bytes/source` при decode в `scriptStore`; обновлены метрика и справка `Pack`.
+- Из `ScriptStatus` удалено legacy-поле `packError` — структура 24 байта, протокол перегенерирован.
+- Временный upload-файл переименован `/tmp/upload.vbc` → `/tmp/upload.bc`; локали `deleteHint` обновлены («с устройства»).
+- Удалены мёртвые реэкспорты, `getSourceLines` и `EDITOR_*`; путь временного upload вынесен в единый `kScriptUploadPath`, `.vbc`-упоминания актуализированы.
+- Из протокола удалены `SCRIPTACT_SAVE`, `ScriptCmd.flags` и `SCRIPT_FLAG_RUN`: save только через HTTP upload, `ScriptCmd` — `key/action/requestId/name`.
+- В `vuesp-components` удалена мёртвая опция `includeSourceMap`; декомпилятор оставлен для тестов и инспекции. Формат контейнера обновлён до VBC3 (magic `VBC3`, `version = 3`, заголовок 24 байта, `source_hash` удалён, CRC по offset 20); VBC1/VBC2 не читаются.
+- `vuesp-components@7.1.3` опубликован, `vuesp` использует опубликованную зависимость 7.1.3 (VBC3).
+
+**Проверка**
+- Финально проверено на ESP8266 и ESP32-S3: E2E 100/100, UI `/script/` 15/15 на каждом, демо 5/5.
+- Локальный CI и `pio run` для всех 5 env — PASS.
 
 **Документация**
 - OpenSpec, ScriptRunner docs, `CONFIGURATION.md`, `DOCS.md` и `README.md` обновлены под VSF3.

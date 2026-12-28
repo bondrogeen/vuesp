@@ -3,15 +3,15 @@
   "files": [
     {
       "name": "boot.bc",
-      "sha256": "a918b9d0f48415db492e9ff43a60de3dbb46098e77c860efd8236684d9362e80"
+      "sha256": "aef28a25677ddcd61c55ff4e05b3eb4e2dac90f3a00daf071f273a9c43fb27f6"
     },
     {
       "name": "gpio_demo.bc",
-      "sha256": "9da44953b753acaeb0dcc263f7413864bb85782fe2b41d1d0125afce4f02dd3c"
+      "sha256": "11d57cd7cd8b32769067393da20717771db741033b63794441bc1a79fa1de047"
     },
     {
       "name": "gpio_events.bc",
-      "sha256": "5e2608230f64e55a092ce9c734ebc9cfe9ef23648a0c27f4b84c29e5164176aa"
+      "sha256": "455d9bd756b85bd0d5476d1cda0ff0280a404d833580a252d3d4e581d9129451"
     }
   ]
 }

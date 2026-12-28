@@ -101,7 +101,7 @@ static void seedFixture(const char* path, const char* name,
 }
 
 static void seedUpload(const char* name) {
-  seedFixture("/tmp/upload.vbc", name);
+  seedFixture("/tmp/upload.bc", name);
 }
 
 static void pump(BytecodeService& service, uint8_t updates = 8) {
@@ -149,10 +149,10 @@ static void testSaveRunReopen() {
   service.begin();
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "save ok");
   expect(LittleFS.exists("/scripts/demo.bc"), "demo file exists");
-  expect(!LittleFS.exists("/tmp/upload.vbc"), "upload moved, not copied");
+  expect(!LittleFS.exists("/tmp/upload.bc"), "upload moved, not copied");
   const std::vector<uint8_t> stored = stubFsFiles["/scripts/demo.bc"];
   const fixtures::Vector* simple = fixture("simple");
   const std::vector<uint8_t> wanted =
@@ -177,13 +177,13 @@ static void testCacheRefreshOnOverwrite() {
   service.begin();
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", true),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", true),
                SCRIPTRES_OK, "first save runs");
   pump(service);
   expect(service.vm().getUintVar(1, 0) == 5, "simple result");
 
   seedUpload("ternary");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", true),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", true),
                SCRIPTRES_OK, "overwrite ok");
   pump(service);
   expect(service.vm().getUintVar(1, 0) == 20, "cache holds the new container");
@@ -196,16 +196,16 @@ static void testCorruptUploadKeepsFiles() {
   BytecodeService service;
   service.begin();
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "seed save ok");
   const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
 
   // Broken VBC CRC inside a valid VSF3 file must be rejected before commit.
   seedUpload("simple");
-  std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.vbc"];
+  std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.bc"];
   const fixtures::Vector* vec = fixture("simple");
   upload[kScriptFileHeaderSize + vec->size - 1] ^= 0x5A;
-  expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.bc", false),
                SCRIPTRES_VERIFY, "corrupt container rejected");
   expect(!LittleFS.exists("/scripts/bad.bc"), "corrupt script not stored");
   expect(stubFsFiles["/scripts/demo.bc"] == before, "existing file untouched");
@@ -216,16 +216,16 @@ static void testRenameFailureKeepsFiles() {
   BytecodeService service;
   service.begin();
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "seed save ok");
   const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
 
   seedUpload("ternary");
   stubFsFailRename = 1;
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_IO, "rename failure reported");
   expect(stubFsFiles["/scripts/demo.bc"] == before, "old file untouched");
-  expect(LittleFS.exists("/tmp/upload.vbc"), "upload kept for retry");
+  expect(LittleFS.exists("/tmp/upload.bc"), "upload kept for retry");
   expect(service.runScript("demo"), "old script still runs");
   pump(service);
   expect(service.vm().getUintVar(1, 0) == 5, "old version runs");
@@ -239,13 +239,13 @@ static void testSlotIdsStableAcrossHoles() {
   service.begin();
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("a", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("a", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "a saved");
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("b", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("b", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "b saved");
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("c", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("c", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "c saved");
 
   char name[kMaxScriptNameLen];
@@ -256,7 +256,7 @@ static void testSlotIdsStableAcrossHoles() {
   expect(!service.scriptName(2, name), "id 2 is a hole");
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("d", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("d", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "d saved into the hole");
   expect(service.scriptName(2, name) && strcmp(name, "d") == 0,
          "d takes the freed slot id");
@@ -282,12 +282,12 @@ static void testLimitAndReplacementAtFull() {
   expect(service.savedCount() == kMaxSavedScripts, "all slots discovered");
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("extra", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("extra", "/tmp/upload.bc", false),
                SCRIPTRES_NO_SPACE, "new script rejected at limit");
   expect(!LittleFS.exists("/scripts/extra.bc"), "no file created");
 
   seedUpload("ternary");
-  expectStatus(service.saveScriptFromFile("s00", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("s00", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "overwrite allowed at limit");
   expect(service.savedCount() == kMaxSavedScripts, "count unchanged");
 }
@@ -298,7 +298,7 @@ static void testUppercaseNormalized() {
   service.begin();
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("DeMo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("DeMo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "mixed case accepted");
   expect(LittleFS.exists("/scripts/demo.bc"), "stored under lowercase name");
   char name[kMaxScriptNameLen];
@@ -315,9 +315,9 @@ static void testInvalidNamesRejected() {
                               "aaaaaaaaaaaaaaaa", "demo.bc", "UPPER.CASE"};
   for (uint8_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
     seedUpload("simple");
-    expectStatus(service.saveScriptFromFile(bad[i], "/tmp/upload.vbc", false),
+    expectStatus(service.saveScriptFromFile(bad[i], "/tmp/upload.bc", false),
                  SCRIPTRES_INVALID, "invalid name rejected");
-    expect(LittleFS.exists("/tmp/upload.vbc"), "upload left for inspection");
+    expect(LittleFS.exists("/tmp/upload.bc"), "upload left for inspection");
   }
   expect(service.savedCount() == 0, "nothing stored");
 }
@@ -330,7 +330,7 @@ static void testLastScriptDeleteRecreatesDir() {
   service.begin();
 
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("boot", "/tmp/upload.vbc", true),
+  expectStatus(service.saveScriptFromFile("boot", "/tmp/upload.bc", true),
                SCRIPTRES_OK, "boot saved");
   pump(service);
   expect(service.vm().getUintVar(1, 0) == 5, "boot ran");
@@ -346,7 +346,7 @@ static void testLastScriptDeleteRecreatesDir() {
   stubFsDirs.erase("/scripts");  // mimic ESP8266 auto-removing empty parent
 
   seedUpload("ternary");
-  expectStatus(service.saveScriptFromFile("t", "/tmp/upload.vbc", true),
+  expectStatus(service.saveScriptFromFile("t", "/tmp/upload.bc", true),
                SCRIPTRES_OK, "save after dir vanished");
   expect(stubFsDirs.count("/scripts") != 0, "scripts dir recreated");
   pump(service);
@@ -417,10 +417,10 @@ static void testHeaderRejections() {
   cases.push_back(tinyCode);
 
   for (const Case& c : cases) {
-    seed("/tmp/upload.vbc", c.bytes.data(), (uint16_t)c.bytes.size());
-    expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.vbc", false),
+    seed("/tmp/upload.bc", c.bytes.data(), (uint16_t)c.bytes.size());
+    expectStatus(service.saveScriptFromFile("bad", "/tmp/upload.bc", false),
                  SCRIPTRES_INVALID, c.label);
-    expect(LittleFS.exists("/tmp/upload.vbc"), "rejected upload kept");
+    expect(LittleFS.exists("/tmp/upload.bc"), "rejected upload kept");
   }
   expect(service.savedCount() == 0, "nothing stored from bad files");
 }
@@ -430,14 +430,14 @@ static void testSourceCrcRejected() {
   BytecodeService service;
   service.begin();
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "seed save ok");
   const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
 
   seedUpload("simple");
-  std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.vbc"];
+  std::vector<uint8_t>& upload = stubFsFiles["/tmp/upload.bc"];
   upload.back() ^= 0x5A;  // source byte, leaves container intact
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_CRC, "source CRC mismatch reported");
   expect(stubFsFiles["/scripts/demo.bc"] == before, "target untouched");
 }
@@ -454,8 +454,8 @@ static void testEmptyAndLargeSource() {
   expect(noSource[8] == 0 && noSource[9] == 0 && noSource[10] == 0 &&
              noSource[11] == 0,
          "empty source CRC is zero");
-  seed("/tmp/upload.vbc", noSource.data(), (uint16_t)noSource.size());
-  expectStatus(service.saveScriptFromFile("bare", "/tmp/upload.vbc", true),
+  seed("/tmp/upload.bc", noSource.data(), (uint16_t)noSource.size());
+  expectStatus(service.saveScriptFromFile("bare", "/tmp/upload.bc", true),
                SCRIPTRES_OK, "zero-source file saved");
   pump(service);
   expect(service.vm().getUintVar(1, 0) == 5, "zero-source script ran");
@@ -465,8 +465,8 @@ static void testEmptyAndLargeSource() {
   const std::vector<uint8_t> bigFile = scriptFile(*vec, big);
   expect(bigFile.size() > kMaxCodeBytes, "file exceeds code-only limit");
   expect(bigFile.size() <= kMaxScriptFileBytes, "file within VSF3 limit");
-  seed("/tmp/upload.vbc", bigFile.data(), (uint16_t)bigFile.size());
-  expectStatus(service.saveScriptFromFile("big", "/tmp/upload.vbc", false),
+  seed("/tmp/upload.bc", bigFile.data(), (uint16_t)bigFile.size());
+  expectStatus(service.saveScriptFromFile("big", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "max-source file saved");
 
   BytecodeService reopened;
@@ -531,8 +531,8 @@ static void testUtf8Validation() {
     BytecodeService service;
     service.begin();
     const std::vector<uint8_t> file = scriptFile(*vec, valid[i].source);
-    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
-    expectStatus(service.saveScriptFromFile("valid", "/tmp/upload.vbc", false),
+    seed("/tmp/upload.bc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("valid", "/tmp/upload.bc", false),
                  SCRIPTRES_OK, valid[i].label);
     expect(service.runScript("valid"), valid[i].label);
     pump(service);
@@ -543,7 +543,7 @@ static void testUtf8Validation() {
   BytecodeService service;
   service.begin();
   seedUpload("simple");
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "utf8 seed save ok");
   const std::vector<uint8_t> before = stubFsFiles["/scripts/demo.bc"];
 
@@ -559,14 +559,14 @@ static void testUtf8Validation() {
   invalid.push_back({"above U+10FFFF F4 90 80 80", {0xF4, 0x90, 0x80, 0x80}});
   for (size_t i = 0; i < invalid.size(); i++) {
     const std::vector<uint8_t> file = scriptFileRaw(*vec, invalid[i].bytes);
-    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
-    expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+    seed("/tmp/upload.bc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                  SCRIPTRES_INVALID, invalid[i].label);
     expect(stubFsFiles["/scripts/demo.bc"] == before,
            "invalid UTF-8 leaves existing target untouched");
 
-    seed("/tmp/upload.vbc", file.data(), (uint16_t)file.size());
-    expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.vbc", false),
+    seed("/tmp/upload.bc", file.data(), (uint16_t)file.size());
+    expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.bc", false),
                  SCRIPTRES_INVALID, invalid[i].label);
     expect(!LittleFS.exists("/scripts/fresh.bc"),
            "invalid UTF-8 creates no new file");
@@ -577,13 +577,13 @@ static void testUtf8Validation() {
       scriptFileRaw(*vec, std::vector<uint8_t>{0xFF, 0xFE, 0x80});
   std::vector<uint8_t> badCrc = invalidUtf8;
   badCrc[8] ^= 0xFF;
-  seed("/tmp/upload.vbc", badCrc.data(), (uint16_t)badCrc.size());
-  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.vbc", false),
+  seed("/tmp/upload.bc", badCrc.data(), (uint16_t)badCrc.size());
+  expectStatus(service.saveScriptFromFile("demo", "/tmp/upload.bc", false),
                SCRIPTRES_CRC, "CRC checked before UTF-8 for existing target");
   expect(stubFsFiles["/scripts/demo.bc"] == before,
          "CRC priority leaves existing target untouched");
-  seed("/tmp/upload.vbc", badCrc.data(), (uint16_t)badCrc.size());
-  expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.vbc", false),
+  seed("/tmp/upload.bc", badCrc.data(), (uint16_t)badCrc.size());
+  expectStatus(service.saveScriptFromFile("fresh", "/tmp/upload.bc", false),
                SCRIPTRES_CRC, "CRC checked before UTF-8 for new target");
   expect(!LittleFS.exists("/scripts/fresh.bc"),
          "CRC priority creates no new file");
@@ -677,15 +677,15 @@ static void testCrossLanguageScriptFiles() {
     resetFs();
     BytecodeService service;
     service.begin();
-    seed("/tmp/upload.vbc", f.data, f.size);
-    expectStatus(service.saveScriptFromFile("ts_fixture", "/tmp/upload.vbc", false),
+    seed("/tmp/upload.bc", f.data, f.size);
+    expectStatus(service.saveScriptFromFile("ts_fixture", "/tmp/upload.bc", false),
                  SCRIPTRES_OK, f.name);
     expect(LittleFS.exists("/scripts/ts_fixture.bc"),
            "cross-language fixture stored");
     const std::vector<uint8_t> stored = stubFsFiles["/scripts/ts_fixture.bc"];
     const std::vector<uint8_t> expected(f.data, f.data + f.size);
     expect(stored == expected, "stored bytes equal fixture byte for byte");
-    expect(!LittleFS.exists("/tmp/upload.vbc"), "fixture upload moved");
+    expect(!LittleFS.exists("/tmp/upload.bc"), "fixture upload moved");
 
     BytecodeService reopened;
     reopened.begin();
@@ -712,8 +712,8 @@ static void testSaveReloadEditCycle() {
   BytecodeService service;
   service.begin();
   const std::vector<uint8_t> first = scriptFile(*simple, sourceA);
-  seed("/tmp/upload.vbc", first.data(), (uint16_t)first.size());
-  expectStatus(service.saveScriptFromFile("edit", "/tmp/upload.vbc", false),
+  seed("/tmp/upload.bc", first.data(), (uint16_t)first.size());
+  expectStatus(service.saveScriptFromFile("edit", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "first save ok");
 
   BytecodeService reopened;
@@ -724,8 +724,8 @@ static void testSaveReloadEditCycle() {
   expect(reopened.vm().getUintVar(1, 0) == 5, "first version result");
 
   const std::vector<uint8_t> edited = scriptFile(*ternary, sourceB);
-  seed("/tmp/upload.vbc", edited.data(), (uint16_t)edited.size());
-  expectStatus(reopened.saveScriptFromFile("edit", "/tmp/upload.vbc", false),
+  seed("/tmp/upload.bc", edited.data(), (uint16_t)edited.size());
+  expectStatus(reopened.saveScriptFromFile("edit", "/tmp/upload.bc", false),
                SCRIPTRES_OK, "edited version saves over same name");
 
   BytecodeService finalService;

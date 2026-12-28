@@ -10,7 +10,7 @@ namespace vuesp {
 namespace bytecode {
 
 // Per-script storage: each script is a VSF3 file at /scripts/<name>.bc —
-// 12-byte header (magic, code size, source size, source CRC32), the raw VBC
+// 12-byte header (magic, code size, source size, source CRC32), the raw VBC3
 // container, then the original UTF-8 source. Names are the slot identity —
 // slot index + 1 is the VM script id and stays stable while other scripts
 // are removed.
@@ -21,6 +21,7 @@ constexpr uint16_t kMaxScriptFileBytes =
     kScriptFileHeaderSize + kMaxCodeBytes + kMaxSourceBytes;
 constexpr size_t kScriptPathSize =
     sizeof("/scripts/.bc") + kMaxScriptNameLen - 1;
+constexpr char kScriptUploadPath[] = "/tmp/upload.bc";
 
 // Lowercases ASCII input, validates [a-z_][a-z0-9_-]{0,14} and writes a
 // NUL-terminated name into out. Returns false for empty/invalid/long input.

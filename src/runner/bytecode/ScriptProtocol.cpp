@@ -8,7 +8,12 @@
 #include "../../webserver/webserver.h"
 #include "./BytecodeService.h"
 
-static const char kUploadPath[] = "/tmp/upload.vbc";
+using namespace vuesp::bytecode;
+
+namespace {
+// Internal action for HTTP upload saves; never accepted over WebSocket.
+constexpr uint8_t kActionSave = 0xFF;
+}  // namespace
 
 void ScriptProtocol::begin() {
   _head = 0;
@@ -45,7 +50,7 @@ bool ScriptProtocol::isBusy() const {
   if (_busy) return true;
   uint8_t index = _head;
   for (uint8_t i = 0; i < _count; i++) {
-    if (_queue[index].action == SCRIPTACT_SAVE) return true;
+    if (_queue[index].action == kActionSave) return true;
     index = (uint8_t)((index + 1) % kQueueSize);
   }
   return false;
@@ -61,7 +66,7 @@ bool ScriptProtocol::onWsCommand(const uint8_t* data, size_t len,
 
   Request request = {};
   request.action = command.action;
-  request.flags = command.flags;
+  request.runAfter = false;
   request.requestId = command.requestId;
   request.clientId = clientId;
   strncpy(request.name, command.name, sizeof(request.name) - 1);
@@ -74,11 +79,11 @@ bool ScriptProtocol::onWsCommand(const uint8_t* data, size_t len,
 }
 
 bool ScriptProtocol::queueSave(const char* name, uint16_t requestId,
-                               uint8_t flags) {
+                               bool runAfter) {
   if (!name) return false;
   Request request = {};
-  request.action = SCRIPTACT_SAVE;
-  request.flags = flags;
+  request.action = kActionSave;
+  request.runAfter = runAfter;
   request.requestId = requestId;
   request.clientId = 0;
   strncpy(request.name, name, sizeof(request.name) - 1);
@@ -144,10 +149,10 @@ void ScriptProtocol::process(const Request& request) {
     case SCRIPTACT_REMOVE:
       result = bytecodeService.removeScript(request.name);
       break;
-    case SCRIPTACT_SAVE:
+    case kActionSave:
       result = bytecodeService.saveScriptFromFile(
-          request.name, kUploadPath, (request.flags & SCRIPT_FLAG_RUN) != 0);
-      LittleFS.remove(kUploadPath);
+          request.name, kScriptUploadPath, request.runAfter);
+      LittleFS.remove(kScriptUploadPath);
       break;
     default:
       result = SCRIPTRES_INVALID;

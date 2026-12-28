@@ -4,7 +4,7 @@ export const SCRIPT_FILE_VERSION = 3;
 export const MAX_SOURCE_BYTES = 2048;
 
 const HEADER_BYTES = 12;
-const VBC_HEADER_BYTES = 28;
+const VBC_HEADER_BYTES = 24;
 const MAGIC = 0x33465356; // 'VSF3' little-endian
 
 export function encodeScriptFile(bytes: Uint8Array, source: string, maxCodeBytes: number): Uint8Array {

@@ -43,11 +43,9 @@ static const Capabilities kCaps = {
 };
 
 static void fixCrc(uint8_t* data, uint16_t size) {
+  const uint16_t crcOffset = kHeaderSize - 4;
   const uint32_t crc = crc32Container(data, size);
-  data[24] = (uint8_t)(crc & 0xff);
-  data[25] = (uint8_t)((crc >> 8) & 0xff);
-  data[26] = (uint8_t)((crc >> 16) & 0xff);
-  data[27] = (uint8_t)((crc >> 24) & 0xff);
+  writeU32(data + crcOffset, crc);
 }
 
 static int failures = 0;
@@ -67,7 +65,7 @@ struct HandlerBuildSpec {
   uint32_t peerId;
 };
 
-// Builds a minimal VBC2 container with a HALT main entry and one handler per
+// Builds a minimal VBC3 container with a HALT main entry and one handler per
 // spec. Handler name constants use ConstantTag::NAME.
 static uint16_t buildHandlerContainer(uint8_t* out, size_t capacity,
                                       const HandlerBuildSpec* handlers,
@@ -102,7 +100,7 @@ static uint16_t buildHandlerContainer(uint8_t* out, size_t capacity,
                                     handlerCount * kHandlerSize);
   if (!out || total > capacity) return 0;
   memset(out, 0, total);
-  memcpy(out, "VBC1", 4);
+  memcpy(out, "VBC3", 4);
   out[4] = kVersion;
   out[5] = 0;
   writeU16(out + 6, kHeaderSize);
@@ -130,7 +128,7 @@ static uint16_t buildHandlerContainer(uint8_t* out, size_t capacity,
     writeU32(out + offset, handlers[i].peerId);
     offset = (uint16_t)(offset + 4);
   }
-  writeU32(out + 24, crc32Container(out, total));
+  writeU32(out + (kHeaderSize - 4), crc32Container(out, total));
   return total;
 }
 
@@ -210,8 +208,10 @@ static void testBadJump() {
   expect(jump != 0xffff, "while fixture has a jump");
   if (jump != 0xffff) {
     const uint16_t target = (uint16_t)(view.header.codeLength + 8);
-    copy[28 + view.constantsSize + jump + 1] = (uint8_t)(target & 0xff);
-    copy[28 + view.constantsSize + jump + 2] = (uint8_t)((target >> 8) & 0xff);
+    copy[kHeaderSize + view.constantsSize + jump + 1] =
+        (uint8_t)(target & 0xff);
+    copy[kHeaderSize + view.constantsSize + jump + 2] =
+        (uint8_t)((target >> 8) & 0xff);
     fixCrc(copy, fixtures::kAll[2].size);
     ContainerView patched;
     expect(parseContainer(copy, fixtures::kAll[2].size, patched, parseError), "patched fixture parses");
@@ -460,11 +460,10 @@ static void testVmBudgetLongCall() {
 
 // Compiled offline from: log('S', len('Test'), chr(66));
 static const uint8_t kScratchPreempt[] = {
-    0x56, 0x42, 0x43, 0x31, 0x02, 0x00, 0x1c, 0x00, 0x0d, 0x00, 0x02, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x2e, 0x18, 0x9c, 0xe7,
-    0x74, 0x1c, 0x7a, 0x61, 0x04, 0x01, 0x00, 0x53, 0x04, 0x04, 0x00, 0x54,
-    0x65, 0x73, 0x74, 0x08, 0x00, 0x00, 0x08, 0x01, 0x00, 0x4b, 0x04, 0x42,
-    0x4c, 0x46, 0x03, 0x43};
+    0x56, 0x42, 0x43, 0x33, 0x03, 0x00, 0x18, 0x00, 0x0d, 0x00, 0x02, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x46, 0x7b, 0x97, 0xdf,
+    0x04, 0x01, 0x00, 0x53, 0x04, 0x04, 0x00, 0x54, 0x65, 0x73, 0x74, 0x08,
+    0x00, 0x00, 0x08, 0x01, 0x00, 0x4b, 0x04, 0x42, 0x4c, 0x46, 0x03, 0x43};
 
 // One instruction per update preempts the context between CHR and LOG. The
 // temporary string returned by chr(66) lives in scratch and must survive until
@@ -939,15 +938,19 @@ static void testVerifierRemoteEvents() {
          "unknown local event still rejected");
 }
 
-static void testVersion1Rejected() {
-  uint8_t copy[fixtures::kAll[0].size];
-  memcpy(copy, fixtures::kAll[0].data, fixtures::kAll[0].size);
-  copy[4] = 1;
-  ContainerView view;
-  ParseError error;
-  expect(!parseContainer(copy, fixtures::kAll[0].size, view, error),
-         "VBC1 container rejected");
-  expect(error == ParseError::VERSION, "VBC1 container reports unsupported version");
+static void testUnsupportedVersionRejected() {
+  const uint8_t versions[] = {1, 2, 4};
+  for (uint8_t version : versions) {
+    uint8_t copy[fixtures::kAll[0].size];
+    memcpy(copy, fixtures::kAll[0].data, fixtures::kAll[0].size);
+    copy[4] = version;
+    ContainerView view;
+    ParseError error;
+    expect(!parseContainer(copy, fixtures::kAll[0].size, view, error),
+           "non-VBC3 container rejected");
+    expect(error == ParseError::VERSION,
+           "non-VBC3 container reports unsupported version");
+  }
 }
 
 static void testVmRemoteEvents() {
@@ -1168,7 +1171,7 @@ int main() {
   testVmMissingCallee();
   testVmEventObserver();
   testVmObserverPublisherExclusion();
-  testVersion1Rejected();
+  testUnsupportedVersionRejected();
   testVerifierRemoteEvents();
   testVmRemoteEvents();
   testVmRemoteFixture();

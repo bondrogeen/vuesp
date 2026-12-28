@@ -1,12 +1,12 @@
 # ScriptRunner — bytecode scripts
 
-Version: 7.1.1
+Version: 7.1.2
 Updated: 2026-12-27
 
-> The only engine: the source is compiled in the browser into a VBC2 container
-> (magic `VBC1`, `version = 2`), the firmware verifies it and executes it. The
-> text runner and `scripts.txt` are removed; VBC1 (`version = 1`) containers are
-> rejected. Format details: [bytecode-v1.md](./bytecode-v1.md).
+> The only engine: the source is compiled in the browser into a VBC3 container
+> (magic `VBC3`, `version = 3`), the firmware verifies it and executes it. The
+> text runner and `scripts.txt` are removed; containers with an unsupported
+> version are rejected. Format details: [bytecode-v1.md](./bytecode-v1.md).
 
 ## Introduction
 
@@ -356,7 +356,7 @@ call('display');
 - up to 4 `call()` arguments, call depth 4;
 - 32 instructions or 300 µs per script per pass, 3 ms total budget;
 - script names: lowercase, 1–15 characters;
-- container is VBC2 (magic `VBC1`, `version = 2`); VBC1 containers are rejected;
+- container is VBC3 (magic `VBC3`, `version = 3`); containers with an unsupported version are rejected;
 - remote events: `MAX_EVENT_PARAMS = 4` (all event arguments, no `peer` slot),
   subscription tables 16/8 (4/4 on ESP8266), lease 30 s renewed about every
   10 s, no flash persistence.

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compile, configureScriptCore, crc32 } from 'vuesp-components/script/core';
+import { compile, configureScriptCore, crc32, readContainer } from 'vuesp-components/script/core';
 import { decodeScriptFile, encodeScriptFile, MAX_SOURCE_BYTES } from './scriptFile.ts';
-import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './types.ts';
+import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './profile.ts';
 
 configureScriptCore({ manifest: DEFAULT_MANIFEST, eventArgNames: EVENT_ARG_NAMES });
 
@@ -111,8 +111,11 @@ test('decode rejects source crc mismatch', () => {
 });
 
 test('decode rejects corrupt container', () => {
-  const file = encodeScriptFile(compileOk('$u0 = 1;'), 'x', MAX_CODE);
+  const bytes = compileOk('$u0 = 1;');
+  const file = encodeScriptFile(bytes, 'x', MAX_CODE);
+  const container = readContainer(bytes);
+  const codeOffset = container.code.byteOffset - bytes.byteOffset;
   // Corrupt a code byte inside the VBC while keeping the source CRC valid.
-  file[12 + 10] ^= 0x5a;
+  file[12 + codeOffset] ^= 0x5a;
   assert.throws(() => decodeScriptFile(file, MAX_CODE), Error);
 });

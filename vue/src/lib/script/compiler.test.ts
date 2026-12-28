@@ -9,8 +9,8 @@ import {
   writeContainer,
   BYTECODE_EXAMPLES,
 } from 'vuesp-components/script/core';
-import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './types.ts';
-import type { CapabilityManifest, CompileError, CompileResult } from './types.ts';
+import type { CapabilityManifest, CompileError, CompileResult } from 'vuesp-components/script/core';
+import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from './profile.ts';
 
 configureScriptCore({ manifest: DEFAULT_MANIFEST, eventArgNames: EVENT_ARG_NAMES });
 
@@ -47,12 +47,12 @@ function roundTrip(
   assert.ok(decoded.source !== undefined);
   const second = compile(decoded.source, { manifest });
   const secondBytes = ok(second);
-  const withoutHash = (bytes: Uint8Array) => {
+  const withoutCrc = (bytes: Uint8Array) => {
     const copy = Array.from(bytes);
-    for (let i = 20; i < 28; i++) copy[i] = 0;
+    for (let i = 20; i < 24; i++) copy[i] = 0;
     return copy;
   };
-  assert.deepEqual(withoutHash(secondBytes), withoutHash(bytecode));
+  assert.deepEqual(withoutCrc(secondBytes), withoutCrc(bytecode));
   return { first, source: decoded.source, second };
 }
 
@@ -98,12 +98,12 @@ test('udpData receives the event type', () => {
 test('udpData constant compiles to the same bytecode as its value', () => {
   const constant = compile('$u0 = udpData(DEF_UDP_UINT);', { manifest: constantsManifest });
   const literal = compile('$u0 = udpData(2);', { manifest: constantsManifest });
-  const withoutHash = (bytes: Uint8Array) => {
+  const withoutCrc = (bytes: Uint8Array) => {
     const copy = Array.from(bytes);
-    for (let i = 20; i < 28; i++) copy[i] = 0;
+    for (let i = 20; i < 24; i++) copy[i] = 0;
     return copy;
   };
-  assert.deepEqual(withoutHash(ok(constant)), withoutHash(ok(literal)));
+  assert.deepEqual(withoutCrc(ok(constant)), withoutCrc(ok(literal)));
 });
 
 test('udpData decompiles its argument back to a constant', () => {
@@ -301,8 +301,9 @@ test('compile is deterministic', () => {
 test('container header and CRC are valid', () => {
   const bytes = ok(compile('$u0 = 1;'));
   const container = readContainer(bytes);
-  assert.equal(container.header.magic, 'VBC1');
-  assert.equal(container.header.version, 2);
+  assert.equal(container.header.magic, 'VBC3');
+  assert.equal(container.header.version, 3);
+  assert.equal(container.header.headerSize, 24);
   assert.equal(container.header.codeLength, container.code.length);
   assert.ok(container.header.constCount >= 0);
 
@@ -533,7 +534,7 @@ test('subscribe compiles a bound remote handler and hidden subscribe call', () =
   );
   const bytes = ok(result);
   const container = readContainer(bytes);
-  assert.equal(container.header.version, 2);
+  assert.equal(container.header.version, 3);
   assert.equal(container.handlers.length, 1);
   const handler = container.handlers[0]!;
   assert.equal(handler.eventId, 30);
@@ -558,11 +559,13 @@ test('handler table entry is 11 bytes with little-endian peerId', () => {
   assert.equal(localPeer, 0);
 });
 
-test('container rejects version 1', () => {
+test('container rejects versions other than 3', () => {
   const bytes = ok(compile('$u0 = 1;'));
-  const old = new Uint8Array(bytes);
-  old[4] = 1;
-  assert.throws(() => readContainer(old), /unsupported version 1/);
+  for (const version of [1, 2, 4]) {
+    const old = new Uint8Array(bytes);
+    old[4] = version;
+    assert.throws(() => readContainer(old), new RegExp(`unsupported version ${version}`));
+  }
 });
 
 test('subscribe peer id must be a decimal literal in 1..0xFFFFFFFE', () => {

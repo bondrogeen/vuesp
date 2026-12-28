@@ -28,12 +28,12 @@
 
 ## 4. Firmware storage and transport
 
-- [x] 4.1 Add per-script VSF3 storage at `/scripts/<name>.bc` (12-byte header `VSF3 | codeSize u16le | sourceSize u16le | sourceCrc u32le`, VBC2 container, original UTF-8 source <= 2048) with upload via `/tmp/upload.vbc` → `rename`; verify store/reload, failed-write preservation and that `/www/scripts.bc` and `/www/scripts.txt` are not used.
-- [x] 4.2 Add `/api/vm/list`, `/api/vm/bytecode`, `/api/vm/capabilities` and WebSocket `SCRIPTCMD`/`SCRIPTSTATUS` commands (status, run, stop, stop-all, remove, save); verify upload/download/run/remove flow.
+- [x] 4.1 Add per-script VSF3 storage at `/scripts/<name>.bc` (12-byte header `VSF3 | codeSize u16le | sourceSize u16le | sourceCrc u32le`, VBC3 container, original UTF-8 source <= 2048) with upload via `/tmp/upload.bc` → `rename`; verify store/reload, failed-write preservation and that `/www/scripts.bc` and `/www/scripts.txt` are not used.
+- [x] 4.2 Add `/api/vm/list`, `/api/vm/bytecode`, `/api/vm/capabilities` and WebSocket `SCRIPTCMD`/`SCRIPTSTATUS` commands (status, run, stop, stop-all, remove); save goes through HTTP upload; verify upload/download/run/remove flow.
 - [x] 4.3 Wire runtime errors and dropped events to status/log output; verify a failing script stops only its context and reports id/offset/line.
 - [x] 4.4 Make the bytecode engine the only ScriptRunner controlled by the `script` feature (`VUESP_SCRIPT`); verify disabled builds drop `src/runner` and `/api/vm/*` and enabled builds use bytecode ids.
-- [x] 4.5 Validate the VSF3 header (magic, sizes, exact file length), source CRC32 and UTF-8, and verify the VBC2 container before commit; host tests cover header/CRC rejection and TS codec tests cover strict UTF-8, source CRC and the 2048-byte limit.
-- [x] 4.6 Load/execute from VSF3 using only the 12-byte header and `codeSize` bytes of VBC2 bytecode; verify with the host test that stored source bytes are not read on run or reload.
+- [x] 4.5 Validate the VSF3 header (magic, sizes, exact file length), source CRC32 and UTF-8, and verify the VBC3 container before commit; host tests cover header/CRC rejection and TS codec tests cover strict UTF-8, source CRC and the 2048-byte limit.
+- [x] 4.6 Load/execute from VSF3 using only the 12-byte header and `codeSize` bytes of VBC3 bytecode; verify with the host test that stored source bytes are not read on run or reload.
 
 ## 5. Web studio
 

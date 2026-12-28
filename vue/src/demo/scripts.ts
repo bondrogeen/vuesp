@@ -6,8 +6,7 @@ import { DEFAULT_MANIFEST, EVENT_ARG_NAMES } from '@/scriptProfile';
 import { SCRIPT } from '@/generated/protocol';
 
 export interface IDemoScript {
-	source: string;
-	bytes: Uint8Array;
+	file: Uint8Array;
 	state: number;
 }
 
@@ -32,7 +31,7 @@ const scriptState = (name: string): number =>
 export const persistDemoScripts = (scripts: Map<string, IDemoScript>): void => {
 	if (typeof localStorage === 'undefined') return;
 	try {
-		const entries = [...scripts].map(([name, script]) => ({ name, file: script.bytes }));
+		const entries = [...scripts].map(([name, script]) => ({ name, file: script.file }));
 		localStorage.setItem(DEMO_SCRIPTS_KEY, encodeScriptStore(entries));
 	} catch {
 		/* storage is optional in the demo */
@@ -50,8 +49,7 @@ export const createDemoScripts = (): Map<string, IDemoScript> => {
 				const restored = new Map<string, IDemoScript>();
 				for (const entry of decodeScriptStore(raw, DEFAULT_MANIFEST.maxCodeBytes)) {
 					restored.set(entry.name, {
-						source: entry.source,
-						bytes: entry.file,
+						file: entry.file,
 						state: scriptState(entry.name),
 					});
 				}
@@ -76,8 +74,7 @@ export const createDemoScripts = (): Map<string, IDemoScript> => {
 			continue;
 		}
 		scripts.set(example.name, {
-			source: example.source,
-			bytes: encodeScriptFile(new Uint8Array(result.bytecode), example.source, DEFAULT_MANIFEST.maxCodeBytes),
+			file: encodeScriptFile(new Uint8Array(result.bytecode), example.source, DEFAULT_MANIFEST.maxCodeBytes),
 			state: scriptState(example.name),
 		});
 	}

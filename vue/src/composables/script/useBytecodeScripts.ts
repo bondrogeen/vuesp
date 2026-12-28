@@ -1,7 +1,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Ref } from 'vue';
 import { event } from '@/assets/js/';
-import { disassemble } from 'vuesp-components/script/core';
 import type { CapabilityManifest } from 'vuesp-components/script/core';
 import { SCRIPTACT, SCRIPTRES } from '@/generated/protocol';
 import type { IScriptListItem, IScriptPayload, IScriptStatus } from '@/types';
@@ -150,7 +149,6 @@ export const useBytecodeScripts = (manifest: Ref<CapabilityManifest>) => {
         name,
         bytes: decoded.bytes,
         source: decoded.source,
-        disassembly: disassemble(decoded.bytes),
       };
     } finally {
       isBusy.value = false;

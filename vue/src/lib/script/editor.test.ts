@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { configureScriptCore } from 'vuesp-components/script/core';
-import { DEFAULT_MANIFEST } from './types.ts';
-import type { CapabilityManifest } from './types.ts';
+import type { CapabilityManifest } from 'vuesp-components/script/core';
+import { DEFAULT_MANIFEST } from './profile.ts';
 import { computeErrorRanges, getCompletions, highlightBytecode, normalizeSuggestionInsert } from './editor.ts';
 import type { ISuggestion } from 'vuesp-components/types';
 
