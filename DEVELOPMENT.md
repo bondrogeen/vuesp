@@ -7,7 +7,7 @@ documenting hardware, see [CREATING_PROJECTS.md](./CREATING_PROJECTS.md).
 
 ## Prerequisites
 
-- Node.js >= 20 and npm >= 10
+- Node.js >= 22.18.0 and npm >= 10
 - Python 3.8+
 - PlatformIO Core
 - Git
@@ -103,7 +103,7 @@ npm run lint:fix    # Fix automatically
 npm run format
 ```
 
-**Run all checks**:
+**Run all checks** (repo hygiene, generated files including `bytecode:check`, typecheck, lint):
 ```bash
 npm run check
 ```
@@ -112,12 +112,24 @@ npm run check
 
 **Web only**:
 ```bash
-npm run build-web
+npm run build-web    # wrapper for build:web:only
+```
+
+**Firmware only**:
+```bash
+npm run firmware     # wrapper for build:firmware:only
 ```
 
 **Full build with firmware**:
 ```bash
-npm run build
+npm run build        # scripts -> build:web:only -> build:firmware:only
+```
+
+**Resource report** (Flash, static RAM, LittleFS, Web gzip):
+```bash
+npm run resources:report
+# or a specific PlatformIO environment
+npm run resources:report -- --env esp32
 ```
 
 ### Screenshots
@@ -301,9 +313,6 @@ npm run typecheck
 # Script compiler tests
 npm run test:script
 
-# All frontend tests
-npm run tests
-
 # Build test
 npm run build-web
 ```
@@ -311,6 +320,9 @@ npm run build-web
 ### Backend
 
 ```bash
+# C++ unit tests (make -C src/tests run)
+npm run tests
+
 # Compile for all platforms
 for platform in esp32 esp32-s3 esp32-c3-devkitm-1 esp8266 pico32; do
   pio run -e $platform -t build
@@ -320,8 +332,9 @@ done
 ## CI/CD Pipeline
 
 GitHub Actions automatically:
-- Type checks and lints frontend on every push
-- Builds firmware for all platforms
+- Runs `npm run check`, `npm run test:script` and builds the web UI on every push
+- Builds firmware and LittleFS for all platforms and publishes resource reports
+- Runs C++ unit tests with g++ and clang++
 - Checks README/package.json/platformio.ini exist
 
 See `.github/workflows/ci.yml` for configuration.

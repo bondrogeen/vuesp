@@ -67,13 +67,14 @@ vuesp.<board>/
 │   ├── discovery/     # UDP discovery
 │   ├── eeprom/        # Settings (Wi-Fi, auth, сеть)
 │   ├── files/         # LittleFS, OTA, info
-│   ├── gpio/          # порты Vuesp и служебные пины (servicePins)
+│   ├── gpio/          # ports[] (gpioPorts.cpp), Vuesp GPIO и servicePins
 │   ├── i2c/           # шина I2C (при features.i2c)
 │   ├── init/          # Wi-Fi/Ethernet, загрузка настроек
 │   ├── modbus/        # при наличии RS485
 │   ├── pages/         # recovery
 │   ├── runner/bytecode/ # Bytecode ScriptRunner
 │   ├── setup/         # serial setup
+│   ├── system/        # RestartService (отложенный рестарт + flush ConfigStore)
 │   ├── tasks/         # WS-задачи
 │   ├── uart/          # менеджер UART-каналов
 │   ├── usb/           # USB OTG (ESP32-S3, при features.usb)
@@ -207,7 +208,7 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
   правки — `npm run board-pins` и `npm run board-pins:check`
   (`src/generated/boardPins.h`, `vue/src/generated/boardPins.ts`,
   `github/docs/boards/pins.md`);
-- штатный список портов `src/gpio/gpio.cpp` должен соответствовать карте платы
+- штатный список портов `src/gpio/gpioPorts.cpp` должен соответствовать карте платы
   (зарезервированные пины в `ports[]` не выводятся);
 - переопределения — `hardware.pins` в `vuesp.config.yaml`;
 - overrides применяются до чтения `ConfigStore`, сохранённые настройки портов
@@ -275,7 +276,20 @@ npm run protocol
 - ключ;
 - версия;
 - фиксированный размер;
-- миграция или явный сброс.
+- при несовпадении версии — сброс к дефолтам, без миграций.
+
+`ConfigStore` ведёт явное состояние `TConfigStoreState`: `Empty` (файла нет), `Ready`
+(файл проверен), `Corrupt` (формат/CRC не прошли) и `IoError` (файл есть, но
+операция чтения/записи не удалась). В `Empty`/`Corrupt`/`IoError` чтение возвращает
+`NotFound`/`Corrupt`/`IoError`, старые данные не читаются и не конвертируются.
+Запись идёт через временный файл и `rename` (`flush()`).
+
+### RestartService
+
+Отложенная перезагрузка — через `src/system/RestartService`: `requestRestart(delay)`
+не блокирует `loop()`, `loopRestart(now)` вызывается в `main.cpp`. Перед
+`ESP.restart()` сервис дописывает `ConfigStore` (с повторами в пределах grace-окна)
+и вызывает sync-hook модуля (например, USB MSC).
 
 ### Settings
 
@@ -287,7 +301,7 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 
 ### Порты
 
-`src/gpio/gpio.cpp` — список `ports[]` для страницы GPIO:
+`src/gpio/gpioPorts.cpp` — список `ports[]` для страницы GPIO:
 
 - только безопасные для пользователя пины;
 - занятые (дисплей, SD, тач, Ethernet, PSRAM/flash) не выводить;
@@ -714,14 +728,14 @@ github/images/
 - [ ] `links` содержит только HTTPS-ссылки.
 - [ ] `template.source`/`template.commit` актуальны, `npm run sync:check`
       проходит.
-- [ ] Версия `vuesp-components` из `vuesp` (сейчас `7.0.2`), версии
+- [ ] Версия `vuesp-components` из `vuesp` (сейчас `7.1.4`), версии
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Проект чист под целевой MCU: один env/`project.board`, нет веток и
       файлов других архитектур (`ESP8266`/`ESP32C3`/`pico32`/`ESP32S3`),
       лишних `boards/*.json`, `partitions*.csv`, `lib_deps`, `build_flags`;
       модули вне `features` не тянут код.
-- [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`gpio.cpp` и `DOCS.md`.
+- [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`src/gpio/gpioPorts.cpp` и `DOCS.md`.
 - [ ] `protocol.h` обновлён, `npm run protocol` выполнен.
 - [ ] `ConfigStore`/`Settings` версии подняты.
 - [ ] Платовые порты и устройство не конфликтуют с display/SD/touch/сетью.
@@ -816,7 +830,7 @@ github/images/
 ### Порты и пины
 
 - [ ] `config/boards/*.yaml` соответствует плате, `npm run board-pins:check`
-      проходит; `ports[]` в `src/gpio/gpio.cpp` соответствует карте ревизии
+      проходит; `ports[]` в `src/gpio/gpioPorts.cpp` соответствует карте ревизии
       платы; `hardware.pins` — только для пинов из `ports[]`.
 - [ ] Занятые и зарезервированные пины (flash/PSRAM/USB/system UART/RTC)
       помечены в карте платы и описаны в DOCS как «служебные».

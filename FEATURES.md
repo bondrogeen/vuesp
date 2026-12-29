@@ -8,7 +8,11 @@ The module registry is [`config/modules/*.yaml`](./config/modules);
 `config/modules.generated.json` is its generated mirror for the generators. A
 module declares its protocol structs in its own manifest
 (`firmware.protocol { file, structs }`), and the generator includes them into
-`src/generated/protocol.modules.h` for the enabled modules only.
+`src/generated/protocol.modules.h` for the enabled modules only. Firmware
+lifecycle hooks are declared in `firmware.lifecycle` (`order`, `include`,
+`first`/`setup`/`loop`/`time` stages); the generator writes
+`src/generated/moduleLifecycle.h`, and `main.cpp` calls those stages at fixed
+points behind `#if VUESP_*` guards.
 
 ## Base
 
@@ -16,7 +20,8 @@ Always present:
 
 ```text
 firmware  main, config/ConfigStore, const, data, device, diag, eeprom, files,
-          gpio, init, libs, pages, setup, tasks, utils, webserver
+          gpio, init, libs, pages, setup, system (RestartService), tasks,
+          utils, webserver
 web       app shell, router, stores, composables, base pages
           (home, device settings/storage/gpio)
 ```
@@ -415,7 +420,9 @@ no I2C frequency field). `PortsBlob` in `ConfigStore` stores only the persisted
 (`command`, `isPressed`, `count`, `valueOld`, `pressStart`) and without the I2C
 frequency; `CONFIG_PORTS_VERSION` is 5. Old tables (including v4) are not read
 or converted: on a missing, mismatched version/size/count or corrupt config the
-board defaults are used. `debounce` applies only to inputs with the `CHANGE`
+board defaults are used. `ConfigStore` exposes explicit states `Empty`, `Ready`,
+`Corrupt` and `IoError`; reads fail with `NotFound`/`Corrupt`/`IoError` without
+converting old data. `debounce` applies only to inputs with the `CHANGE`
 interrupt: enabled (`1`) confirms the new level after 20 ms
 (`GPIO_DEBOUNCE_MS`) with the window restarted on every edge; `0` processes the
 change on the first main-loop pass; `RISING`/`FALLING` interrupts have no

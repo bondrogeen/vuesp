@@ -53,6 +53,7 @@ private:
 extern uint32_t stub_millis;
 extern uint32_t stub_micros_offset;
 extern uint32_t stub_free_heap;
+extern uint32_t stub_esp_restart_count;
 
 inline uint32_t millis() { return stub_millis; }
 inline uint32_t micros() { return stub_millis * 1000 + stub_micros_offset; }
@@ -87,6 +88,7 @@ extern StubSerial Serial;
 class StubEsp {
 public:
     uint32_t getFreeHeap() const { return stub_free_heap; }
+    void restart() { stub_esp_restart_count++; }
 };
 
 extern StubEsp ESP;

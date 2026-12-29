@@ -296,7 +296,7 @@ static void testReopenFailureAbortsFlush() {
 
   // A short read of the header must abort the same way.
   stubFsFailReads = 1;
-  expectStatus(flushAfter(store), TConfigStatus::Corrupt, "header read failure");
+  expectStatus(flushAfter(store), TConfigStatus::IoError, "header read failure");
   expect(stubFsRenameCalls == 0, "no rename on read failure");
   expect(stubFsFiles[kPath] == before, "file bytes unchanged after read failure");
   expect(store.dirty(), "queue kept after read failure");
@@ -317,6 +317,241 @@ static void testReopenFailureAbortsFlush() {
          "b bytes preserved");
 }
 
+// -------------------------------------------------------------- begin states
+
+static void testBeginEmptyState() {
+  resetFs();
+  ConfigStore store;
+  expect(store.begin(kPath), "empty begin ok");
+  expect(store.state() == TConfigStoreState::Empty, "state is empty");
+  uint8_t out[8];
+  expectStatus(store.read("a", out, sizeof(out), 1), TConfigStatus::NotFound,
+               "read on empty store");
+  expect(!store.exists("a"), "exists on empty store");
+}
+
+static void testBeginReadyState() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t a[4] = {1, 2, 3, 4};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok, "a queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "flush ok");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after flush");
+
+  ConfigStore reopened;
+  expect(reopened.begin(kPath), "ready begin ok");
+  expect(reopened.state() == TConfigStoreState::Ready, "state ready after reopen");
+}
+
+static void testBeginCorruptState() {
+  resetFs();
+  stubFsFiles[kPath] = std::vector<uint8_t>(32, 0);
+  ConfigStore store;
+  expect(store.begin(kPath), "corrupt begin handled");
+#if CONFIG_STORE_KEEP_BAD
+  expect(store.state() == TConfigStoreState::Empty, "corrupt file moved away");
+#else
+  expect(store.state() == TConfigStoreState::Corrupt, "state is corrupt");
+#endif
+
+  uint8_t out[8];
+#if !CONFIG_STORE_KEEP_BAD
+  expectStatus(store.read("a", out, sizeof(out), 1), TConfigStatus::Corrupt,
+               "read on corrupt store");
+#endif
+  expect(!store.exists("a"), "exists on corrupt store");
+
+  uint8_t a[4] = {5, 6, 7, 8};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok,
+               "write over corrupt file");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "flush over corrupt file");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after rewrite");
+
+  ConfigStore reopened;
+  reopened.begin(kPath);
+  size_t actual = 0;
+  expectStatus(reopened.read("a", out, sizeof(out), 1, &actual), TConfigStatus::Ok,
+               "new record readable");
+  expect(actual == sizeof(a) && memcmp(out, a, sizeof(a)) == 0,
+         "new record holds written bytes");
+}
+
+static void testBeginOpenFailureIsIoError() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t saved[4] = {1, 2, 3, 4};
+  expectStatus(store.write("saved", saved, sizeof(saved), 1), TConfigStatus::Ok,
+               "saved queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "seed flush ok");
+  const std::vector<uint8_t> before = stubFsFiles[kPath];
+
+  stubFsFailOpen = 1;
+  expect(!store.begin(kPath), "begin reports open failure");
+  expect(store.state() == TConfigStoreState::IoError, "state is io error");
+  expect(stubFsFiles[kPath] == before, "file unchanged on open failure");
+
+  uint8_t out[8];
+  stubFsFailOpen = 1;
+  expectStatus(store.read("saved", out, sizeof(out), 1), TConfigStatus::IoError,
+               "read reports io error while still failing");
+  expect(store.state() == TConfigStoreState::IoError, "state stays io error after read");
+  expect(!store.exists("saved"), "exists is false on io error");
+
+  uint8_t next[4] = {9, 9, 9, 9};
+  expectStatus(store.write("next", next, sizeof(next), 1), TConfigStatus::Ok,
+               "pending write accepted");
+  stubFsRenameCalls = 0;
+  stubFsFailOpen = 1;
+  expectStatus(flushAfter(store), TConfigStatus::IoError,
+               "flush reports io error while still failing");
+  expect(stubFsRenameCalls == 0, "no rename on io error flush");
+  expect(stubFsFiles[kPath] == before, "file untouched on io error flush");
+  expect(store.dirty(), "pending changes kept on io error flush");
+
+  // Once I/O recovers, read() re-reads the existing file before any flush.
+  expectStatus(store.read("saved", out, sizeof(out), 1), TConfigStatus::Ok,
+               "read recovers after io error");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after recovery");
+  expectStatus(store.read("next", out, sizeof(out), 1), TConfigStatus::NotFound,
+               "pending write not persisted yet");
+
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "flush recovers after io error");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after recovered flush");
+
+  ConfigStore reopened;
+  expect(reopened.begin(kPath), "reopen after recovery");
+  expect(reopened.state() == TConfigStoreState::Ready, "reopened state ready");
+  expectStatus(reopened.read("saved", out, sizeof(out), 1), TConfigStatus::Ok,
+               "saved record still present");
+  expectStatus(reopened.read("next", out, sizeof(out), 1), TConfigStatus::Ok,
+               "pending write persisted after recovery");
+}
+
+static void testBeginReadFailureIsIoError() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t a[4] = {1, 2, 3, 4};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok, "a queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "seed flush ok");
+  const std::vector<uint8_t> before = stubFsFiles[kPath];
+
+  stubFsFailReads = 1;
+  ConfigStore reopened;
+  expect(!reopened.begin(kPath), "begin reports read failure");
+  expect(reopened.state() == TConfigStoreState::IoError, "state is io error");
+  expect(stubFsFiles[kPath] == before, "file unchanged on read failure");
+
+  uint8_t out[8];
+  stubFsFailReads = 1;
+  expectStatus(reopened.read("a", out, sizeof(out), 1), TConfigStatus::IoError,
+               "read still reports io error while failing");
+  expect(reopened.state() == TConfigStoreState::IoError, "state stays io error");
+  expectStatus(reopened.read("a", out, sizeof(out), 1), TConfigStatus::Ok,
+               "read recovers after io error");
+  expect(reopened.state() == TConfigStoreState::Ready, "state ready after read recovery");
+}
+
+static void testIoErrorReadBecomesEmptyWhenFileMissing() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t a[4] = {1, 2, 3, 4};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok, "a queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "seed flush ok");
+
+  stubFsFailOpen = 1;
+  expect(!store.begin(kPath), "begin reports open failure");
+  expect(store.state() == TConfigStoreState::IoError, "state is io error");
+
+  stubFsFiles.erase(kPath);
+  uint8_t out[8];
+  expectStatus(store.read("a", out, sizeof(out), 1), TConfigStatus::NotFound,
+               "missing file reads as not found");
+  expect(store.state() == TConfigStoreState::Empty, "state empty after missing file");
+}
+
+static void testIoErrorFlushCreatesFileWhenMissing() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t a[4] = {1, 2, 3, 4};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok, "a queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "seed flush ok");
+
+  stubFsFailOpen = 1;
+  expect(!store.begin(kPath), "begin reports open failure");
+  expect(store.state() == TConfigStoreState::IoError, "state is io error");
+
+  uint8_t next[4] = {5, 6, 7, 8};
+  expectStatus(store.write("next", next, sizeof(next), 1), TConfigStatus::Ok,
+               "next queued");
+  stubFsFiles.erase(kPath);
+  expectStatus(flushAfter(store), TConfigStatus::Ok,
+               "flush creates new file when old file is gone");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after new file");
+
+  ConfigStore reopened;
+  expect(reopened.begin(kPath), "reopen after new file");
+  uint8_t out[8];
+  size_t actual = 0;
+  expectStatus(reopened.read("next", out, sizeof(out), 1, &actual), TConfigStatus::Ok,
+               "new record persisted");
+  expect(actual == sizeof(next) && memcmp(out, next, sizeof(next)) == 0,
+         "new record holds written bytes");
+  expectStatus(reopened.read("a", out, sizeof(out), 1), TConfigStatus::NotFound,
+               "old record dropped with missing file");
+}
+
+static void testIoErrorRecoversToCorrupt() {
+  resetFs();
+  ConfigStore store;
+  store.begin(kPath);
+  uint8_t a[4] = {1, 2, 3, 4};
+  expectStatus(store.write("a", a, sizeof(a), 1), TConfigStatus::Ok, "a queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "seed flush ok");
+
+  stubFsFailOpen = 1;
+  expect(!store.begin(kPath), "begin reports open failure");
+  expect(store.state() == TConfigStoreState::IoError, "state is io error");
+
+  stubFsFiles[kPath] = std::vector<uint8_t>(32, 0);
+  uint8_t out[8];
+  expectStatus(store.read("a", out, sizeof(out), 1), TConfigStatus::Corrupt,
+               "corrupt file detected on re-read");
+  expect(store.state() == TConfigStoreState::Corrupt, "state corrupt after re-read");
+
+  uint8_t next[4] = {5, 6, 7, 8};
+  expectStatus(store.write("next", next, sizeof(next), 1), TConfigStatus::Ok,
+               "next queued");
+  expectStatus(flushAfter(store), TConfigStatus::Ok, "flush rewrites corrupt file");
+  expect(store.state() == TConfigStoreState::Ready, "state ready after rewrite");
+
+  ConfigStore reopened;
+  expect(reopened.begin(kPath), "reopen after rewrite");
+  expectStatus(reopened.read("a", out, sizeof(out), 1), TConfigStatus::NotFound,
+               "old record dropped with corrupt file");
+  size_t actual = 0;
+  expectStatus(reopened.read("next", out, sizeof(out), 1, &actual), TConfigStatus::Ok,
+               "new record readable after rewrite");
+  expect(actual == sizeof(next) && memcmp(out, next, sizeof(next)) == 0,
+         "new record holds written bytes");
+}
+
+#if CONFIG_STORE_KEEP_BAD
+static void testKeepBadRenamesCorruptFile() {
+  resetFs();
+  stubFsFiles[kPath] = std::vector<uint8_t>(32, 0);
+  ConfigStore store;
+  expect(store.begin(kPath), "corrupt begin handled");
+  expect(store.state() == TConfigStoreState::Empty, "bad file moved away");
+  expect(stubFsFiles.find(kPath) == stubFsFiles.end(), "original path cleared");
+  expect(stubFsFiles.count("/tmp/config.bad") == 1, "bad file kept");
+}
+#endif
+
 int main() {
   testFailedWriteKeepsStoredRecord();
   testFailedWriteDoesNotCreateRecord();
@@ -326,6 +561,17 @@ int main() {
   testFailedTailGrowthPreservesRecord();
   testEmptyKeySurvivesTailShrink();
   testReopenFailureAbortsFlush();
+  testBeginEmptyState();
+  testBeginReadyState();
+  testBeginCorruptState();
+  testBeginOpenFailureIsIoError();
+  testBeginReadFailureIsIoError();
+  testIoErrorReadBecomesEmptyWhenFileMissing();
+  testIoErrorFlushCreatesFileWhenMissing();
+  testIoErrorRecoversToCorrupt();
+#if CONFIG_STORE_KEEP_BAD
+  testKeepBadRenamesCorruptFile();
+#endif
 
   if (failures) {
     printf("%d failure(s)\n", failures);

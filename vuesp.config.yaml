@@ -10,7 +10,7 @@ project:
   board: esp8266
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "7.1.3"
+  firmwareVersion: "7.2.0"
   deviceName: "vuesp.device"
 
 features:

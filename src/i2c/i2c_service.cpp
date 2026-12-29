@@ -14,12 +14,18 @@ portMUX_TYPE i2cRequestMux = portMUX_INITIALIZER_UNLOCKED;
 #endif
 
 #include "../config/ConfigStore.h"
+#include "../const/features.h"
 #include "../const/protocol.h"
+#include "../gpio/gpio.h"
+#include "../gpio/servicePins.h"
 #include "../tasks/tasks.h"
 #include "../webserver/webserver.h"
 #include "./i2c_bus.h"
 #include "./i2c_config.h"
 #include "./i2c_parse.h"
+#if VUESP_SCRIPT
+#include "./i2c_script.h"
+#endif
 
 namespace {
 
@@ -222,6 +228,22 @@ void setupI2c() {
   pendingFlag = false;
   I2C_REQUEST_UNLOCK();
   tasks[KEY_I2C] = 0;
+}
+
+void setupI2cModule() {
+  setupI2c();
+  uint8_t i2cSda = 0;
+  uint8_t i2cScl = 0;
+  if (servicePinsFindI2c(ports, (uint8_t)ports_len, servicePinsCurrentBoard(), i2cSda,
+                         i2cScl)) {
+    i2cServiceConfigure(i2cSda, i2cScl, (uint32_t)i2cServiceFrequencyKhz() * 1000UL);
+  }
+}
+
+void setupI2cScriptModule() {
+#if VUESP_SCRIPT
+  setupI2cScript();
+#endif
 }
 
 void onWsEventI2c(void* arg, uint8_t* data, size_t len, uint32_t clientId,

@@ -365,8 +365,10 @@ pio run -e esp32-c3-devkitm-1  # explicit env
 pio run -e esp32-c3-devkitm-1 -t upload
 ```
 
-`npm run build` generates the project config, builds the web UI, updates the
-generated structs and builds firmware for the selected board.
+`npm run build` runs the generator (`scripts`), builds the web UI
+(`build:web:only`) and builds firmware for the selected board
+(`build:firmware:only`). `npm run build-web` and `npm run firmware` are public
+wrappers for those two steps.
 
 ## API
 
@@ -393,7 +395,9 @@ LittleFS stores:
 - `default.json` — web profile (struct, dashboard, menu, locales, constants,
   suggestions), not device configuration;
 - `dashboard.json` — runtime dashboard file at `/tmp/dashboard.json`;
-- `/tmp/config.bin` — `ConfigStore` data (ports, device, profiles);
+- `/tmp/config.bin` — `ConfigStore` data (ports, device, profiles); it keeps an
+  explicit state (`Empty`, `Ready`, `Corrupt`, `IoError`) and does not convert
+  old formats;
 - `/scripts/<name>.bc` — script files (VSF3, one per script);
 - `www/` — the built web interface.
 

@@ -32,7 +32,7 @@ description: Use when creating a new Vuesp device project, porting a board to th
 2. **Плата**
    - `platformio.ini`: только реальные env, board, FS, libs, version;
    - `src/const/define.h` только включает generated config;
-   - таблица портов — `src/gpio/gpio.cpp` и `hardware.pins`;
+   - таблица портов — `src/gpio/gpioPorts.cpp` и `hardware.pins`;
    - не смешивать ревизии платы и не обещать отсутствующее железо.
 
 3. **Протокол**

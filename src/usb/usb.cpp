@@ -6,6 +6,7 @@
 #include "./usb_msc_littlefs.h"
 #include "./usb_uart_bridge.h"
 #include "../config/ConfigStore.h"
+#include "../system/RestartService.h"
 #include "../utils/log.h"
 #if VUESP_SCRIPT
 // Include the protocol enum before USBHIDKeyboard.h: the Arduino keyboard
@@ -59,13 +60,10 @@ USBHIDMouse* usbMouse = nullptr;
 USBMSC* usbMsc = nullptr;
 USBVendor* usbVendor = nullptr;
 
-bool restartPending = false;
-uint32_t restartAt = 0;
-uint32_t restartDeadline = 0;
 uint32_t lastMediaPresent = 0;
 
-const uint32_t kRestartDelayMs = 600;
-const uint32_t kRestartFlushGraceMs = 3000;
+const uint32_t kUsbRestartDelayMs = 600;
+const uint32_t kUsbRestartGraceMs = 3000;
 const uint32_t kMediaPresentIntervalMs = 500;
 const uint32_t kHidCharDelayMs = 10;
 
@@ -272,22 +270,10 @@ void pollVendorEcho() {
   }
 }
 
-void handleRestart(uint32_t now) {
-  if (!restartPending) return;
-  if ((int32_t)(now - restartAt) < 0) return;
-
-  if (configStore.dirty()) {
-    const TConfigStatus status = configStore.flush();
-    if (status != TConfigStatus::Ok && (int32_t)(now - restartDeadline) < 0) {
-      restartAt = now + 50;
-      return;
-    }
-  }
+void syncUsbBeforeRestart() {
   if (usbMode == USB_MODE_MSC_LITTLEFS && usbMscLittlefsReady()) {
     usbMscLittlefsSync();
   }
-  restartPending = false;
-  ESP.restart();
 }
 
 #if VUESP_SCRIPT
@@ -401,10 +387,7 @@ bool usbSetMode(uint8_t mode) {
 #endif
     return false;
   }
-  const uint32_t now = millis();
-  restartAt = now + kRestartDelayMs;
-  restartDeadline = restartAt + kRestartFlushGraceMs;
-  restartPending = true;
+  requestRestart(kUsbRestartDelayMs, kUsbRestartGraceMs);
   return true;
 }
 
@@ -491,6 +474,7 @@ bool usbHidMouseClick(uint8_t button) {
 
 void setupUsb() {
   registerScriptFunctions();
+  setRestartSyncHook(syncUsbBeforeRestart);
 
   if (usbMode == USB_MODE_OFF || usbMode >= USB_MODE_COUNT) {
     usbStarted = false;
@@ -580,6 +564,4 @@ void loopUsb(uint32_t now) {
   }
 
   if (usbMode == USB_MODE_MSC_LITTLEFS && usbStarted) usbMscLittlefsLoop();
-
-  handleRestart(now);
 }

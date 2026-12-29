@@ -1,7 +1,7 @@
 # ScriptRunner Bytecode v1 (контейнер VBC3)
 
-Версия: 7.1.3
-Обновлено: 2026-12-27
+Версия: 7.2.0
+Обновлено: 2026-12-29
 
 Единственный движок ScriptRunner: исходник компилируется в байткод в вебе,
 МК исполняет проверенный контейнер. Текстовый раннер удалён. Контейнер —
@@ -513,7 +513,17 @@ g++ -std=c++11 -I src -I src/tests -o /tmp/test_bytecode \
   src/runner/bytecode/BytecodeFormat.cpp \
   src/runner/bytecode/BytecodeInstruction.cpp \
   src/runner/bytecode/BytecodeVerifier.cpp \
+  src/runner/bytecode/VariablePool.cpp \
+  src/runner/bytecode/OpMath.cpp \
   src/runner/bytecode/BytecodeVM.cpp \
+  src/runner/bytecode/BytecodeVMValues.cpp \
+  src/runner/bytecode/BytecodeVMVariables.cpp \
+  src/runner/bytecode/BytecodeVMCalls.cpp \
+  src/runner/bytecode/BytecodeVMEvents.cpp \
+  src/discovery/RemoteEvents.cpp \
+  src/discovery/RemoteEventsPublisher.cpp \
+  src/discovery/RemoteEventsSubscriber.cpp \
+  src/discovery/RemoteEventsScript.cpp \
   src/tests/arduino_stub.cpp
 /tmp/test_bytecode
 

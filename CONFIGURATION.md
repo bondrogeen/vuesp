@@ -29,11 +29,12 @@ npm run config:preview # посмотреть итоговый resolved JSON
 Дальше — сборка:
 
 ```bash
-npm run build-web      # только web UI
-npm run build          # web + прошивка
+npm run build-web      # только web UI (обёртка над build:web:only)
+npm run firmware       # только прошивка (обёртка над build:firmware:only)
+npm run build          # scripts → build:web:only → build:firmware:only
 ```
 
-Или только прошивка:
+Или только прошивка напрямую:
 
 ```bash
 cd ..
@@ -103,7 +104,7 @@ pio run
 
 ```yaml
 project:
-  firmwareVersion: "7.0.1"
+  firmwareVersion: "7.2.0"
   deviceName: "vuesp.device"
 ```
 
@@ -821,8 +822,11 @@ web:
 
 ```text
 src/generated/vuespConfig.h
+src/generated/moduleLifecycle.h
 src/generated/scriptManifest.h
+src/generated/scriptEventsText.h
 src/generated/gpioConfig.h
+src/generated/protocol.modules.h
 src/generated/boardPins.h
 config/modules.generated.json
 config/project.resolved.json
@@ -999,7 +1003,7 @@ LittleFS (`buildfs`), поэтому прошивка и файловая сис
 - чтение `config/modules/*.yaml` внешним `vuesp-create`;
 - полная генерация `platformio.ini`;
 - генерация экземпляров `dashboard.json`;
-- таблица портов `ports[]` в `src/gpio/gpio.cpp` синхронизируется с `config/boards/*.yaml` вручную: генерации `ports[]` пока нет, `boardPins` используется для фильтрации и валидации.
+- таблица портов `ports[]` в `src/gpio/gpioPorts.cpp` синхронизируется с `config/boards/*.yaml` вручную: генерации `ports[]` пока нет, `boardPins` используется для фильтрации и валидации.
 
 ## 1. Зафиксированные решения
 
@@ -1079,11 +1083,14 @@ config/project.resolved.json   # разрешённый проект для prev
 platformio.generated.ini       # default_envs и build_src_filter
 scripts/
   generators/
-    config.mjs                 # YAML + modules -> generated; --check для CI
+    config.mjs                 # CLI: YAML + modules -> generated; --check/--preview
+    config/                    # load, normalize, validate, resolve, render, output
 src/
   generated/
     vuespConfig.h              # флаги, дефолты, лимиты
+    moduleLifecycle.h          # lifecycle-хуки модулей (setup/loop/time)
     scriptManifest.h           # события, функции, лимиты VM
+    scriptEventsText.h         # каталог событий для events.list
     gpioConfig.h               # overrides пинов из hardware.pins
     boardPins.h                # карты пинов плат
 vue/
@@ -1116,7 +1123,7 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "7.0.1"
+  firmwareVersion: "7.2.0"
   deviceName: "vuesp.device"
 
 features:
@@ -1279,6 +1286,12 @@ firmware:
   srcFilter:
     exclude:
       - modbus/*
+  lifecycle:
+    order: 30
+    include: src/modbus/modbus.h
+    first: setupFirstModbus
+    setup: setupModbus
+    loop: loopModbus
   protocol:
     # структуры протокола модуля; файл принадлежит только этому модулю
     file: src/modbus/protocol.h
@@ -1304,6 +1317,17 @@ web:
 
 host-сборка `data-schema` компилирует C++ с `-I src`, иначе `protocol.h` не находит сгенерированный модульный заголовок.
 
+`firmware.lifecycle` описывает хуки жизненного цикла модуля:
+
+- `order` — неотрицательный порядок вызова, уникальный в пределах hook/stage;
+- `include` — путь или список путей `src/...` для `#include` в generated-заголовке;
+- хуки `first`, `setup`, `loop`, `time` — имя C++-функции или список `{ call, stage }`;
+- стадии: `first-before-device`/`first`, `setup-before-device`/`setup`/`setup-after-server`,
+  `loop-before-server`/`loop`/`loop-after-wifi`, `time`; если `stage` не указан,
+  используется стадия с именем хука (`first`, `setup`, `loop`, `time`).
+
+Генератор пишет `src/generated/moduleLifecycle.h`; `main.cpp` вызывает сгенерированные stage-функции в фиксированных точках, каждый вызов обёрнут в `#if VUESP_<ID>`.
+
 ### 7.1. Поля модуля
 
 | Поле | Обязательно | Назначение |
@@ -1317,7 +1341,7 @@ host-сборка `data-schema` компилирует C++ с `-I src`, инач
 | `removable` | да | можно ли отключить модуль |
 | `requires` | нет | `board`, `features` — ограничения по плате и другим модулям |
 | `conflicts.features` | нет | несовместимые модули |
-| `firmware` | нет | `files`, `srcFilter.exclude`, `protocol` |
+| `firmware` | нет | `files`, `srcFilter.exclude`, `protocol`, `lifecycle` |
 | `web` | нет | `pages`, `servicePages`, `locales` |
 | `script` | нет | `events`, `functions` для скриптового API модуля |
 | `schema` | нет | зарезервировано, не используется |
@@ -1326,7 +1350,8 @@ host-сборка `data-schema` компилирует C++ с `-I src`, инач
 
 - `id` не меняется после публикации.
 - Модуль не удаляет файлы и не патчит чужие файлы.
-- Пути в `firmware.files` проверяются генератором.
+- Пути в `firmware.files` и `firmware.lifecycle.include` проверяются генератором.
+- `firmware.lifecycle` требует хотя бы один хук из `first`/`setup`/`loop`/`time`.
 - Если модуль выключен, его `firmware` и `web` не применяются.
 - `web.servicePages` — id сервисных страниц.
 - `requires.features`/`conflicts.features` ссылаются на существующие модули.
@@ -1387,7 +1412,7 @@ examples:
 
 ## 8. Dashboard-карточки
 
-Список доступных dashboard-карточек задан встроенным `DASHBOARD_COMPONENTS` в `scripts/generators/config.mjs`. Пользователь выбирает нужные `id` в `web.dashboard.cards`:
+Список доступных dashboard-карточек задан встроенным `DASHBOARD_COMPONENTS` в `scripts/generators/config/constants.mjs`. Пользователь выбирает нужные `id` в `web.dashboard.cards`:
 
 ```yaml
 web:
@@ -1408,11 +1433,14 @@ vuesp.config.yaml
 config/modules/*.yaml
         │
         ▼
-scripts/generators/config.mjs
+scripts/generators/config.mjs (scripts/generators/config/*)
         │
         ├── src/generated/vuespConfig.h
+        ├── src/generated/moduleLifecycle.h
         ├── src/generated/scriptManifest.h
+        ├── src/generated/scriptEventsText.h
         ├── src/generated/gpioConfig.h
+        ├── src/generated/protocol.modules.h
         ├── vue/src/generated/vuespConfig.ts
         ├── vue/src/generated/modules.ts
         ├── vue/src/generated/servicePages.ts
@@ -1426,6 +1454,8 @@ scripts/generators/config.mjs
         ├── platformio.generated.ini
         └── vuesp.config.schema.json
 ```
+
+CLI поддерживает `--check` (сверка без записи), `--preview` (печать resolved JSON без записи) и `VUESP_CONFIG_ROOT` (подмена корня проекта для фикстур/тестов).
 
 `vuesp.config.schema.json` строится из `vuesp.config.yaml` и дескрипторов `config/modules/*.yaml`. Он же используется редактором YAML и будущим конструктором.
 
@@ -1683,7 +1713,7 @@ Prune — отдельный режим, не часть `build`.
 ### Фаза 1. Каркас
 
 - `vuesp.config.yaml`;
-- `scripts/generators/config.mjs` с режимом `--check`;
+- `scripts/generators/config.mjs` + `scripts/generators/config/` с режимом `--check`;
 - `src/generated/vuespConfig.h`;
 - `vue/src/generated/vuespConfig.ts`, `modules.ts`;
 - перенос `define.h`, `features.h`, событий, функций и лимитов VM;

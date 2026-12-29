@@ -1,7 +1,7 @@
 # ScriptRunner — bytecode scripts
 
-Version: 7.1.3
-Updated: 2026-12-28
+Version: 7.2.0
+Updated: 2026-12-29
 
 > The only engine: the source is compiled in the browser into a VBC3 container
 > (magic `VBC3`, `version = 3`), the firmware verifies it and executes it. The

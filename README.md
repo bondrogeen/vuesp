@@ -213,16 +213,17 @@ Open http://localhost:3000/ in your browser.
 - `npm run config:check` - Verify generated config is up to date
 - `npm run config:preview` - Print resolved project configuration
 - `npm run manifest` - Generate the web script manifest
-- `npm run build-web` - Build web UI
+- `npm run build-web` - Build web UI (`build:web:only`)
 - `npm run typecheck` - Type check TypeScript
 - `npm run lint` - Run ESLint
 - `npm run format` - Format code with Prettier
-- `npm run check` - Run all code quality checks
+- `npm run check` - Run all code quality checks (including `bytecode:check`)
 - `npm run screen` - Regenerate README screenshots (mock device, no hardware)
 - `npm run demo` - Build the public browser demo with mock device data
 - `npm run dev:mock` - Run the UI without a real device
-- `npm run firmware` - Build firmware and LittleFS image (без заливки)
-- `npm run build` - Full build (web + firmware)
+- `npm run firmware` - Build firmware and LittleFS image (без заливки) (`build:firmware:only`)
+- `npm run resources:report` - Print firmware/Web resource report (Markdown)
+- `npm run build` - Full build (`scripts` → `build:web:only` → `build:firmware:only`)
 
 See [DEVELOPMENT.md](./DEVELOPMENT.md) for more details.
 
@@ -267,7 +268,8 @@ For production deployment, please read [SECURITY.md](./SECURITY.md) for:
 - **HTTP Server** - ESPAsyncWebServer
 - **WebSocket** - Binary protocol for efficiency
 - **File System** - LittleFS support
-- **Configuration** — ConfigStore (`/tmp/config.bin`) + Settings (EEPROM)
+- **Configuration** — ConfigStore (`/tmp/config.bin`, states `Empty`/`Ready`/`Corrupt`/`IoError`) + Settings (EEPROM)
+- **Restart** — RestartService (`src/system/RestartService`): delayed reboot, ConfigStore flush retry and module sync hook
 
 ### Communication Protocol
 
@@ -308,6 +310,35 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 7.2.0 (2026-12-29)
+
+**Прошивка**
+- ConfigStore с явными состояниями `Empty`/`Ready`/`Corrupt`/`IoError` и восстановлением после `IoError` без перезаписи сохранённого файла до успешного повторного чтения.
+- Единый RestartService (`src/system/RestartService`): асинхронная перезагрузка, flush ConfigStore с ретраями и grace-таймаутом, sync-hook USB MSC.
+- Декларативный `firmware.lifecycle` в `config/modules/*.yaml` и генерация `src/generated/moduleLifecycle.h`; `main.cpp` вызывает сгенерированные стадии без ручных `#if`.
+- Разделение крупных модулей: BytecodeVM на BytecodeVM*/Values/Variables/Calls/Events, GPIO на gpioPorts/gpioAssign/gpioValues, Modbus на transport/slave/map/events, RemoteEvents на Publisher/Subscriber/Script.
+
+**Web UI**
+- Явный жизненный цикл WebSocket (`connecting`/`connected`/`stale`/`reconnecting`/`disconnected`), stale-watchdog и переподключение.
+- Слой `vue/src/device/`: DeviceClient, protocol (codec/dispatch), transport (WebSocket/Demo/registry); демо без глобального патча `window.WebSocket`.
+- Типизированная отправка сообщений из `IMessageMap`; тесты useSocket, DeviceClient и транспорта.
+
+**Генератор и сборка**
+- `config.mjs` разделён на `scripts/generators/config/*` (load → normalize/validate → resolve → render → output).
+- `--preview` больше не пишет файлы; версия прошивки берётся только из YAML, невалидная — ошибка (fallback `5.0.13` удалён).
+- `npm run check` — единый источник проверок (включая `bytecode:check`), CI синхронизирован, убран дублирующий script-compiler.
+- `build:web:only`/`build:firmware:only` убрали тройную генерацию; добавлен отчёт ресурсов `npm run resources:report`.
+
+**Тесты**
+- Характеризационные тесты генератора (preview, версия, идемпотентность, комбинации модулей, lifecycle) и тесты ConfigStore/RestartService/WebSocket/транспорта; полный локальный CI-гейт пройден.
+
+**Проверка на железе**
+- ESP8266 и ESP32-S3: прошивка, HTTP/WebSocket (auth, INFO/SETTINGS/VARS/PORT/SCRIPTCMD/DISCOVERY), ScriptRunner (run/upload/remove), ConfigStore и PORT save+reboot, OTA firmware, UI smoke (Playwright), обрыв сети/reconnect (stale ~30 с, восстановление ~1.6 с).
+- Модули modbus/i2c/serial/usb/ethernet остались выключены в конфиге и на железе не проверялись.
+
+**Документация**
+- README, DEVELOPMENT, CONFIGURATION, CREATING_PROJECTS, FEATURES, DOCS, `scripts/generators/README.md` и ScriptRunner docs обновлены под новую структуру.
 
 ### 7.1.3 (2026-12-28)
 
