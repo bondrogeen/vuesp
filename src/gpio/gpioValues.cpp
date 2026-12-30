@@ -33,7 +33,7 @@ void initGPIO() {
       ports[i].value = analogRead(ports[i].gpio);
       isADC = 1;
     } else if (ports[i].mode == PORT_DAC) {
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
+#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV) && !defined(ARDUINO_ESP32S3_DEV)
       dacWrite(ports[i].gpio, ports[i].value);
 #endif
     } else {
@@ -91,7 +91,7 @@ static bool writePortValue(uint8_t gpio, uint16_t value, uint8_t mode) {
       digitalWrite(gpio, value);
       return true;
     case PORT_DAC:
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
+#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV) && !defined(ARDUINO_ESP32S3_DEV)
       dacWrite(gpio, value);
 #endif
       return true;

@@ -23,6 +23,9 @@
 #if VUESP_I2C
 #include "../i2c/i2c_service.h"
 #endif
+#if VUESP_ZIGBEE
+#include "../zigbee/zigbee_service.h"
+#endif
 #if VUESP_SERIAL
 #include "../serial/serial.h"
 #endif
@@ -137,6 +140,9 @@ static void handleWsMessage(const uint8_t* data, size_t len, uint32_t clientId) 
 #if VUESP_I2C
   onWsEventI2c(&info, (uint8_t*)data, len, clientId, task);
 #endif
+#if VUESP_ZIGBEE
+  onWsEventZigbee(&info, (uint8_t*)data, len, clientId, task);
+#endif
 #if VUESP_SERIAL
   onWsEventSerial(&info, (uint8_t*)data, len, clientId, task);
 #endif
@@ -222,6 +228,9 @@ void onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client, AwsEventTyp
       onWsEventDevice(arg, data, len, clientID, task);
 #if VUESP_I2C
       onWsEventI2c(arg, data, len, clientID, task);
+#endif
+#if VUESP_ZIGBEE
+      onWsEventZigbee(arg, data, len, clientID, task);
 #endif
 #if VUESP_SERIAL
       onWsEventSerial(arg, data, len, clientID, task);

@@ -80,6 +80,7 @@ esp8266
 esp32
 pico32
 esp32-c3-devkitm-1
+esp32-c6
 esp32-s3
 ```
 
@@ -98,13 +99,14 @@ pio run
 - `pio run` без `-e` соберёт ESP32;
 - `pio run -e esp8266` всё ещё можно использовать для другой платы.
 
-Если `project.board: esp8266`, а `features.modbus: true`, генератор выдаст ошибку: Modbus на ESP8266 не поддерживается.
+Если `project.board` — `esp8266` или `esp32-c6`, а `features.modbus: true`, генератор выдаст ошибку: Modbus на этих платах не поддерживается.
+Если `project.board` — не `esp32-c6`, а `features.zigbee: true`, генератор выдаст ошибку: Zigbee поддерживается только на ESP32-C6.
 
 ### 3. Сменить версию и имя устройства
 
 ```yaml
 project:
-  firmwareVersion: "7.2.0"
+  firmwareVersion: "7.3.0"
   deviceName: "vuesp.device"
 ```
 
@@ -130,6 +132,7 @@ features:
   discovery: true
   dashboard: true
   storage: true
+  zigbee: false     # только ESP32-C6
 ```
 
 После изменения:
@@ -152,6 +155,7 @@ pio run
 | `discovery` | `src/discovery` не компилируется, `DEF_DISCOVERY=0`, карточка Discovery скрывается в настройках |
 | `dashboard` | страница `/dashboard/` и меню исчезают |
 | `storage` | `src/storage` не компилируется, SD-блок, `/api/sd/*` и локали `sd` исчезают; файловый менеджер LittleFS остаётся — страница `/device/storage/`, локали `storage.*` и `/api/fs` работают всегда |
+| `zigbee` | `src/zigbee` не компилируется, страница `/device/zigbee/`, пункт меню, локаль `zigbee`, функции `zigbee*` и событие `zigbee_state` исчезают; на других платах модуль недоступен |
 
 Файлы физически не удаляются. Модуль просто исключается из сборки и веб-композиции.
 
@@ -197,7 +201,7 @@ pio run
 
 ### 5.1. Ethernet (только ESP32/PICO32 с RMII PHY)
 
-Ethernet — отдельный модуль. На ESP8266, ESP32-C3 и ESP32-S3 он не собирается.
+Ethernet — отдельный модуль. На ESP8266, ESP32-C3, ESP32-C6 и ESP32-S3 он не собирается.
 
 ```yaml
 features:
@@ -245,7 +249,8 @@ features:
   i2c: true
 ```
 
-- доступен на `esp8266` (программная шина) и `esp32`/`pico32`/`esp32-c3-devkitm-1`/`esp32-s3` (аппаратный Wire);
+- доступен на `esp8266` (программная шина) и `esp32`/`pico32`/`esp32-c3-devkitm-1`/`esp32-c6`/`esp32-s3` (аппаратный Wire);
+- у ESP32-C6 один аппаратный контроллер I2C, пины по умолчанию — SDA GPIO23 / SCL GPIO22 (маршрутизируются через GPIO matrix);
 - пины SDA/SCL не задаются в `vuesp.config.yaml` — они выбираются на странице GPIO; частота настраивается на странице I2C;
 - частота: `100`, `400` (по умолчанию) или `1000` кГц; список пресетов формы берётся из `config/boards/*.yaml` (в текущих картах плат указаны `100000` и `400000` Гц);
 - частота хранится только в `ConfigStore` под ключом `i2c` (`CONFIG_I2C_VERSION` 1) и применяется сразу через `i2cBusSetClock`; `PortsBlob` её не хранит и старое значение оттуда не читается;
@@ -284,13 +289,16 @@ hardware:
 - два модуля не могут использовать один UART-канал;
 - на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются генератором;
 - доступные UART-контроллеры зависят от карты платы: ESP32 — UART1/UART2,
-  ESP32-C3 — только UART1 (UART2 нет), ESP32-S3 — UART1/UART2, ESP8266 — только
-  UART1 TX (модуль serial на ESP8266 не поддерживается);
+  ESP32-C3 и ESP32-C6 — только UART1 (UART2 нет), ESP32-S3 — UART1/UART2,
+  ESP8266 — только UART1 TX (модуль serial на ESP8266 не поддерживается);
+  модуль serial на ESP32-C3/ESP32-C6 не поддерживается;
 - при выключении модуля `src/serial`, страница `/device/serial/`, пункт меню и
   секция локали `serial` исключаются;
 - `KEY_SERIALPORT`/`SerialPort` остаются в протоколе для стабильной раскладки;
 - команды по назначенному UART-каналу и USB: `VUESP:PING`, `VUESP:INFO`,
-  `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`;
+  `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`, `VUESP:ZIGBEE:WIFI` (включает Wi-Fi
+  в режиме «только Zigbee» и перезагружает устройство; ответы
+  `@VUESP:ZIGBEE:WIFI:OK` / `@VUESP:ZIGBEE:ERROR`);
 - канал, пины, скорость, чётность и стоп-биты настраиваются в UI, сохраняются в
   `ConfigStore` и применяются после перезагрузки.
 
@@ -318,9 +326,9 @@ storage:
 
 - `fs` — карточка LittleFS (работает и без фичи `storage`, по умолчанию `true`);
   `sd.enabled` — карточка SD-карты (требует `features.storage: true`);
-- `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32-семейство: `esp32`, `pico32`, `esp32-c3-devkitm-1`, `esp32-s3`; пины `clk`/`cmd`/`d0`);
+- `sd.bus` — `spi` (CS) или `mmc` (SD_MMC 1-bit, только ESP32-семейство: `esp32`, `pico32`, `esp32-c3-devkitm-1`, `esp32-s3`; пины `clk`/`cmd`/`d0`); на ESP32-C6 доступен только `spi`, `mmc` отклоняется генератором;
 - `sd.frequency` — частота SD_MMC в кГц, по умолчанию 4000;
-- на ESP32-S3 зарезервированные GPIO (см. §10) отклоняются в `storage.sd` (`cs`/`clk`/`cmd`/`d0`);
+- на ESP32-S3 и ESP32-C6 зарезервированные GPIO (см. §10) отклоняются в `storage.sd` (`cs`/`clk`/`cmd`/`d0`);
 - `storage.sd.enabled: true` при `features.storage: false` — ошибка конфигурации;
   при включённой фиче нужно включить хотя бы `storage.fs` или `storage.sd.enabled`;
 - при `features.storage: false` не компилируется `src/storage`, исчезают SD-блок
@@ -396,6 +404,68 @@ web:
 - USB Host не поддерживается; ESP32-S3 не выдаёт питание на VBUS, поэтому для
   OTG-host понадобится внешний 5 В и отдельный стек;
 - HID-режимы управляют реальным ПК — проверяйте на тестовой машине.
+
+### 5.6. Zigbee (только ESP32-C6)
+
+Модуль `zigbee` включает нативный Zigbee на ESP32-C6. На других платах
+`features.zigbee: true` — ошибка генерации.
+
+```yaml
+project:
+  board: esp32-c6
+
+features:
+  zigbee: true
+```
+
+- добавляет `src/zigbee`, service-страницу `/device/zigbee/` (статус, свет,
+  ADC, rejoin и reset), карточку настроек Zigbee на `/device/settings/`,
+  пункт меню, локаль `zigbee`, протокол `Zigbee` (`KEY_ZIGBEE`) и скриптовый API;
+- endpoint 1 — `ZigbeeColorDimmableLight` на встроенном RGB-светодиоде
+  (GPIO8 на ESP32-C6-DevKitC-1): On/Off, Level (0–254), цвет XY + Hue/Saturation;
+  изменения OnOff/Level отправляются в хаб attribute reports, поэтому хаб
+  остаётся синхронизированным с кнопкой, веб-интерфейсом и скриптами;
+- endpoint 2 — `ZigbeeAnalog` на ADC GPIO0 (0–3.3 В, 12 бит, 0–4095): значение
+  0–100 % и reporting (интервал 5–60 с, по изменению ≥1 %);
+- настройки `role` (Router `1`, End Device `2`; по умолчанию Router) и
+  `wifiEnabled` (Wi-Fi + Zigbee или только Zigbee) задаются в карточке
+  настроек Zigbee на странице `/device/settings/` (`ServiceSettings`),
+  хранятся в `ConfigStore` под ключом `zigbee_cfg`
+  (`CONFIG_ZIGBEE_CFG_VERSION` 1) и применяются после перезагрузки;
+- короткое нажатие BOOT (GPIO9) переключает свет, удержание ≥5 с включает
+  Wi-Fi и перезагружает устройство; в режиме «только Zigbee» веб-интерфейс
+  недоступен, вернуть Wi-Fi можно удержанием BOOT или serial-командой
+  `VUESP:ZIGBEE:WIFI` (ответ `@VUESP:ZIGBEE:WIFI:OK`; при выключенном модуле —
+  `@VUESP:ZIGBEE:ERROR`);
+- совместимость Wi-Fi STA и Zigbee включается через
+  `esp_coex_wifi_i154_enable()` и `esp_coex_preference_set(ESP_COEX_PREFER_WIFI)`
+  (при `wifiEnabled`); в режиме «только Zigbee» Wi-Fi-радио не стартует, но
+  lwIP/сеть инициализируются для веб-сервера;
+- протокол `KEY_ZIGBEE` (24), структура `Zigbee` (36 байт): команды
+  `CMD.GET`/`CMD.SET` (onOff)/`CMD.CHANGE` (toggle), `CMD.LEVEL` (0–254),
+  `CMD.COLOR` (RGB 0–255), `CMD.CONFIG` (roleSetting/wifiSetting),
+  `CMD.WRITE` (rejoin), `CMD.RESTORE` (reset); статусы `0` ok, `1` invalid,
+  `2` not ready, `3` error; `flags`: bit0 steering, bit1 wifiEnabled, bit2 paired;
+- функции скриптов: `zigbeeOn()`, `zigbeeOff()`, `zigbeeToggle()`,
+  `zigbeeRejoin()`, `zigbeeReset()`, `zigbeeConnected()`, `zigbeeAdc()` — без
+  аргументов, возвращают `int`; `zigbeeLevel(level)` (`level` 0–254, возвращает
+  `int`), `zigbeeColor(r, g, b)` (`r`/`g`/`b` 0–255, возвращает `int`); id 26–34;
+  событие `zigbee_state(source, value)` (id 32), где `source`: `0` — кнопка,
+  `1` — Zigbee, `2` — API;
+- канонический формат уровня в протоколе (`CMD.LEVEL`), атрибутах и скриптах
+  (`zigbeeLevel`) — raw ZCL 0–254; локальный UI показывает и принимает только
+  проценты 0–100 с пересчётом на границе UI (`round(level * 100 / 254)` и
+  обратно); отчёты атрибутов OnOff/Level уходят напрямую координатору, поэтому
+  хаб остаётся синхронизированным;
+- смена роли выполняет graceful leave и требует повторного сопряжения;
+  `CMD.RESTORE`/`zigbeeReset` отключает устройство от сети, чтобы хаб удалил
+  старый TC link key (параметры сети Zigbee хранятся в `zb_storage`, данные
+  сопряжения — в `ConfigStore` под ключом `zigbee`);
+- при ручной прошивке заливайте `firmware.bin` по адресу `0x10000`: это
+  сохраняет NVS и Wi-Fi-настройки; `ConfigStore` (`zigbee_cfg`, данные
+  сопряжения под ключом `zigbee`) хранится в LittleFS, параметры сети Zigbee —
+  в `zb_storage`; factory-образ по адресу `0x0` перезаписывает NVS/Wi-Fi, но не
+  LittleFS и не `zb_storage`, если их не стереть отдельно.
 
 ### 6. Сменить уровень логов
 
@@ -478,7 +548,7 @@ script:
   maxStringLen: 32
   maxArrayLen: 64
   maxPwmValue: 255
-  maxExternalFunctions: 16
+  maxExternalFunctions: 20
   maxFunctionParams: 5
   maxCallParams: 4
   maxEventParams: 4
@@ -711,8 +781,9 @@ hardware:
 - применяются при старте **до** чтения `ConfigStore`;
 - сохранённые на устройстве настройки портов имеют приоритет;
 - если такого GPIO нет в таблице платы, override игнорируется;
-- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (фиксированный нативный USB OTG), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор отклоняет их в `hardware.pins`, `hardware.serial`, `storage.sd` и `usb.uartBridge`;
-- режим `dac` доступен только на `esp32`/`pico32`; ADC на ESP32-S3 — GPIO 1–18.
+- на ESP32-S3 зарезервированы/недоступны GPIO 19, 20 (фиксированный нативный USB OTG), 22–25 (нет GPIO), 26–37 (SPI flash + OPI PSRAM), 43, 44 (UART0/консоль): генератор всегда отклоняет их в `hardware.pins`, в `storage.sd` — при включённой SD (`storage.sd.enabled`), в `hardware.serial.rx/tx` — только при `features.serial`, в `usb.uartBridge` — только при `features.usb` (USB только на ESP32-S3);
+- на ESP32-C6 зарезервированы/недоступны GPIO 12, 13 (USB Serial/JTAG), 14 (не выведен), 16, 17 (UART0/консоль), 24–30 (SPI flash), а также номера >30: генератор всегда отклоняет их в `hardware.pins`, в `storage.sd` — при включённой SD (`storage.sd.enabled`); `hardware.serial` на ESP32-C6 не поддерживается, `usb.uartBridge` не применяется (USB только на ESP32-S3); ADC1 только GPIO 0–6, DAC нет; GPIO8 — встроенный RGB-светодиод, GPIO9 — кнопка BOOT (на ESP32-C6-DevKitC-1), GPIO4/5/8/9/15 — strapping;
+- режим `dac` доступен только на `esp32`/`pico32`; ADC на ESP32-S3 — GPIO 1–18, на ESP32-C6 — GPIO 0–6.
 
 Если на устройстве уже сохранены порты, YAML-изменение может не проявиться. Тогда нужно сбросить конфигурацию портов или изменить их через UI.
 
@@ -720,7 +791,7 @@ hardware:
 ### 10.1. Карта пинов, служебные интерфейсы и UART-каналы
 
 Единый источник истины по пинам плат — `config/boards/*.yaml` (ESP8266,
-ESP32/PICO32, ESP32-C3, ESP32-S3). Генератор `npm run board-pins` создаёт
+ESP32/PICO32, ESP32-C3, ESP32-C6, ESP32-S3). Генератор `npm run board-pins` создаёт
 `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts` и
 `github/docs/boards/pins.md`; карты задают доступные GPIO, возможности
 (ADC/PWM/OneWire/UART/I2C), занятые пины и набор UART-контроллеров платы.
@@ -767,8 +838,9 @@ pins платы. `Modbus` (`CONFIG_MODBUS_VERSION` 6) и
   использовать один UART-канал;
 - системный UART0 назначить нельзя; служебные пины переводятся в `PORT_NONE` и
   отключаются для обычного GPIO;
-- доступные UART-контроллеры: ESP32 — UART1/UART2, ESP32-C3 — только UART1
-  (UART2 нет), ESP8266 — только UART1 TX-only (не подходит для пары RX/TX);
+- доступные UART-контроллеры: ESP32 — UART1/UART2, ESP32-C3 и ESP32-C6 — только
+  UART1 (UART2 нет), ESP32-S3 — UART1/UART2, ESP8266 — только UART1 TX-only (не
+  подходит для пары RX/TX);
 - пины `usb.uartBridge` при включённом USB заняты владельцем `usb_bridge` (`3`)
   и показываются в GPIO только для чтения; на ESP32-S3 GPIO19/20 фиксированно
   отведены под нативный USB OTG и всегда зарезервированы;
@@ -869,6 +941,7 @@ vue/json/locales/*.json      # тексты локалей
 | Изменить карту пинов платы | `config/boards/*.yaml` | `npm run board-pins`, `npm run board-pins:check` |
 | Изменить карту Modbus | `config/modbus/map.yaml` | `npm run config`, `npm run build-web`, `pio run` |
 | Включить USB OTG на ESP32-S3 | `project.board: esp32-s3`, `features.usb: true`, `web.pages.usb: true`, `usb.uartBridge` | `npm run config`, `npm run build-web`, `pio run`, `pio run -t buildfs` |
+| Включить Zigbee на ESP32-C6 | `project.board: esp32-c6`, `features.zigbee: true` | `npm run config`, `npm run build-web`, `pio run`, `pio run -t buildfs` |
 | Включить Ethernet | `features.ethernet`, `hardware.ethernet`, `network.ethernet` | `npm run config`, `npm run build-web`, `pio run` |
 | Добавить событие | `script.events` | `npm run config`, `npm run build-web` |
 | Добавить функцию | `script.functions` | `npm run config`, `npm run build-web` |
@@ -886,17 +959,17 @@ vue/json/locales/*.json      # тексты локалей
 **`config:check` говорит, что файлы устарели.**
 Запусти `npm run config`.
 
-**Modbus не включается на ESP8266.**
+**Modbus не включается на ESP8266 и ESP32-C6.**
 Это запрещено. Выбери `esp32`, `pico32`, `esp32-c3-devkitm-1` или `esp32-s3`.
 
-**Ethernet не включается на ESP8266/ESP32-C3/ESP32-S3.**
+**Ethernet не включается на ESP8266/ESP32-C3/ESP32-C6/ESP32-S3.**
 Это запрещено: нужен ESP32 или PICO32 с RMII PHY и явные `mdc`/`mdio` в
 `hardware.ethernet`.
 
-**Serial не включается на ESP8266/ESP32-C3.**
+**Serial не включается на ESP8266/ESP32-C3/ESP32-C6.**
 Модуль доступен только на `esp32`/`pico32`/`esp32-s3`; нужны
 `hardware.serial.rx/tx` для стартового канала (по умолчанию UART2). На
-ESP8266 есть только TX-only UART1, на ESP32-C3 нет UART2.
+ESP8266 есть только TX-only UART1, на ESP32-C3 и ESP32-C6 нет UART2.
 
 **I2C не работает после смены пинов или частоты.**
 Пины SDA/SCL задаются в разделе GPIO («Служебные интерфейсы»), частота — на
@@ -906,11 +979,17 @@ ESP8266 есть только TX-only UART1, на ESP32-C3 нет UART2.
 Нужна пара разных двунаправленных пинов, поддерживаемых картой платы. Допустимые
 частоты — 100/400/1000 кГц.
 
-**USB OTG не включается на ESP8266/ESP32/ESP32-C3.**
+**USB OTG не включается на ESP8266/ESP32/ESP32-C3/ESP32-C6.**
 Модуль `usb` доступен только на `esp32-s3`. Для сборки нужен
 `project.board: esp32-s3`, сгенерированные OTG-флаги (`ARDUINO_USB_MODE=0` и
 `CDC/MSC/DFU_ON_BOOT=0`) и сгенерированный `usb_unflags` с
 `-DARDUINO_USB_MODE=1` в `build_unflags` env.
+
+**Zigbee не включается на других платах.**
+Модуль `zigbee` доступен только на `esp32-c6`; `features.zigbee: true` на
+другой плате — ошибка генерации. Смена роли требует повторного сопряжения, а
+`CMD.RESTORE`/`zigbeeReset` отключает устройство от сети (хаб удаляет старый TC
+link key).
 
 **Пин не применился.**
 Скорее всего, на устройстве уже сохранены порты в `ConfigStore`. Сохранённые настройки имеют приоритет. Сбрось порты или измени их через UI. Служебные
@@ -1052,7 +1131,7 @@ LittleFS (`buildfs`), поэтому прошивка и файловая сис
 
 ## 4. Термины
 
-- **Модуль** — функциональный блок: `script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`.
+- **Модуль** — функциональный блок: `script`, `i2c`, `modbus`, `serial`, `usb`, `zigbee`, `discovery`, `dashboard`, `ethernet`, `storage`.
 - **Страница** — route и Vue-страница.
 - **Service page** — страница внутри `/device/:page`, например `settings`, `gpio`, `modbus`.
 - **Компонент** — элемент каталога: dashboard-карточка, service-блок, widget.
@@ -1069,6 +1148,7 @@ config/
     esp8266.yaml               # карта пинов платы
     esp32.yaml
     esp32-c3.yaml
+    esp32-c6.yaml
     esp32-s3.yaml
   modules/
     script.yaml                # дескриптор модуля
@@ -1076,6 +1156,7 @@ config/
     modbus.yaml
     serial.yaml
     usb.yaml
+    zigbee.yaml
     discovery.yaml
     dashboard.yaml
 config/modules.generated.json  # каталог модулей для конструктора
@@ -1123,7 +1204,7 @@ project:
   name: my-device
   board: esp8266
   buildProfile: standard
-  firmwareVersion: "7.2.0"
+  firmwareVersion: "7.3.0"
   deviceName: "vuesp.device"
 
 features:
@@ -1132,6 +1213,7 @@ features:
   modbus: false
   serial: false
   usb: false        # только ESP32-S3
+  zigbee: false     # только ESP32-C6
   discovery: true
   dashboard: true
   ethernet: false  # только ESP32/pico32 с RMII PHY
@@ -1557,7 +1639,7 @@ export const SERVICE_PAGES = {
 Меню собирается из:
 
 - базовых пунктов (`home`, `settings`, `storage`, `gpio`);
-- вкладов включённых модулей (`dashboard`, `script`, `serial`, `usb`);
+- вкладов включённых модулей (`dashboard`, `script`, `i2c`, `serial`, `usb`, `zigbee`);
 - `web.menu.extra` из YAML.
 
 Дубли путей и имён — ошибка генерации. Modbus — service page, не пункт меню.
@@ -1581,7 +1663,8 @@ export const SERVICE_PAGES = {
 - `script` и `scriptStudio` при `features.script: false`;
 - `serial` при `features.serial: false`;
 - `modbus` при `features.modbus: false`;
-- `usb` при `features.usb: false`.
+- `usb` при `features.usb: false`;
+- `zigbee` при `features.zigbee: false`.
 
 Базовые секции (`menu`, `homePage`, `common` и т.п.) остаются всегда.
 
@@ -1613,11 +1696,12 @@ src/modules/my-widget/index.ts
   экспортируемого проекта. Пока не реализовано.
 
 `platformio.generated.ini` содержит `build_src_filter`, который исключает
-каталоги выключенных модулей. Сейчас это работает для `script`, `modbus`,
-`discovery`, `serial` и `usb`: `runner/*`, `modbus/*`, `discovery/*`,
-`serial/*` и `usb/*` не компилируются, а соответствующие include/вызовы закрыты
-`#if VUESP_*`. `serial` и `usb` дополнительно управляют веб-частью; `dashboard`
-не имеет firmware-файлов.
+каталоги выключенных модулей. Сейчас это работает для `script`, `i2c`, `modbus`,
+`discovery`, `serial`, `usb` и `zigbee`: `runner/*`, `i2c/*`, `modbus/*`,
+`discovery/*`, `serial/*`, `usb/*` и `zigbee/*` не компилируются, а
+соответствующие include/вызовы закрыты `#if VUESP_*`. Веб-частью (service-страницы,
+меню и локали) дополнительно управляют `i2c`, `modbus`, `serial`, `usb` и
+`zigbee`; `dashboard` не имеет firmware-файлов.
 
 ### 11.3. Скриптовый манифест
 
@@ -1640,8 +1724,13 @@ src/modules/my-widget/index.ts
 Если GPIO нет в таблице платы, override игнорируется.
 
 Для ESP32-S3 зарезервированные GPIO 19, 20, 22–25, 26–37, 43 и 44 отклоняются
-генератором в `hardware.pins`, `hardware.serial` и `storage.sd` (подробнее —
-§10). `dac` поддерживается только на `esp32`/`pico32`.
+генератором всегда в `hardware.pins`, в `storage.sd` — при включённой SD
+(`storage.sd.enabled`), в `hardware.serial.rx/tx` — только при `features.serial`,
+в `usb.uartBridge` — только при `features.usb` (подробнее — §10). Для ESP32-C6
+отклоняются GPIO 12, 13, 14, 16, 17, 24–30 и номера >30 (аналогично:
+`hardware.pins` всегда, `storage.sd` при включённой SD; `hardware.serial` на
+ESP32-C6 не поддерживается, USB только на ESP32-S3); ADC на ESP32-C6 — GPIO 0–6.
+`dac` поддерживается только на `esp32`/`pico32`.
 
 ## 12. Валидация
 
@@ -1660,7 +1749,7 @@ src/modules/my-widget/index.ts
 - обязательные поля module descriptors (`id`, `label`, `category`);
 - зависимости и конфликты модулей;
 - совместимость модуля с платой;
-- зарезервированные GPIO ESP32-S3 в `hardware.pins`, `hardware.serial`, `storage.sd`, `usb.uartBridge` и Modbus-карте;
+- зарезервированные GPIO ESP32-S3 и ESP32-C6 в `hardware.pins` (всегда), `storage.sd` (при включённой SD), `hardware.serial.rx/tx` (только при `features.serial`; serial не поддерживается на ESP32-C6), `usb.uartBridge` (только при `features.usb`; USB только на ESP32-S3) и Modbus-карте; ADC на ESP32-C6 — только GPIO 0–6, `dac` на ESP32-C6 запрещён;
 - уникальность GPIO и конфликты назначения;
 - `hardware.pins` не содержит повторяющихся GPIO;
 - `cacheSlots * maxCodeBytes <= 12 КиБ`;
@@ -1729,7 +1818,7 @@ Prune — отдельный режим, не часть `build`.
 
 ### Фаза 3. Модули прошивки — реализовано, кроме `vuesp-create`
 
-- `config/modules/*.yaml` для `script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`;
+- `config/modules/*.yaml` для `script`, `i2c`, `modbus`, `serial`, `usb`, `zigbee`, `discovery`, `dashboard`, `ethernet`, `storage`;
 - `srcFilter`/prune;
 - `#if VUESP_*` вокруг include и вызовов;
 - `platformio.generated.ini` с `build_src_filter`;

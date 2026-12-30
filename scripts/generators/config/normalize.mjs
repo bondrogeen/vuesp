@@ -246,10 +246,12 @@ export const normalizeConfig = ({ config, modules, moduleFiles, localeNames, dia
       boot: integer(rawUsbUart.boot, 5, 'usb.uartBridge.boot', 0, 48),
     },
   };
-  for (const pin of ['tx', 'rx', 'en', 'boot']) {
-    const gpio = usb.uartBridge[pin];
-    if (isReservedPin(project.board, gpio)) {
-      fail(`usb.uartBridge.${pin}: GPIO ${gpio} is reserved on ${project.board}`);
+  if (features.usb) {
+    for (const pin of ['tx', 'rx', 'en', 'boot']) {
+      const gpio = usb.uartBridge[pin];
+      if (isReservedPin(project.board, gpio)) {
+        fail(`usb.uartBridge.${pin}: GPIO ${gpio} is reserved on ${project.board}`);
+      }
     }
   }
 
@@ -271,6 +273,9 @@ export const normalizeConfig = ({ config, modules, moduleFiles, localeNames, dia
     }
     if (project.board === 'esp32-s3' && mode === 'adc' && gpio !== null && (gpio < 1 || gpio > 18)) {
       fail(`${label}.gpio: GPIO ${gpio} is not an ADC pin on esp32-s3`);
+    }
+    if (project.board === 'esp32-c6' && mode === 'adc' && gpio !== null && (gpio < 0 || gpio > 6)) {
+      fail(`${label}.gpio: GPIO ${gpio} is not an ADC pin on esp32-c6`);
     }
     const interrupt = pin.interrupt ?? 'off';
     if (!PIN_INTERRUPTS[interrupt]) fail(`${label}.interrupt: expected one of ${Object.keys(PIN_INTERRUPTS).join(', ')}`);
@@ -476,6 +481,7 @@ export const normalizeConfig = ({ config, modules, moduleFiles, localeNames, dia
     if (features.script) addMenu({ name: 'menu.script', icon: 'script', path: '/script/' });
     if (pages.gpio) addMenu({ name: 'GPIO', icon: 'gpio', path: '/device/gpio/' });
     if (features.i2c) addMenu({ name: 'I2C', icon: 'socket', path: '/device/i2c/' });
+    if (features.zigbee) addMenu({ name: 'menu.zigbee', icon: 'wifi', path: '/device/zigbee/' });
     if (features.serial) addMenu({ name: 'SERIAL', icon: 'plug', path: '/device/serial/' });
     if (features.usb) addMenu({ name: 'menu.usb', icon: 'plug', path: '/device/usb/' });
   }

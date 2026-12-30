@@ -54,7 +54,7 @@ CONFIG_STORE_SOURCES := ../config/ConfigStore.cpp ../config/ConfigFormat.cpp
 
 RESTART_SERVICE_SOURCES := ../system/RestartService.cpp
 
-all: test_bytecode test_script_files test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_restart_service test_timing
+all: test_bytecode test_script_files test_data test_bytecode_json test_modbus test_config_format test_i2c test_service_pins test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_restart_service test_timing test_zigbee_protocol test_zigbee_pure
 
 test_bytecode: test_bytecode.cpp arduino_stub.cpp arduino_stub.h $(BYTECODE_SOURCES) $(REMOTE_EVENTS_CORE_SOURCES)
 	$(BUILD) -o $@ test_bytecode.cpp arduino_stub.cpp $(BYTECODE_SOURCES) $(REMOTE_EVENTS_CORE_SOURCES)
@@ -101,6 +101,12 @@ test_restart_service: test_restart_service.cpp arduino_stub.cpp arduino_stub.h s
 test_timing: test_timing.cpp arduino_stub.cpp arduino_stub.h stubs/Arduino.h ../utils/uptime.h ../diag/diag.h ../const/protocol.h
 	$(BUILD) -Istubs -DVUESP_SCRIPT=0 -DVUESP_DISCOVERY=0 -o $@ test_timing.cpp arduino_stub.cpp ../diag/diag.cpp
 
+test_zigbee_protocol: test_zigbee_protocol.cpp ../zigbee/protocol.h ../zigbee/zigbee_service.h ../const/protocol.h
+	$(BUILD) -o $@ test_zigbee_protocol.cpp
+
+test_zigbee_pure: test_zigbee_pure.cpp ../zigbee/zigbee_pure.h
+	$(BUILD) -o $@ test_zigbee_pure.cpp
+
 run: all
 	./test_bytecode
 	./test_script_files
@@ -117,8 +123,10 @@ run: all
 	./test_config_store
 	./test_restart_service
 	./test_timing
+	./test_zigbee_protocol
+	./test_zigbee_pure
 
 clean:
-	rm -f test_bytecode test_script_files test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_restart_service test_timing
+	rm -f test_bytecode test_script_files test_data test_bytecode_json test_modbus test_i2c test_service_pins test_config_format test_gpio_debounce test_discovery test_text_rpc test_remote_events test_config_store test_restart_service test_timing test_zigbee_protocol test_zigbee_pure
 
 .PHONY: all run clean

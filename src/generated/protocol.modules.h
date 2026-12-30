@@ -3,3 +3,4 @@
 #pragma once
 #include "../discovery/protocol/structs.h"
 #include "../runner/protocol.h"
+#include "../zigbee/protocol.h"

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { useWebSocket } from '@/stores/WebSocket';
 import { KEY } from '@/generated/protocol';
-import type { II2c, IModbusBank, IVars, TKey } from '@/generated/protocol';
+import type { II2c, IModbusBank, IVars, IZigbee, TKey } from '@/generated/protocol';
 import { useAppStore } from './AppStore.ts';
 
 import type { TMessage } from '@/types';
@@ -155,6 +155,29 @@ const initialState = (): IWebSocketStore => ({
       s0: '',
       s1: '',
     },
+    zigbee: {
+      command: 0,
+      status: 0,
+      role: 0,
+      connected: 0,
+      onOff: 0,
+      channel: 0,
+      flags: 0,
+      panId: 0,
+      shortAddr: 0,
+      ieee: [],
+      level: 0,
+      hue: 0,
+      saturation: 0,
+      colorR: 0,
+      colorG: 0,
+      colorB: 0,
+      adcRaw: 0,
+      roleSetting: 1,
+      wifiSetting: 1,
+      reserved: 0,
+      updated: 0,
+    },
     bank: {},
     dallas: {},
     discovery: {},
@@ -229,6 +252,9 @@ export const useWebSocketStore = defineStore('webSocketStore', {
     },
     SET_SCRIPTVARS(value: IVars) {
       this.main.scriptVars = value;
+    },
+    SET_ZIGBEE(value: IZigbee) {
+      this.main.zigbee = value;
     },
 
     SET_MODBUSBANK(value: IModbusBank) {
@@ -317,6 +343,9 @@ export const useWebSocketStore = defineStore('webSocketStore', {
           break;
         case KEY.EVENT:
           this.SET_EVENT(data.object);
+          break;
+        case KEY.ZIGBEE:
+          this.SET_ZIGBEE(data.object);
           break;
         default:
           break;

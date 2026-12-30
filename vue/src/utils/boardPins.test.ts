@@ -18,6 +18,7 @@ test('board pin map resolves project.board aliases to map ids', () => {
     esp32: 'esp32',
     pico32: 'esp32',
     'esp32-c3-devkitm-1': 'esp32-c3',
+    'esp32-c6': 'esp32-c6',
     'esp32-s3': 'esp32-s3',
   } as const;
 
@@ -117,6 +118,46 @@ test('ESP32-C3 has two UARTs, flash/USB reservations and ADC on GPIO0-5', () => 
   assert.equal(boardHasPinCapability('esp32-c3-devkitm-1', 9, 'i2c_scl'), true);
 });
 
+test('ESP32-C6 has UART0 system, UART1 non-system and no UART2', () => {
+  const uarts = getBoardUarts('esp32-c6');
+  assert.deepEqual(
+    uarts.map((uart) => ({ id: uart.id, system: uart.system, tx: uart.tx, rx: uart.rx, txOnly: uart.txOnly })),
+    [
+      { id: 0, system: true, tx: true, rx: true, txOnly: false },
+      { id: 1, system: false, tx: true, rx: true, txOnly: false },
+    ],
+  );
+  assert.equal(uarts.some((uart) => uart.id === 2), false);
+  assert.equal(getBoardMap('esp32-c6')?.i2c.supported, true);
+  assert.deepEqual(getBoardMap('esp32-c6')?.i2c.frequencies, [100000, 400000]);
+});
+
+test('ESP32-C6 map reserves USB/unavailable/UART/flash pins and has ADC only on GPIO0-6', () => {
+  for (const gpio of [12, 13]) {
+    assert.equal(getBoardPin('esp32-c6', gpio)?.reason, 'usb');
+  }
+  assert.equal(getBoardPin('esp32-c6', 14)?.reason, 'unavailable');
+  for (const gpio of [16, 17]) {
+    assert.equal(getBoardPin('esp32-c6', gpio)?.reason, 'system-uart');
+  }
+  for (const gpio of [24, 25, 26, 27, 28, 29, 30]) {
+    assert.equal(getBoardPin('esp32-c6', gpio)?.reason, 'flash');
+  }
+
+  for (const gpio of [0, 1, 2, 3, 4, 5, 6]) {
+    assert.equal(boardHasPinCapability('esp32-c6', gpio, 'adc'), true, `GPIO ${gpio} ADC`);
+  }
+  assert.equal(boardHasPinCapability('esp32-c6', 7, 'adc'), false);
+  assert.equal(boardHasPinCapability('esp32-c6', 8, 'adc'), false);
+  assert.equal(boardHasPinCapability('esp32-c6', 23, 'adc'), false);
+
+  for (const gpio of [0, 1, 2, 3, 4, 5, 6]) {
+    assert.equal(boardHasPinCapability('esp32-c6', gpio, 'dac'), false, `GPIO ${gpio} no DAC`);
+  }
+  assert.equal(boardHasPinCapability('esp32-c6', 23, 'i2c_sda'), true);
+  assert.equal(boardHasPinCapability('esp32-c6', 22, 'i2c_scl'), true);
+});
+
 test('ESP32-S3 has three UARTs, USB/flash/PSRAM reservations and no DAC', () => {
   const uarts = getBoardUarts('esp32-s3');
   assert.equal(uarts.length, 3);
@@ -149,6 +190,7 @@ test('every board map declares default I2C SDA/SCL pins with matching capabiliti
     esp8266: { sda: 4, scl: 5 },
     esp32: { sda: 21, scl: 22 },
     'esp32-c3': { sda: 8, scl: 9 },
+    'esp32-c6': { sda: 23, scl: 22 },
     'esp32-s3': { sda: 8, scl: 9 },
   } as const;
 

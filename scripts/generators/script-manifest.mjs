@@ -45,6 +45,7 @@ const BOARD_DEFINES = {
   pico32: ['ESP32'],
   'esp32-c3': ['ESP32', 'ARDUINO_ESP32C3_DEV'],
   'esp32-c3-devkitm-1': ['ESP32', 'ARDUINO_ESP32C3_DEV'],
+  'esp32-c6': ['ESP32', 'ARDUINO_ESP32C6_DEV'],
   'esp32-s3': ['ESP32', 'ARDUINO_ESP32S3_DEV'],
 };
 

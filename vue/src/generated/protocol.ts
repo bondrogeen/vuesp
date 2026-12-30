@@ -5,12 +5,12 @@
 
 export const PROTOCOL_VERSION = 2;
 
-export const MODULES = ['dashboard', 'discovery', 'script', 'storage'] as const;
+export const MODULES = ['dashboard', 'discovery', 'script', 'storage', 'zigbee'] as const;
 export type TModule = (typeof MODULES)[number];
 
 export const ENUMS = {
-  KEY: { INIT: 0, SETTINGS: 1, INFO: 2, PING: 3, SCAN: 4, PROGRESS: 5, FILES: 6, REBOOT: 7, EVENT: 8, PORT: 9, MESSAGE: 10, DALLAS: 11, BUFFER: 12, DEVICE: 13, DISCOVERY: 14, MODBUS: 15, MODBUSPROFILE: 16, MODBUSRAW: 17, SCRIPTCMD: 18, SCRIPTSTATUS: 19, SERIALPORT: 20, MODBUSBANK: 21, I2C: 22, VARS: 23 },
-  CMD: { NONE: 0, GET: 1, SET: 2, GET_ALL: 3, CHANGE: 4, RESTORE: 5, READ: 6, WRITE: 7, SCAN: 8, SAVE: 254 },
+  KEY: { INIT: 0, SETTINGS: 1, INFO: 2, PING: 3, SCAN: 4, PROGRESS: 5, FILES: 6, REBOOT: 7, EVENT: 8, PORT: 9, MESSAGE: 10, DALLAS: 11, BUFFER: 12, DEVICE: 13, DISCOVERY: 14, MODBUS: 15, MODBUSPROFILE: 16, MODBUSRAW: 17, SCRIPTCMD: 18, SCRIPTSTATUS: 19, SERIALPORT: 20, MODBUSBANK: 21, I2C: 22, VARS: 23, ZIGBEE: 24 },
+  CMD: { NONE: 0, GET: 1, SET: 2, GET_ALL: 3, CHANGE: 4, RESTORE: 5, READ: 6, WRITE: 7, SCAN: 8, LEVEL: 9, COLOR: 10, CONFIG: 11, SAVE: 254 },
   SCRIPTACT: { STATUS: 0, RUN: 1, STOP: 2, STOP_ALL: 3, REMOVE: 4 },
   SCRIPTRES: { OK: 0, NOT_FOUND: 1, INVALID: 2, BUSY: 3, IO: 4, CRC: 5, VERIFY: 6, NO_SPACE: 7, NO_CACHE: 8 },
   SCRIPT: { STATE_ACTIVE: 1, STATE_LOADED: 2, STATE_ERROR: 4, STATE_BOOT: 8 },
@@ -344,6 +344,30 @@ export const STRUCTS = {
     { name: 'rx', type: 'uint8_t', dimensions: [128] },
     { name: 'tx', type: 'uint8_t', dimensions: [128] },
     { name: 'channel', type: 'uint8_t' },
+  ],
+  Zigbee: [
+    { name: 'key', type: 'uint8_t' },
+    { name: 'command', type: 'uint8_t' },
+    { name: 'status', type: 'uint8_t' },
+    { name: 'role', type: 'uint8_t' },
+    { name: 'connected', type: 'uint8_t' },
+    { name: 'onOff', type: 'uint8_t' },
+    { name: 'channel', type: 'uint8_t' },
+    { name: 'flags', type: 'uint8_t' },
+    { name: 'panId', type: 'uint16_t' },
+    { name: 'shortAddr', type: 'uint16_t' },
+    { name: 'ieee', type: 'uint8_t', dimensions: [8] },
+    { name: 'level', type: 'uint8_t' },
+    { name: 'hue', type: 'uint8_t' },
+    { name: 'saturation', type: 'uint8_t' },
+    { name: 'colorR', type: 'uint8_t' },
+    { name: 'colorG', type: 'uint8_t' },
+    { name: 'colorB', type: 'uint8_t' },
+    { name: 'adcRaw', type: 'uint16_t' },
+    { name: 'roleSetting', type: 'uint8_t' },
+    { name: 'wifiSetting', type: 'uint8_t' },
+    { name: 'reserved', type: 'uint16_t' },
+    { name: 'updated', type: 'uint32_t' },
   ],
 } as const;
 
@@ -686,6 +710,31 @@ export interface ISerialPort {
   channel: number;
 }
 
+export interface IZigbee {
+  key?: number;
+  command: TCommand;
+  status: number;
+  role: number;
+  connected: number;
+  onOff: number;
+  channel: number;
+  flags: number;
+  panId: number;
+  shortAddr: number;
+  ieee: number[];
+  level: number;
+  hue: number;
+  saturation: number;
+  colorR: number;
+  colorG: number;
+  colorB: number;
+  adcRaw: number;
+  roleSetting: number;
+  wifiSetting: number;
+  reserved: number;
+  updated: number;
+}
+
 export interface IMessageMap {
   INIT: IInit;
   SETTINGS: ISettings;
@@ -710,6 +759,7 @@ export interface IMessageMap {
   MODBUSBANK: IModbusBank;
   I2C: II2c;
   VARS: IVars;
+  ZIGBEE: IZigbee;
 }
 
 export type TMessage =
@@ -735,4 +785,5 @@ export type TMessage =
   | { key: typeof KEY.SERIALPORT; object: ISerialPort }
   | { key: typeof KEY.MODBUSBANK; object: IModbusBank }
   | { key: typeof KEY.I2C; object: II2c }
-  | { key: typeof KEY.VARS; object: IVars };
+  | { key: typeof KEY.VARS; object: IVars }
+  | { key: typeof KEY.ZIGBEE; object: IZigbee };

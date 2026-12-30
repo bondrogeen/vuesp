@@ -52,6 +52,7 @@ static const vuesp::bytecode::EventSpec kScriptEvents[] = {
     {6, "time", 2, "hours,minutes", "uptime clock", false},
     {10, "udp", 3, "peer,type,size", "UDP packet", false},
     {30, "remote", 0, "", "remote event from peer", true},
+    {32, "zigbee_state", 2, "source,value", "Zigbee light on/off state change", false},
 };
 
 static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
@@ -63,6 +64,15 @@ static const vuesp::bytecode::FunctionSpec kScriptFunctions[] = {
     {8, "getData", 1, 1, vuesp::bytecode::VALUE_ANY, "read event payload"},
     {14, "ds", 1, 1, vuesp::bytecode::VALUE_FLOAT, "Dallas temperature"},
     {15, "dsCount", 0, 0, vuesp::bytecode::VALUE_UINT, "Dallas sensor count"},
+    {26, "zigbeeOn", 0, 0, vuesp::bytecode::VALUE_INT, "turn Zigbee light on"},
+    {27, "zigbeeOff", 0, 0, vuesp::bytecode::VALUE_INT, "turn Zigbee light off"},
+    {28, "zigbeeToggle", 0, 0, vuesp::bytecode::VALUE_INT, "toggle Zigbee light"},
+    {29, "zigbeeRejoin", 0, 0, vuesp::bytecode::VALUE_INT, "start Zigbee network steering"},
+    {30, "zigbeeReset", 0, 0, vuesp::bytecode::VALUE_INT, "reset Zigbee network and restart"},
+    {31, "zigbeeConnected", 0, 0, vuesp::bytecode::VALUE_INT, "Zigbee network connection state"},
+    {32, "zigbeeLevel", 1, 1, vuesp::bytecode::VALUE_INT, "set Zigbee light brightness (0-254)"},
+    {33, "zigbeeColor", 3, 3, vuesp::bytecode::VALUE_INT, "set Zigbee light RGB color (0-255)"},
+    {34, "zigbeeAdc", 0, 0, vuesp::bytecode::VALUE_INT, "read ADC GPIO0 raw value (0-4095)"},
 };
 
 static const uint8_t kScriptEventCount =

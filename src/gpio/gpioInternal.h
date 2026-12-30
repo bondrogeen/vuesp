@@ -18,6 +18,8 @@
 constexpr size_t PORTS_MAX = 12;
 #elif defined(ARDUINO_ESP32C3_DEV)
 constexpr size_t PORTS_MAX = 15;
+#elif defined(ARDUINO_ESP32C6_DEV)
+constexpr size_t PORTS_MAX = 23;
 #elif defined(ARDUINO_ESP32S3_DEV)
 constexpr size_t PORTS_MAX = 33;
 #elif defined(ESP32)

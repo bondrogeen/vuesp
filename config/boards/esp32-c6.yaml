@@ -1,0 +1,177 @@
+# Declarative board pin map for ESP32-C6.
+# Source of truth for web pin filtering and firmware validation.
+# Format: config/boards/README.md. After editing run: cd vue && npm run board-pins
+version: 1
+id: esp32-c6
+name: ESP32-C6
+boards:
+  - esp32-c6
+note: >-
+  ESP32-C6 (esp32-c6). GPIO12/13 are native USB Serial/JTAG; GPIO16/17 are
+  UART0; GPIO14 is not exposed on common modules; GPIO24-30 are SPI flash.
+  ADC1 on GPIO0-6; no DAC. GPIO4/5/8/9/15 are strapping pins; GPIO8 is the
+  onboard RGB LED and GPIO9 is the BOOT button on ESP32-C6-DevKitC-1.
+
+i2c:
+  supported: true
+  sda: 23
+  scl: 22
+  frequencies: [100000, 400000]
+  note: >-
+    One hardware I2C controller; default SDA GPIO23 / SCL GPIO22 from the
+    Arduino board variant; pins are routable via the GPIO matrix.
+
+uart:
+  - id: 0
+    name: UART0
+    system: true
+    tx: true
+    rx: true
+    txOnly: false
+    note: >-
+      Boot/console UART; default TX GPIO16 / RX GPIO17; remappable via the
+      GPIO matrix.
+  - id: 1
+    name: UART1
+    system: false
+    tx: true
+    rx: true
+    txOnly: false
+    note: 'Remappable via the GPIO matrix; no dedicated default pins.'
+  # ESP32-C6 has exactly two UART controllers.
+
+occupied:
+  - { gpio: 12, reason: usb }
+  - { gpio: 13, reason: usb }
+  - { gpio: 14, reason: unavailable }
+  - { gpio: 16, reason: system-uart }
+  - { gpio: 17, reason: system-uart }
+  - { gpio: 24, reason: flash }
+  - { gpio: 25, reason: flash }
+  - { gpio: 26, reason: flash }
+  - { gpio: 27, reason: flash }
+  - { gpio: 28, reason: flash }
+  - { gpio: 29, reason: flash }
+  - { gpio: 30, reason: flash }
+
+pins:
+  - gpio: 0
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'ADC1.'
+  - gpio: 1
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'ADC1.'
+  - gpio: 2
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'ADC1.'
+  - gpio: 3
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'ADC1.'
+  - gpio: 4
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'Strapping: sampled at reset. ADC1.'
+  - gpio: 5
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'Strapping: sampled at reset. ADC1.'
+  - gpio: 6
+    capabilities: [input, output, bidirectional, adc, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'ADC1.'
+  - gpio: 7
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 8
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: >-
+      Strapping: sampled at reset. Onboard RGB LED on ESP32-C6-DevKitC-1.
+  - gpio: 9
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: >-
+      Strapping/boot button: LOW at reset enters download mode (BOOT button
+      on ESP32-C6-DevKitC-1).
+  - gpio: 10
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 11
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 12
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    reserved: true
+    reason: usb
+    note: 'USB Serial/JTAG D- (GPIO12); reserved for USB CDC console/upload.'
+  - gpio: 13
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    reserved: true
+    reason: usb
+    note: 'USB Serial/JTAG D+ (GPIO13); reserved for USB CDC console/upload.'
+  - gpio: 14
+    capabilities: []
+    reserved: true
+    reason: unavailable
+    note: 'GPIO14 is not exposed on common ESP32-C6 modules.'
+  - gpio: 15
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'Strapping: sampled at reset.'
+  - gpio: 16
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    reserved: true
+    reason: system-uart
+    note: 'UART0 TX (system console); default TX GPIO16.'
+  - gpio: 17
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    reserved: true
+    reason: system-uart
+    note: 'UART0 RX (system console); default RX GPIO17.'
+  - gpio: 18
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 19
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 20
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 21
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'General-purpose pin.'
+  - gpio: 22
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'Default I2C SCL.'
+  - gpio: 23
+    capabilities: [input, output, bidirectional, pwm, onewire, interrupt, uart_rx, uart_tx, i2c_sda, i2c_scl]
+    note: 'Default I2C SDA.'
+  - gpio: 24
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 25
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 26
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 27
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 28
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 29
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'
+  - gpio: 30
+    capabilities: []
+    reserved: true
+    reason: flash
+    note: 'SPI flash (GPIO24-30); not usable.'

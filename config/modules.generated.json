@@ -120,6 +120,7 @@
           "esp32",
           "pico32",
           "esp32-c3-devkitm-1",
+          "esp32-c6",
           "esp32-s3"
         ]
       },
@@ -414,6 +415,69 @@
         ],
         "locales": [
           "usb"
+        ]
+      }
+    },
+    {
+      "id": "zigbee",
+      "label": {
+        "ru": "Zigbee",
+        "en": "Zigbee"
+      },
+      "description": {
+        "ru": "Нативный Zigbee на ESP32-C6 (роутер / end device).",
+        "en": "Native ESP32-C6 Zigbee router/end device."
+      },
+      "category": "integration",
+      "default": false,
+      "removable": true,
+      "requires": {
+        "board": [
+          "esp32-c6"
+        ]
+      },
+      "conflicts": {},
+      "firmware": {
+        "files": [
+          "src/zigbee"
+        ],
+        "srcFilter": {
+          "exclude": [
+            "zigbee/*"
+          ]
+        },
+        "lifecycle": {
+          "order": 45,
+          "include": "src/zigbee/zigbee_service.h",
+          "first": "setupFirstZigbee",
+          "setup": [
+            {
+              "call": "setupZigbeeScriptModule",
+              "stage": "setup"
+            },
+            {
+              "call": "setupZigbeeModule",
+              "stage": "setup-after-server"
+            }
+          ],
+          "loop": {
+            "call": "loopZigbee",
+            "stage": "loop"
+          }
+        },
+        "protocol": {
+          "file": "src/zigbee/protocol.h",
+          "structs": [
+            "Zigbee"
+          ]
+        }
+      },
+      "web": {
+        "servicePages": [
+          "zigbee"
+        ],
+        "locales": [
+          "zigbee"
         ]
       }
     }

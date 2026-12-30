@@ -84,6 +84,8 @@ const BoardInfo* servicePinsCurrentBoard() {
   return boardMapGet(BOARD_MAP_ESP8266);
 #elif defined(ARDUINO_ESP32C3_DEV)
   return boardMapGet(BOARD_MAP_ESP32_C3);
+#elif defined(ARDUINO_ESP32C6_DEV)
+  return boardMapGet(BOARD_MAP_ESP32_C6);
 #elif defined(ARDUINO_ESP32S3_DEV)
   return boardMapGet(BOARD_MAP_ESP32_S3);
 #elif defined(ESP32)

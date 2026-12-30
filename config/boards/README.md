@@ -14,6 +14,7 @@
 | `esp8266.yaml` | `esp8266` |
 | `esp32.yaml` | `esp32`, `pico32` |
 | `esp32-c3.yaml` | `esp32-c3-devkitm-1` |
+| `esp32-c6.yaml` | `esp32-c6` |
 | `esp32-s3.yaml` | `esp32-s3` |
 
 После правки YAML перегенерируйте артефакты:

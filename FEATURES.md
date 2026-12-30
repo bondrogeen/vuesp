@@ -28,8 +28,8 @@ web       app shell, router, stores, composables, base pages
 
 ## Modules
 
-There are exactly nine modules: `script`, `i2c`, `modbus`, `serial`, `usb`,
-`discovery`, `dashboard`, `ethernet` and `storage`.
+There are exactly ten modules: `script`, `i2c`, `modbus`, `serial`, `usb`,
+`zigbee`, `discovery`, `dashboard`, `ethernet` and `storage`.
 
 | Module | Firmware | Web | Default |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ There are exactly nine modules: `script`, `i2c`, `modbus`, `serial`, `usb`,
 | `serial` | `src/serial` | `/device/serial/` UART console | off |
 | `modbus` | `src/modbus` | Modbus service page, register map, frame helpers | off |
 | `usb` | `src/usb` | `/device/usb/` USB OTG device modes | off |
+| `zigbee` | `src/zigbee` | `/device/zigbee/` Zigbee RGB light + analog input | off |
 | `discovery` | `src/discovery` | Discovery settings card | on |
 | `dashboard` | — | `/dashboard/` cards and editor | on |
 | `ethernet` | `src/init` | Settings → Ethernet card | off |
@@ -63,6 +64,7 @@ features:
   modbus: false
   serial: false
   usb: false
+  zigbee: false
   discovery: false
   dashboard: false
 ```
@@ -86,8 +88,8 @@ What happens:
 - disabled menu items and locale sections disappear;
 - disabled dashboard card types are filtered out of `default.json`.
 
-Menu composition: `dashboard`, `script`, `i2c`, `serial` and `usb` add menu items;
-`modbus` adds a service page only and is not a menu item.
+Menu composition: `dashboard`, `script`, `i2c`, `serial`, `usb` and `zigbee` add
+menu items; `modbus` adds a service page only and is not a menu item.
 
 Source files are **not deleted**. The module simply leaves the build and the web
 composition. A separate export/prune mode can produce a physically trimmed
@@ -118,7 +120,7 @@ pio run
 Rules:
 
 - Modbus is allowed only on `esp32`, `pico32`, `esp32-c3-devkitm-1` and `esp32-s3`;
-- `features.modbus: true` on `esp8266` is a generation error;
+- `features.modbus: true` on `esp8266` or `esp32-c6` is a generation error;
 - ESP8266 can be forced for debugging with `VUESP_MODBUS_ALLOW_ESP8266=1`
   (`src/const/features.h`); this is a debug override, not a supported release
   configuration;
@@ -129,8 +131,8 @@ Rules:
   channel (defaults on first boot depend on the board: `esp32`/`pico32`
   use `rx: 27`, `tx: 14`; `esp32-s3` uses `rx: 16`, `tx: 17`); `DE = -1` means
   auto-direction; `CONFIG_MODBUS_VERSION` is 6; changes apply after save + reboot;
-- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.pins`, `storage.sd`, `usb.uartBridge` and in board pin validation; `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`);
-- two modules cannot share one UART channel; the selected RX/TX must be supported by the board map (ESP32 has UART1/UART2, ESP32-C3 only UART1, ESP8266 has UART1 TX-only).
+- reserved GPIOs (see [Pins](#pins)) are validated conditionally: `hardware.pins` always, `storage.sd` when SD is enabled, `hardware.serial.rx`/`tx` only when `features.serial` is enabled, and `usb.uartBridge` only when `features.usb` is enabled (USB exists only on `esp32-s3`); on `esp32-s3` `adc` is limited to GPIO 1–18, and `dac` is not supported (only `esp32`/`pico32`);
+- two modules cannot share one UART channel; the selected RX/TX must be supported by the board map (ESP32 has UART1/UART2, ESP32-C3 and ESP32-C6 only UART1, ESP8266 has UART1 TX-only).
 
 ### Modbus map
 
@@ -218,7 +220,7 @@ on('modbus_write', (address, count, fc) => {
 ## Enabling I2C
 
 I2C is an optional module for ESP8266 (software/bit-banged bus) and
-ESP32/ESP32-C3/ESP32-S3 (hardware Wire). It is off by default.
+ESP32/ESP32-C3/ESP32-C6/ESP32-S3 (hardware Wire). It is off by default.
 
 ```yaml
 features:
@@ -240,8 +242,9 @@ Rules:
 - the `I2c` protocol struct is 124 bytes (`frequencyKhz` at the end) with
   `CMD.GET`/`CMD.SET` for the frequency plus `SCAN`/`READ`/`WRITE`;
 - SDA and SCL must be a pair on different bidirectional pins supported by the
-  board map; pin changes are applied after saving the GPIO settings and
-  rebooting;
+  board map; on ESP32-C6 there is one hardware I2C controller with default SDA
+  GPIO23 and SCL GPIO22; pin changes are applied after saving the GPIO settings
+  and rebooting;
 - addresses `0x08…0x77`, transfers up to 32 bytes, optional register byte
   (flag bit 0);
 - script functions `i2cScan()`, `i2cRead(address, register, count?)`,
@@ -280,17 +283,19 @@ Rules:
 - RX/TX on the Serial page are read-only and come from the selected channel; DE
   is taken from the channel when present; two modules cannot share one UART
   channel;
-- on `esp32-s3`, reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.serial.rx`/`tx`;
+- reserved GPIOs (see [Pins](#pins)) are rejected in `hardware.serial.rx`/`tx` when `features.serial` is enabled;
 - available UART controllers depend on the board map: ESP32 UART1/UART2,
-  ESP32-C3 UART1 only (no UART2), ESP32-S3 UART1/UART2; ESP8266 has only a
-  TX-only UART1 and is not supported by the serial module;
+  ESP32-C3 and ESP32-C6 UART1 only (no UART2), ESP32-S3 UART1/UART2; ESP8266
+  has only a TX-only UART1 and is not supported by the serial module;
 - `features.serial: false` excludes `src/serial`, the service page, the menu
   item and the `serial` locale section;
 - the `SerialPort` key/struct stay in the protocol even when the module is off,
   so the binary layout is stable;
 - the console is available in the menu as `/device/serial/` when enabled;
 - serial commands run over the assigned UART channel and the USB serial port:
-  `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`;
+  `VUESP:PING`, `VUESP:INFO`, `VUESP:SCAN`, `VUESP:SET`, `VUESP:ETH*`,
+  `VUESP:ZIGBEE:WIFI` (enables Wi-Fi in Zigbee-only mode and restarts; replies
+  `@VUESP:ZIGBEE:WIFI:OK` or `@VUESP:ZIGBEE:ERROR`);
 - channel, pins and baud/parity/stop bits are changed in the UI and applied
   after saving and rebooting.
 
@@ -346,6 +351,56 @@ Rules:
   (ids 16–19), suggestions, `usb_demo` example and the `usb` locale section are
   provided by the module.
 
+## Enabling Zigbee
+
+Zigbee is an ESP32-C6-only module for native Zigbee operation: a Router
+(default) or End Device with an RGB light and an analog input. It is off by
+default.
+
+```yaml
+project:
+  board: esp32-c6
+
+features:
+  zigbee: true
+```
+
+Rules:
+
+- `features.zigbee` is allowed only on `esp32-c6`; `features.zigbee: true` with
+  another board is a generation error;
+- enables `src/zigbee`, the `/device/zigbee/` service page (status, light, ADC,
+  rejoin and reset), menu item, `zigbee` locale, `Zigbee` protocol struct
+  (`KEY_ZIGBEE`) and the script API;
+- endpoint 1 is a `ZigbeeColorDimmableLight` on the onboard RGB LED (GPIO8 on
+  ESP32-C6-DevKitC-1): On/Off, level 0–254 and XY/HS color; OnOff/Level changes
+  are sent to the coordinator as Zigbee attribute reports, so the hub stays in
+  sync with button, UI and script changes;
+- endpoint 2 is a `ZigbeeAnalog` on ADC GPIO0 (0–3.3 V, 12-bit 0–4095) exposed
+  as 0–100 % with reporting;
+- the canonical level format is raw ZCL 0–254 in the protocol, attributes and
+  scripts (`zigbeeLevel`); percent 0–100 is shown and accepted only in the UI
+  (local C6 UI and hub UI), converted at the UI boundary;
+- role (Router `1`, End Device `2`) and radio mode (Wi-Fi + Zigbee or
+  Zigbee-only) are edited in the Zigbee settings card on `/device/settings/`
+  (`ServiceSettings`), stored in `ConfigStore` under `zigbee_cfg`
+  (`CONFIG_ZIGBEE_CFG_VERSION` 1) and applied after reboot;
+- a short BOOT press (GPIO9) toggles the light; holding BOOT for ≥5 s enables
+  Wi-Fi and reboots; in Zigbee-only mode the web UI is unavailable — restore
+  Wi-Fi with BOOT or the serial command `VUESP:ZIGBEE:WIFI`
+  (`@VUESP:ZIGBEE:WIFI:OK`; `@VUESP:ZIGBEE:ERROR` when the module is off);
+- script functions `zigbeeOn`, `zigbeeOff`, `zigbeeToggle`, `zigbeeRejoin`,
+  `zigbeeReset`, `zigbeeConnected`, `zigbeeLevel(level)`,
+  `zigbeeColor(r, g, b)` and `zigbeeAdc` (ids 26–34); event
+  `zigbee_state(source, value)` (id 32);
+- changing the role performs a graceful leave and requires re-pairing;
+  `zigbeeReset`/`CMD.RESTORE` leaves the network so the hub drops the old TC
+  link key;
+- when flashing manually, write `firmware.bin` at `0x10000`: it preserves
+  NVS/Wi-Fi, ConfigStore pairing/role/Wi-Fi mode lives in LittleFS, and Zigbee
+  network data lives in `zb_storage`. A `0x0` factory image overwrites NVS/Wi-Fi
+  (not LittleFS or `zb_storage` unless erased separately).
+
 ## Enabling Ethernet
 
 Ethernet is an optional ESP32/PICO32 module (LAN8720). It is off by default.
@@ -378,7 +433,7 @@ network:
 
 Rules:
 
-- allowed only on `esp32` and `pico32`; on `esp8266`/`esp32-c3-devkitm-1`/`esp32-s3`
+- allowed only on `esp32` and `pico32`; on `esp8266`/`esp32-c3-devkitm-1`/`esp32-c6`/`esp32-s3`
   generation fails;
 - `hardware.ethernet.mdc` and `mdio` are required when the module is enabled;
 - `network.ethernet` only supplies `Settings` defaults; runtime state lives in
@@ -393,7 +448,7 @@ Rules:
 ## Pins
 
 The board pin source of truth is [`config/boards/*.yaml`](./config/boards/README.md)
-(ESP8266, ESP32/PICO32, ESP32-C3, ESP32-S3). `npm run board-pins` generates
+(ESP8266, ESP32/PICO32, ESP32-C3, ESP32-C6, ESP32-S3). `npm run board-pins` generates
 `src/generated/boardPins.h`, `vue/src/generated/boardPins.ts` and
 [`github/docs/boards/pins.md`](./github/docs/boards/pins.md). The maps define
 available GPIOs, capabilities (input/output/ADC/DAC/PWM/OneWire/IRQ/UART/I2C),
@@ -459,9 +514,21 @@ ignored.
 
 On `esp32-s3` these GPIOs are reserved and unavailable: 19, 20 (fixed native USB
 OTG), 22–25 (no GPIO), 26–37 (SPI flash and OPI PSRAM), 43 and 44 (UART0/console).
-The config generator rejects them in `hardware.pins`, `hardware.serial`,
-`storage.sd` and `usb.uartBridge`.
+The config generator rejects them in `hardware.pins` (always), `storage.sd`
+(when SD is enabled), `hardware.serial.rx`/`tx` (only when `features.serial` is
+enabled) and `usb.uartBridge` (only when `features.usb` is enabled).
 DAC is available only on `esp32`/`pico32`; ESP32-S3 ADC pins are GPIO 1–18.
+
+On `esp32-c6`, GPIO 12 and 13 (native USB Serial/JTAG), 16 and 17 (UART0) and
+24–30 (SPI flash) are reserved; GPIO numbers above 30 are rejected; GPIO 14 is
+unavailable; GPIO 4, 5, 8, 9 and 15 are strapping pins; GPIO 8 is the onboard
+RGB LED and GPIO 9 is the BOOT button on ESP32-C6-DevKitC-1. ADC is GPIO 0–6
+(ADC mode outside this range is rejected) and there is no DAC. The config
+generator rejects reserved pins conditionally: `hardware.pins` always,
+`storage.sd` when SD is enabled, `hardware.serial.rx`/`tx` only when
+`features.serial` is enabled, and `usb.uartBridge` only when `features.usb` is
+enabled (USB exists only on `esp32-s3`); `storage.sd.bus: mmc` is not supported
+on ESP32-C6.
 
 ## ScriptRunner
 

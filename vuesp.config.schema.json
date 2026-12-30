@@ -28,6 +28,7 @@
             "esp32",
             "pico32",
             "esp32-c3-devkitm-1",
+            "esp32-c6",
             "esp32-s3"
           ],
           "default": "esp8266",
@@ -36,6 +37,7 @@
             "ESP32",
             "ESP32 Pico32",
             "ESP32-C3",
+            "ESP32-C6",
             "ESP32-S3"
           ],
           "description": "Выбирает default_envs PlatformIO; pio run -e <env> переопределяет."
@@ -123,6 +125,7 @@
                 "esp32",
                 "pico32",
                 "esp32-c3-devkitm-1",
+                "esp32-c6",
                 "esp32-s3"
               ]
             },
@@ -201,6 +204,22 @@
             "requires": {
               "board": [
                 "esp32-s3"
+              ]
+            },
+            "conflicts": {}
+          }
+        },
+        "zigbee": {
+          "type": "boolean",
+          "default": false,
+          "title": "Zigbee",
+          "description": "Нативный Zigbee на ESP32-C6 (роутер / end device).",
+          "x-vuesp": {
+            "category": "integration",
+            "removable": true,
+            "requires": {
+              "board": [
+                "esp32-c6"
               ]
             },
             "conflicts": {}

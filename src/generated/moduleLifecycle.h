@@ -20,11 +20,17 @@
 #if VUESP_STORAGE
 #include "../storage/sd_manager.h"
 #endif
+#if VUESP_ZIGBEE
+#include "../zigbee/zigbee_service.h"
+#endif
 
 static inline void moduleFirstSetupBeforeDevice() {
 }
 
 static inline void moduleFirstSetup() {
+#if VUESP_ZIGBEE
+  setupFirstZigbee();
+#endif
 }
 
 static inline void moduleSetupBeforeDevice() {
@@ -34,9 +40,15 @@ static inline void moduleSetup() {
 #if VUESP_STORAGE
   setupStorage();
 #endif
+#if VUESP_ZIGBEE
+  setupZigbeeScriptModule();
+#endif
 }
 
 static inline void moduleSetupAfterServer() {
+#if VUESP_ZIGBEE
+  setupZigbeeModule();
+#endif
 #if VUESP_DISCOVERY
   setupDiscovery();
 #endif
@@ -52,6 +64,9 @@ static inline void moduleLoopBeforeServer(uint32_t now) {
 }
 
 static inline void moduleLoop(uint32_t now) {
+#if VUESP_ZIGBEE
+  loopZigbee(now);
+#endif
 }
 
 static inline void moduleLoopAfterWifi(uint32_t now) {

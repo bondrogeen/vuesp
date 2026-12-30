@@ -2,11 +2,11 @@
   "version": 1,
   "project": {
     "name": "vuesp.",
-    "board": "esp8266",
+    "board": "esp32-c6",
     "buildProfile": "standard",
-    "firmwareVersion": "7.2.0",
+    "firmwareVersion": "7.3.0",
     "deviceName": "vuesp.device",
-    "defaultEnv": "esp8266"
+    "defaultEnv": "esp32-c6"
   },
   "features": {
     "dashboard": true,
@@ -17,7 +17,8 @@
     "script": true,
     "serial": false,
     "storage": true,
-    "usb": false
+    "usb": false,
+    "zigbee": true
   },
   "usb": {
     "uartBridge": {
@@ -31,13 +32,15 @@
     "dashboard",
     "discovery",
     "script",
-    "storage"
+    "storage",
+    "zigbee"
   ],
   "firmware": {
     "files": [
       "src/discovery",
       "src/runner",
-      "src/storage"
+      "src/storage",
+      "src/zigbee"
     ],
     "srcFilter": "+<*> -<tests/*> -<i2c/*> -<modbus/*> -<serial/*> -<usb/*>"
   },
@@ -78,12 +81,18 @@
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
+      },
+      {
+        "name": "menu.zigbee",
+        "icon": "wifi",
+        "path": "/device/zigbee/"
       }
     ],
     "servicePages": [
       "settings",
       "storage",
-      "gpio"
+      "gpio",
+      "zigbee"
     ],
     "dashboardCards": [
       "button",

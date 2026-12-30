@@ -1,0 +1,70 @@
+[
+  {
+    "label": "zigbeeOn",
+    "type": "func",
+    "insert": "zigbeeOn()",
+    "detail": "zigbeeOn() => ok:number",
+    "description": "Turn Zigbee light on."
+  },
+  {
+    "label": "zigbeeOff",
+    "type": "func",
+    "insert": "zigbeeOff()",
+    "detail": "zigbeeOff() => ok:number",
+    "description": "Turn Zigbee light off."
+  },
+  {
+    "label": "zigbeeToggle",
+    "type": "func",
+    "insert": "zigbeeToggle()",
+    "detail": "zigbeeToggle() => ok:number",
+    "description": "Toggle Zigbee light."
+  },
+  {
+    "label": "zigbeeRejoin",
+    "type": "func",
+    "insert": "zigbeeRejoin()",
+    "detail": "zigbeeRejoin() => ok:number",
+    "description": "Start Zigbee network steering."
+  },
+  {
+    "label": "zigbeeReset",
+    "type": "func",
+    "insert": "zigbeeReset()",
+    "detail": "zigbeeReset() => ok:number",
+    "description": "Reset Zigbee network and restart device."
+  },
+  {
+    "label": "zigbeeConnected",
+    "type": "func",
+    "insert": "zigbeeConnected()",
+    "detail": "zigbeeConnected() => connected:number",
+    "description": "Zigbee network connection state (0/1)."
+  },
+  {
+    "label": "zigbeeLevel",
+    "type": "func",
+    "insert": "zigbeeLevel(${0})",
+    "detail": "zigbeeLevel(level:number) => ok:number",
+    "description": "Set Zigbee light brightness (0-254)."
+  },
+  {
+    "label": "zigbeeColor",
+    "type": "func",
+    "insert": "zigbeeColor(${0}, ${1}, ${2})",
+    "detail": "zigbeeColor(red:number, green:number, blue:number) => ok:number",
+    "description": "Set Zigbee light RGB color (0-255)."
+  },
+  {
+    "label": "zigbeeAdc",
+    "type": "func",
+    "insert": "zigbeeAdc()",
+    "detail": "zigbeeAdc() => raw:number",
+    "description": "Read ADC GPIO0 raw value (0-4095)."
+  },
+  {
+    "label": "zigbee_state",
+    "type": "event",
+    "detail": "Zigbee light state change<br>source:number (0 button, 1 zigbee, 2 api)<br>value:number (0 off, 1 on)"
+  }
+]

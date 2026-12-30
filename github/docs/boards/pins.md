@@ -19,6 +19,7 @@
 | `esp8266` | `esp8266` | UART0 (system), UART1 (TX only) | 100 кГц, 400 кГц | 9 |
 | `esp32` | `esp32`, `pico32` | UART0 (system), UART1, UART2 | 100 кГц, 400 кГц | 13 |
 | `esp32-c3` | `esp32-c3-devkitm-1` | UART0 (system), UART1 | 100 кГц, 400 кГц | 11 |
+| `esp32-c6` | `esp32-c6` | UART0 (system), UART1 | 100 кГц, 400 кГц | 12 |
 | `esp32-s3` | `esp32-s3` | UART0 (system), UART1, UART2 | 100 кГц, 400 кГц | 20 |
 
 ## ESP8266 (`esp8266`)
@@ -221,6 +222,78 @@ One hardware I2C controller; default SDA GPIO8 / SCL GPIO9; pins are routable vi
 | 19 | да | usb | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | USB Serial/JTAG D+ (GPIO19); reserved for USB CDC console/upload. |
 | 20 | да | system-uart | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | UART0 RX (system console); default RX GPIO20. |
 | 21 | да | system-uart | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | UART0 TX (system console); default TX GPIO21. |
+
+## ESP32-C6 (`esp32-c6`)
+
+Платы: `esp32-c6`.
+
+ESP32-C6 (esp32-c6). GPIO12/13 are native USB Serial/JTAG; GPIO16/17 are UART0; GPIO14 is not exposed on common modules; GPIO24-30 are SPI flash. ADC1 on GPIO0-6; no DAC. GPIO4/5/8/9/15 are strapping pins; GPIO8 is the onboard RGB LED and GPIO9 is the BOOT button on ESP32-C6-DevKitC-1.
+
+### UART
+
+| ID | Контроллер | Системный | TX | RX | Только TX | Примечание |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | UART0 | да | да | да | нет | Boot/console UART; default TX GPIO16 / RX GPIO17; remappable via the GPIO matrix. |
+| 1 | UART1 | нет | да | да | нет | Remappable via the GPIO matrix; no dedicated default pins. |
+
+### I2C
+
+Поддержка: да. Допустимые частоты: 100 кГц (100000 Гц), 400 кГц (400000 Гц).
+
+One hardware I2C controller; default SDA GPIO23 / SCL GPIO22 from the Arduino board variant; pins are routable via the GPIO matrix.
+
+### Занятые пины
+
+| GPIO | Причина | Примечание |
+| --- | --- | --- |
+| 12 | usb | USB Serial/JTAG D- (GPIO12); reserved for USB CDC console/upload. |
+| 13 | usb | USB Serial/JTAG D+ (GPIO13); reserved for USB CDC console/upload. |
+| 14 | unavailable | GPIO14 is not exposed on common ESP32-C6 modules. |
+| 16 | system-uart | UART0 TX (system console); default TX GPIO16. |
+| 17 | system-uart | UART0 RX (system console); default RX GPIO17. |
+| 24 | flash | SPI flash (GPIO24-30); not usable. |
+| 25 | flash | SPI flash (GPIO24-30); not usable. |
+| 26 | flash | SPI flash (GPIO24-30); not usable. |
+| 27 | flash | SPI flash (GPIO24-30); not usable. |
+| 28 | flash | SPI flash (GPIO24-30); not usable. |
+| 29 | flash | SPI flash (GPIO24-30); not usable. |
+| 30 | flash | SPI flash (GPIO24-30); not usable. |
+
+### Пины
+
+| GPIO | Reserved | Причина | Capabilities | Примечание |
+| --- | --- | --- | --- | --- |
+| 0 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | ADC1. |
+| 1 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | ADC1. |
+| 2 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | ADC1. |
+| 3 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | ADC1. |
+| 4 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Strapping: sampled at reset. ADC1. |
+| 5 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Strapping: sampled at reset. ADC1. |
+| 6 | нет | — | `input`, `output`, `bidirectional`, `adc`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | ADC1. |
+| 7 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 8 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Strapping: sampled at reset. Onboard RGB LED on ESP32-C6-DevKitC-1. |
+| 9 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Strapping/boot button: LOW at reset enters download mode (BOOT button on ESP32-C6-DevKitC-1). |
+| 10 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 11 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 12 | да | usb | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | USB Serial/JTAG D- (GPIO12); reserved for USB CDC console/upload. |
+| 13 | да | usb | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | USB Serial/JTAG D+ (GPIO13); reserved for USB CDC console/upload. |
+| 14 | да | unavailable | — | GPIO14 is not exposed on common ESP32-C6 modules. |
+| 15 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Strapping: sampled at reset. |
+| 16 | да | system-uart | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | UART0 TX (system console); default TX GPIO16. |
+| 17 | да | system-uart | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | UART0 RX (system console); default RX GPIO17. |
+| 18 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 19 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 20 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 21 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | General-purpose pin. |
+| 22 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Default I2C SCL. |
+| 23 | нет | — | `input`, `output`, `bidirectional`, `pwm`, `onewire`, `interrupt`, `uart_rx`, `uart_tx`, `i2c_sda`, `i2c_scl` | Default I2C SDA. |
+| 24 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 25 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 26 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 27 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 28 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 29 | да | flash | — | SPI flash (GPIO24-30); not usable. |
+| 30 | да | flash | — | SPI flash (GPIO24-30); not usable. |
 
 ## ESP32-S3 (`esp32-s3`)
 

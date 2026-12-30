@@ -39,8 +39,9 @@ The CLI clones this template with its git history, keeps the selected board, set
 - 💾 File manager for LittleFS and optional SD card: multi-select, bulk delete/move, ZIP download, inline preview, drag & drop and recursive delete
 - 🔌 Optional I2C module with bus scan and read/write from the web UI and scripts
 - 🔌 Optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge)
+- 📡 Optional Zigbee module on ESP32-C6 (router/end device, RGB light + analog input)
 - 📱 Responsive design with Tailwind CSS
-- 🔌 Support for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266
+- 🔌 Support for ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP32-PICO and ESP8266
 - 🛠️ Development server with hot reload and mock device
 - 🏗️ Automated GitHub Actions CI/CD and firmware releases
 
@@ -49,6 +50,7 @@ The CLI clones this template with its git history, keeps the selected board, set
 - ESP32
 - ESP32-S3
 - ESP32-C3
+- ESP32-C6
 - ESP32-PICO (`pico32`)
 - ESP8266
 
@@ -93,7 +95,7 @@ See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete setup and development workfl
 All project settings live in [`vuesp.config.yaml`](./vuesp.config.yaml) in the repository root:
 
 - board, firmware version and device name;
-- enabled modules (`script`, `i2c`, `modbus`, `serial`, `usb`, `discovery`, `dashboard`, `ethernet`, `storage`);
+- enabled modules (`script`, `i2c`, `modbus`, `serial`, `usb`, `zigbee`, `discovery`, `dashboard`, `ethernet`, `storage`);
 - Wi-Fi, auth and discovery defaults;
 - script limits, events and external functions;
 - pin overrides;
@@ -152,6 +154,20 @@ GPIOs are rejected by the generator. `msc_littlefs` requires PSRAM (4 MiB RAM
 disk). USB Host is not supported by the Arduino core, and ESP32-S3 does not
 supply VBUS, so host use needs external 5 V. HID modes control a real PC — test
 on a VM or test machine.
+
+## Zigbee (ESP32-C6)
+
+The optional `zigbee` module enables native Zigbee on ESP32-C6: a color dimmable light on the onboard RGB LED (GPIO8) and an analog input on ADC GPIO0, as a Router (default) or End Device. It is off by default and allowed only on `esp32-c6`.
+
+```yaml
+project:
+  board: esp32-c6
+
+features:
+  zigbee: true
+```
+
+After changing YAML run `cd vue && npm run config` and build with `pio run -e esp32-c6` (and `-t buildfs` for LittleFS). Role (Router/End Device) and radio mode (Wi-Fi + Zigbee or Zigbee-only) are set in the Zigbee settings card on `/device/settings/`; the `/device/zigbee/` page shows status/light/ADC and provides rejoin/reset. The level is raw ZCL 0..254 in the protocol, attributes and scripts, while the UI shows percent 0–100; OnOff/Level changes are reported to the coordinator as attribute reports. A short BOOT (GPIO9) press toggles the light; holding it for 5 s enables Wi-Fi and reboots. In Zigbee-only mode the web UI is unavailable — use BOOT or the serial command `VUESP:ZIGBEE:WIFI`. Role changes and `zigbeeReset` require re-pairing. When flashing manually, write `firmware.bin` at `0x10000`: it preserves NVS/Wi-Fi, and ConfigStore pairing/role/Wi-Fi mode lives in LittleFS while Zigbee network data lives in `zb_storage`. A `0x0` factory image overwrites NVS/Wi-Fi (not LittleFS or `zb_storage` unless erased separately).
 
 ## Documentation
 
@@ -310,6 +326,27 @@ Device projects add board-specific hints in `vue/json/suggestions.json`. Events,
 
 
 ## Version History
+
+### 7.3.0 (2026-12-31)
+
+**Zigbee (ESP32-C6)**
+- Опциональный нативный модуль `features.zigbee` только для `esp32-c6`: `src/zigbee`, `config/modules/zigbee.yaml`, карта платы `config/boards/esp32-c6.yaml`, таблица разделов `partitions/esp32-c6-16MB.csv`.
+- Endpoint 1 — `ZigbeeColorDimmableLight` на встроенном RGB-светодиоде (GPIO8): On/Off, Level 0–254, цвет XY/HS; attribute reports OnOff/Level уходят напрямую координатору.
+- Endpoint 2 — `ZigbeeAnalog` на ADC GPIO0 (0–100 %) с reporting.
+- Роли Router/End Device и режим Wi-Fi + Zigbee / только Zigbee хранятся в `ConfigStore` (`zigbee_cfg`); graceful leave и повторное сопряжение, BOOT-кнопка и serial-команда `VUESP:ZIGBEE:WIFI`, прошивка `firmware.bin` по `0x10000` сохраняет NVS.
+- Канонический формат уровня — raw ZCL 0..254 в протоколе, атрибутах и скриптах; проценты 0–100 только в UI (локальный C6 UI и UI хаба).
+- Функции скриптов `zigbeeOn/Off/Toggle/Rejoin/Reset/Connected/Level/Color/Adc` (id 26–34) и событие `zigbee_state` (id 32).
+
+**UI**
+- Страница `/device/zigbee/`: статус, свет, ADC, rejoin и reset.
+- Карточка настроек Zigbee (роль, режим Wi-Fi) на `/device/settings/` (`ServiceSettings`).
+- Синхронизация с хабом/координатором: attribute reports и read-after-command.
+
+**Тесты и CI**
+- Тесты `test_zigbee_pure`, `test_zigbee_protocol`, `test_service_pins`; в CI-матрицу добавлен `esp32-c6` и релизный артефакт.
+
+**Документация**
+- README, CONFIGURATION, FEATURES, DOCS, CREATING_PROJECTS и карта пинов плат обновлены под Zigbee.
 
 ### 7.2.0 (2026-12-29)
 

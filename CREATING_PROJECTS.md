@@ -58,6 +58,7 @@ vuesp.<board>/
 ├── config/
 │   ├── boards/        # карты пинов плат (UART, I2C, capabilities)
 │   └── modules/       # дескрипторы модулей
+├── partitions/        # таблицы разделов плат (esp32-c6-16MB.csv для esp32-c6)
 ├── src/
 │   ├── config/        # ConfigStore
 │   ├── const/         # protocol.h и общие константы
@@ -78,6 +79,7 @@ vuesp.<board>/
 │   ├── tasks/         # WS-задачи
 │   ├── uart/          # менеджер UART-каналов
 │   ├── usb/           # USB OTG (ESP32-S3, при features.usb)
+│   ├── zigbee/        # Zigbee (ESP32-C6, при features.zigbee)
 │   ├── tests/
 │   ├── utils/
 │   ├── main.cpp
@@ -158,11 +160,12 @@ features:
   discovery: true
   dashboard: true
   ethernet: false
+  zigbee: false
 ```
 
 `ethernet` доступен только для `esp32`/`pico32` и требует `hardware.ethernet`
-(см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3/ESP32-S3 `npm run config`
-выдаст ошибку.
+(см. `CONFIGURATION.md` §5.1). На ESP8266/ESP32-C3/ESP32-C6/ESP32-S3
+`npm run config` выдаст ошибку.
 
 `i2c` — общая шина I2C, доступна на всех платах (`esp8266` — программная,
 ESP32-семейство — аппаратная). Пины SDA/SCL и частота (`100/400/1000` кГц,
@@ -171,13 +174,14 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
 (`KEY_I2C`) и функции `i2cScan`/`i2cRead`/`i2cWrite`.
 
 `serial` — реальная UART-консоль (не demo-страница), доступна на
-`esp32`/`pico32`/`esp32-s3`, требует `hardware.serial.rx/tx` как стартовые
+`esp32`/`pico32`/`esp32-s3`; на ESP8266/ESP32-C3/ESP32-C6 не поддерживается.
+Требует `hardware.serial.rx/tx` как стартовые
 пины канала (по умолчанию UART2); контроллер и пины RX/TX назначаются в
 разделе GPIO (см. `CONFIGURATION.md` §5.3). При выключении `src/serial`,
 страница `/device/serial/` и меню уходят из сборки.
 
 `modbus` доступен на `esp32`, `pico32`, `esp32-c3-devkitm-1` и `esp32-s3`;
-на ESP8266 включение — ошибка генерации.
+на ESP8266 и ESP32-C6 включение — ошибка генерации.
 
 `usb` — USB OTG device-режимы (`off`, `cdc`, `hid_keyboard`, `hid_mouse`,
 `hid_keyboard_mouse`, `msc`, `vendor`, `composite`, `msc_littlefs`,
@@ -190,6 +194,24 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
 `msc_littlefs` требует PSRAM; USB Host
 в Arduino core не поддерживается, а для OTG-host нужен внешний VBUS 5 В.
 
+`zigbee` — нативный Zigbee только на `esp32-c6` (на других платах
+`features.zigbee: true` — ошибка генерации). Реализованы роли Router и End
+Device (роли координатора нет). Даёт `src/zigbee`, карточку настроек Zigbee
+(роль Router/End Device и режим Wi-Fi+Zigbee или только Zigbee) на
+`/device/settings/`, service-страницу `/device/zigbee/` (статус, свет, ADC,
+rejoin и reset), протокол `Zigbee` и скриптовый API: световой endpoint на
+встроенном RGB (GPIO8) и аналоговый endpoint на ADC GPIO0 (см.
+`CONFIGURATION.md` §5.6). Уровень в протоколе, атрибутах и скриптах — raw ZCL
+0–254, проценты 0–100 только в UI; изменения OnOff/Level уходят в координатор
+attribute reports.
+Короткое нажатие BOOT (GPIO9) переключает свет, удержание ≥5 с включает Wi-Fi и
+перезагружает устройство; смена роли и `zigbeeReset` отключают устройство от
+сети и требуют повторного сопряжения. В режиме «только Zigbee» веб-интерфейс
+недоступен — Wi-Fi возвращается удержанием BOOT или serial-командой
+`VUESP:ZIGBEE:WIFI`. При ручной прошивке `esp32-c6` заливайте `firmware.bin` по
+адресу `0x10000`, чтобы сохранить NVS с настройками Wi-Fi/Zigbee; factory-образ
+по `0x0` перезаписывает NVS.
+
 `project.board` выбирает `default_envs` в `platformio.generated.ini`. Команда
 `pio run` без `-e` собирает выбранную плату; `pio run -e <env>` переопределяет.
 
@@ -201,6 +223,11 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
   `build_src_filter` генерируются из YAML;
 - для OTA проверить размер app-слота и запас flash;
 - CI-матрицу синхронизировать со списком env.
+
+Версии платформ: `esp32-c6` — pioarduino 55.03.311 (Arduino core 3.3.11 /
+ESP-IDF 5.5, 16 МБ flash, `partitions/esp32-c6-16MB.csv`, `spiffs` с `0xBF0000`);
+остальные ESP32-env — `espressif32@7.0.1` (Arduino core 2.0.17); `esp8266` —
+`espressif8266@4.2.1`.
 
 Платовые пины:
 
@@ -216,8 +243,9 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
 - I2C (SDA/SCL, частота) и UART-каналы (`serial`/`modbus`, RX/TX/DE) назначаются
   в разделе GPIO; один UART-контроллер принадлежит одному владельцу; изменения
   применяются после сохранения и перезагрузки;
-- контроллеры UART зависят от платы: ESP32 — UART1/UART2, ESP32-C3 — только
-  UART1, ESP8266 — только UART1 TX-only; системный UART0 не назначается;
+- контроллеры UART зависят от платы: ESP32 — UART1/UART2, ESP32-C3 и
+  ESP32-C6 — только UART1, ESP8266 — только UART1 TX-only; системный UART0 не
+  назначается;
 - пины `usb.uartBridge` при включённом USB заняты и read-only в GPIO; на
   ESP32-S3 GPIO19/20 фиксированно отведены под нативный USB OTG;
 - SPI, реле/MOSFET/PCF8574 и прочие платовые расширения по-прежнему задаются в
@@ -234,7 +262,7 @@ ESP32-семейство — аппаратная). Пины SDA/SCL и част
 
 Перед первой сборкой сверь `vuesp.config.yaml` (`features`, `hardware.pins`).
 Структуры и `KEY_*` для выключенных подсистем (modbus, serial, buffer/demo,
-OneWire/Dallas, ADC/DAC/PWM, Ethernet, display) удаляются из `protocol.h`,
+OneWire/Dallas, ADC/DAC/PWM, Ethernet, display, zigbee) удаляются из `protocol.h`,
 UI-типов, stores, сервисных страниц, generated-карт и `lib_deps`. Не оставляй
 их «на всякий случай» под `#if`. После чистки перегенерируй protocol,
 data-schema, manifest и default-scripts; проверь `typecheck`, `lint`,
@@ -318,8 +346,8 @@ Wi-Fi, авторизация, Ethernet, discovery — в `Settings` (EEPROM). �
 - события входов;
 - ScriptRunner-функции (`fade`, `udp`, `emit`, `getData`, `subscribe`,
   `unsubscribe`, `ds`, `dsCount`, `mbRead`, `mbWrite`, `mbWritable`,
-  `mbQuality`, `i2cScan`, `i2cRead`, `i2cWrite`);
-  регистрируются в `gpio`/`discovery`/`modbus`/`i2c`;
+  `mbQuality`, `i2cScan`, `i2cRead`, `i2cWrite`, `zigbee*` id 26–34);
+  регистрируются в `gpio`/`discovery`/`modbus`/`i2c`/`zigbee`;
 - периодическая отправка `Device` только при изменении или с разумным интервалом.
 
 Не копировать платовый код A6/A16 целиком: различаются количество портов, PCF-адреса, полярность, Ethernet, RTC/DAC/RS232/LoRa.
@@ -462,7 +490,9 @@ npm run build-web
 ```
 
 Эмиттер события и реализацию внешней функции всё равно нужно написать в
-прошивке. Лимит внешних функций — `script.maxExternalFunctions` в YAML.
+прошивке. Лимит внешних функций — `script.maxExternalFunctions` в YAML
+(в шаблоне `20`; лишние `registerFunction()` молча не регистрируются, поэтому
+при подключении нескольких модулей лимит увеличивают).
 Для функций с динамическим типом используйте `ret: any` (например, `getData`).
 
 Константы скриптов лежат в `vue/json/constants.json`, начинаются с `DEF_` и
@@ -732,8 +762,9 @@ github/images/
       прошивки и web актуальны; допустимое расхождение описано в README/DOCS.
 - [ ] В `platformio.ini` только реальные env.
 - [ ] Проект чист под целевой MCU: один env/`project.board`, нет веток и
-      файлов других архитектур (`ESP8266`/`ESP32C3`/`pico32`/`ESP32S3`),
-      лишних `boards/*.json`, `partitions*.csv`, `lib_deps`, `build_flags`;
+      файлов других архитектур (`ESP8266`/`ESP32C3`/`ESP32C6`/`pico32`/`ESP32S3`),
+      лишних `boards/*.json`, `partitions*.csv` (таблица целевой платы, например
+      `partitions/esp32-c6-16MB.csv`, остаётся), `lib_deps`, `build_flags`;
       модули вне `features` не тянут код.
 - [ ] Пины и ревизия платы зафиксированы в `hardware.pins`/`src/gpio/gpioPorts.cpp` и `DOCS.md`.
 - [ ] `protocol.h` обновлён, `npm run protocol` выполнен.
@@ -743,7 +774,7 @@ github/images/
 - [ ] `vue/json/suggestions.json` содержит только платовые функции и события, без глобальных `fade`/`udp`.
 - [ ] `npm run config:check` и `npm run protocol` выполнены после правки YAML и suggestions.
 - [ ] Стартовые примеры (`BYTECODE_EXAMPLES` из `vuesp-components/script/core` и `config/modules/*/examples/`) рабочие, с корректной полярностью.
-- [ ] Ethernet/Modbus/RS485/I2C/UART-каналы/USB OTG проверены, если есть (USB — только ESP32-S3; учитывать PSRAM и внешний VBUS для host).
+- [ ] Ethernet/Modbus/RS485/I2C/UART-каналы/USB OTG/Zigbee проверены, если есть (USB — только ESP32-S3; учитывать PSRAM и внешний VBUS для host; Zigbee — только ESP32-C6).
 - [ ] `npm ci`, config:check, typecheck, lint, build-web, pio run, buildfs — успешно.
 - [ ] Прошивка и FS залиты, железо проверено.
 - [ ] README/DOCS актуальны, секреты не добавлены.
@@ -782,17 +813,18 @@ github/images/
 ### Чистота под целевой MCU
 
 - [ ] `project.board` и env в `platformio.ini` — одна целевая платформа;
-      env других MCU (`esp8266`, `pico32`, `esp32-c3-*`, `esp32-s3`) удалены.
+      env других MCU (`esp8266`, `pico32`, `esp32-c3-*`, `esp32-c6`, `esp32-s3`) удалены.
 - [ ] В `src` нет веток и файлов чужих архитектур:
-      `grep -rn "defined(ESP8266)\|ARDUINO_ESP32C3_DEV\|pico32\|ARDUINO_ARCH_AVR\|ESP32S3" src`.
+      `grep -rn "defined(ESP8266)\|ARDUINO_ESP32C3_DEV\|ARDUINO_ESP32C6_DEV\|pico32\|ARDUINO_ARCH_AVR\|ESP32S3" src`.
       В платовых файлах (`src/device`, `src/gpio`, `src/display`, `src/bms`,
       `src/setup`) остаётся только целевая ветка; в общих файлах шаблона
       чужие ветки тоже удаляются. Если без ветки ломается сборка — оставить и
       отметить в отчёте.
-- [ ] Удалены `boards/*.json`, `partitions*.csv`, `lib_deps` и `build_flags`
-      для неиспользуемых плат/модулей.
+- [ ] Удалены лишние `boards/*.json`, `partitions*.csv` (таблица целевой платы,
+      например `partitions/esp32-c6-16MB.csv`, остаётся), `lib_deps` и
+      `build_flags` для неиспользуемых плат/модулей.
 - [ ] Модули, выключенные в `features` (display, modbus, ethernet, serial,
-      usb, discovery), не тянут код и зависимости.
+      usb, zigbee, discovery), не тянут код и зависимости.
 - [ ] README/DOCS называют только фактический MCU и ревизию платы.
 - [ ] CI-матрица содержит только эту платформу.
 
@@ -886,4 +918,4 @@ github/images/
 - `.gitignore` переписан с нуля: в репозиторий попали `build/`, `data/www`,
   `.opencode/`, `openspec/`, бинарь `mklittlefs`;
 - в одноплатном проекте остались env и ветки кода других MCU
-  (`ESP8266`/`ESP32C3`/`ESP32S3`/`pico32`), их `boards/partitions/lib_deps`.
+  (`ESP8266`/`ESP32C3`/`ESP32C6`/`ESP32S3`/`pico32`), их `boards/partitions/lib_deps`.

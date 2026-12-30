@@ -9,6 +9,7 @@ export const SCRIPT_EVENTS = [
   { id: 6, name: 'time', params: 2, args: ['hours', 'minutes'], description: 'uptime clock', dynamicArgs: false },
   { id: 10, name: 'udp', params: 3, args: ['peer', 'type', 'size'], description: 'UDP packet', dynamicArgs: false },
   { id: 30, name: 'remote', params: 0, args: [], description: 'remote event from peer', dynamicArgs: true },
+  { id: 32, name: 'zigbee_state', params: 2, args: ['source', 'value'], description: 'Zigbee light on/off state change', dynamicArgs: false },
 ] as const;
 
 export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -19,6 +20,7 @@ export const SCRIPT_EVENT_ARG_NAMES: Readonly<Record<string, readonly string[]>>
   time: ['hours', 'minutes'],
   udp: ['peer', 'type', 'size'],
   remote: [],
+  zigbee_state: ['source', 'value'],
 };
 
 export const SCRIPT_FUNCTIONS = [
@@ -30,6 +32,15 @@ export const SCRIPT_FUNCTIONS = [
   { id: 8, name: 'getData', min: 1, max: 1, ret: 'any', description: 'read event payload' },
   { id: 14, name: 'ds', min: 1, max: 1, ret: 'float', description: 'Dallas temperature' },
   { id: 15, name: 'dsCount', min: 0, max: 0, ret: 'uint', description: 'Dallas sensor count' },
+  { id: 26, name: 'zigbeeOn', min: 0, max: 0, ret: 'int', description: 'turn Zigbee light on' },
+  { id: 27, name: 'zigbeeOff', min: 0, max: 0, ret: 'int', description: 'turn Zigbee light off' },
+  { id: 28, name: 'zigbeeToggle', min: 0, max: 0, ret: 'int', description: 'toggle Zigbee light' },
+  { id: 29, name: 'zigbeeRejoin', min: 0, max: 0, ret: 'int', description: 'start Zigbee network steering' },
+  { id: 30, name: 'zigbeeReset', min: 0, max: 0, ret: 'int', description: 'reset Zigbee network and restart' },
+  { id: 31, name: 'zigbeeConnected', min: 0, max: 0, ret: 'int', description: 'Zigbee network connection state' },
+  { id: 32, name: 'zigbeeLevel', min: 1, max: 1, ret: 'int', description: 'set Zigbee light brightness (0-254)' },
+  { id: 33, name: 'zigbeeColor', min: 3, max: 3, ret: 'int', description: 'set Zigbee light RGB color (0-255)' },
+  { id: 34, name: 'zigbeeAdc', min: 0, max: 0, ret: 'int', description: 'read ADC GPIO0 raw value (0-4095)' },
 ] as const;
 
 export const SCRIPT_LIMITS = {

@@ -5,9 +5,9 @@ export const VUESP_CONFIG = {
   "version": 1,
   "project": {
     "name": "vuesp.",
-    "board": "esp8266",
+    "board": "esp32-c6",
     "buildProfile": "standard",
-    "firmwareVersion": "7.2.0",
+    "firmwareVersion": "7.3.0",
     "deviceName": "vuesp.device"
   },
   "features": {
@@ -19,7 +19,8 @@ export const VUESP_CONFIG = {
     "script": true,
     "serial": false,
     "storage": true,
-    "usb": false
+    "usb": false,
+    "zigbee": true
   },
   "network": {
     "wifi": {
@@ -135,7 +136,7 @@ export const VUESP_CONFIG = {
     "maxStringLen": 32,
     "maxArrayLen": 64,
     "maxPwmValue": 255,
-    "maxExternalFunctions": 16,
+    "maxExternalFunctions": 20,
     "maxFunctionParams": 5,
     "maxCallParams": 4,
     "maxEventParams": 4,
@@ -226,6 +227,18 @@ export const VUESP_CONFIG = {
         "dynamicArgs": true,
         "description": "remote event from peer",
         "requires": null
+      },
+      {
+        "id": 32,
+        "name": "zigbee_state",
+        "args": [
+          "source",
+          "value"
+        ],
+        "params": 2,
+        "dynamicArgs": false,
+        "description": "Zigbee light on/off state change",
+        "requires": null
       }
     ],
     "functions": [
@@ -300,6 +313,87 @@ export const VUESP_CONFIG = {
         "ret": "uint",
         "description": "Dallas sensor count",
         "requires": null
+      },
+      {
+        "id": 26,
+        "name": "zigbeeOn",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "turn Zigbee light on",
+        "requires": null
+      },
+      {
+        "id": 27,
+        "name": "zigbeeOff",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "turn Zigbee light off",
+        "requires": null
+      },
+      {
+        "id": 28,
+        "name": "zigbeeToggle",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "toggle Zigbee light",
+        "requires": null
+      },
+      {
+        "id": 29,
+        "name": "zigbeeRejoin",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "start Zigbee network steering",
+        "requires": null
+      },
+      {
+        "id": 30,
+        "name": "zigbeeReset",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "reset Zigbee network and restart",
+        "requires": null
+      },
+      {
+        "id": 31,
+        "name": "zigbeeConnected",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "Zigbee network connection state",
+        "requires": null
+      },
+      {
+        "id": 32,
+        "name": "zigbeeLevel",
+        "minArgs": 1,
+        "maxArgs": 1,
+        "ret": "int",
+        "description": "set Zigbee light brightness (0-254)",
+        "requires": null
+      },
+      {
+        "id": 33,
+        "name": "zigbeeColor",
+        "minArgs": 3,
+        "maxArgs": 3,
+        "ret": "int",
+        "description": "set Zigbee light RGB color (0-255)",
+        "requires": null
+      },
+      {
+        "id": 34,
+        "name": "zigbeeAdc",
+        "minArgs": 0,
+        "maxArgs": 0,
+        "ret": "int",
+        "description": "read ADC GPIO0 raw value (0-4095)",
+        "requires": null
       }
     ]
   },
@@ -355,6 +449,11 @@ export const VUESP_CONFIG = {
         "name": "GPIO",
         "icon": "gpio",
         "path": "/device/gpio/"
+      },
+      {
+        "name": "menu.zigbee",
+        "icon": "wifi",
+        "path": "/device/zigbee/"
       }
     ]
   }

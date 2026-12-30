@@ -18,7 +18,9 @@ documenting hardware, see [CREATING_PROJECTS.md](./CREATING_PROJECTS.md).
 vuesp/
 ├── vuesp.config.yaml       # single user-facing project configuration
 ├── config/
+│   ├── boards/             # per-board pin maps (see config/boards/README.md)
 │   └── modules/            # module descriptors and generated catalog
+├── partitions/             # board partition tables (esp32-c6-16MB.csv)
 ├── src/                    # C++ firmware source
 │   ├── const/              # constants and wire protocol
 │   ├── generated/          # generated C++ config/manifests
@@ -212,11 +214,21 @@ pio run -e esp32 -t build
 
 ### Supported Platforms
 
-- `esp32` - ESP32
-- `esp32-s3` - ESP32-S3-DevKitC-1 (espressif32, 16 MB flash, 8 MB OPI PSRAM)
-- `esp32-c3-devkitm-1` - ESP32-C3-DevKitM-1
-- `esp8266` - ESP8266
-- `pico32` - ESP32-PICO (espressif32)
+- `esp32` - ESP32 (espressif32 7.0.1)
+- `esp32-s3` - ESP32-S3-DevKitC-1 (espressif32 7.0.1, 16 MB flash, 8 MB OPI PSRAM)
+- `esp32-c3-devkitm-1` - ESP32-C3-DevKitM-1 (espressif32 7.0.1)
+- `esp32-c6` - ESP32-C6-DevKitC-1 (pioarduino 55.03.311, Arduino core 3.3.11 / ESP-IDF 5.5, 16 MB flash)
+- `esp8266` - ESP8266 (espressif8266 4.2.1)
+- `pico32` - ESP32-PICO (espressif32 7.0.1)
+
+`esp32-c6` uses the pioarduino platform 55.03.311 with Arduino core 3.3.11 and
+ESP-IDF 5.5; the other ESP32 environments (`esp32`, `pico32`, `esp32-s3`,
+`esp32-c3-devkitm-1`) stay on espressif32 7.0.1 (Arduino core 2.0.17), and
+`esp8266` uses espressif8266 4.2.1. It is the only board that supports the
+`zigbee` module (`features.zigbee`: RGB light and analog ADC endpoints,
+Router/End Device, Wi-Fi + Zigbee or Zigbee-only). Its partition table is
+`partitions/esp32-c6-16MB.csv` (16 MB, `spiffs` at `0xBF0000`); flash
+`firmware.bin` at `0x10000` to keep NVS with saved Wi-Fi/Zigbee settings.
 
 ### Building Firmware
 
@@ -324,7 +336,7 @@ npm run build-web
 npm run tests
 
 # Compile for all platforms
-for platform in esp32 esp32-s3 esp32-c3-devkitm-1 esp8266 pico32; do
+for platform in esp32 esp32-s3 esp32-c3-devkitm-1 esp32-c6 esp8266 pico32; do
   pio run -e $platform -t build
 done
 ```

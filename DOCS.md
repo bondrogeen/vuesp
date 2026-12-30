@@ -6,7 +6,7 @@ and the README. Replace the examples below with the details of your device.
 
 ## Overview
 
-Vuesp is firmware and a local web interface for ESP32, ESP32-S3, ESP32-C3, ESP32-PICO and ESP8266.
+Vuesp is firmware and a local web interface for ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP32-PICO and ESP8266.
 The device serves the interface itself, so an account, cloud and permanent
 internet connection are not required.
 
@@ -17,6 +17,7 @@ internet connection are not required.
 - optional UART serial console with a web terminal (channel, pins, section, parity, stop bits);
 - optional I2C bus module with scan and read/write from the UI and scripts;
 - optional USB OTG device modes on ESP32-S3 (CDC, HID, MSC, Vendor, composite, UART bridge);
+- optional native Zigbee on ESP32-C6 (light endpoint, analog ADC endpoint, Router/End Device, Wi-Fi + Zigbee or Zigbee-only);
 - configurable service pins: I2C SDA/SCL pins in GPIO and shared UART channels (chosen by serial/Modbus pages and USB bridge);
 - Dallas temperature sensors, analog inputs and value history;
 - real-time dashboard over WebSocket;
@@ -49,9 +50,14 @@ npm run board-pins:check
 The same maps drive the GPIO page: it offers only pins that exist on the
 selected board, hides reserved pins, checks I2C/UART/ADC/PWM/OneWire
 capabilities and marks system UART0, flash/PSRAM, native USB and RTC pins as
-unavailable. ESP32 has UART1 and UART2, ESP32-C3 has only UART1, ESP8266 has
-UART1 as TX-only (not usable as an RX/TX pair). On ESP32-S3 GPIO19/20 are fixed
-for native USB OTG and are always reserved.
+unavailable. ESP32 has UART1 and UART2, ESP32-C3 and ESP32-C6 have only UART1,
+ESP8266 has UART1 as TX-only (not usable as an RX/TX pair). On ESP32-S3 GPIO19/20
+are fixed for native USB OTG and are always reserved. ESP32-C6 default I2C pins
+are SDA GPIO23 / SCL GPIO22 (one hardware controller, routable via the GPIO
+matrix); GPIO12/13 are native USB Serial/JTAG, GPIO16/17 are UART0, GPIO14 is
+not exposed on common modules and GPIO24–30 are SPI flash. ADC1 is on GPIO0–6
+and there is no DAC; GPIO8 is the onboard RGB LED and GPIO9 the BOOT button on
+ESP32-C6-DevKitC-1.
 
 ## Service pins and UART channels
 
@@ -112,7 +118,8 @@ firmware and UI accept 100/400/1000 kHz.
 The optional `i2c` module (`features.i2c`, descriptor
 [`config/modules/i2c.yaml`](./config/modules/i2c.yaml)) provides a shared bus
 for the web page, scripts and other firmware code. It is available on ESP8266
-(bit-banged I2C) and ESP32/ESP32-C3/ESP32-S3 (hardware Wire). Pins are assigned
+(bit-banged I2C) and ESP32/ESP32-C3/ESP32-C6/ESP32-S3 (hardware Wire; default
+ESP32-C6 SDA GPIO23 / SCL GPIO22). Pins are assigned
 in the GPIO page and the frequency on the I2C page, so there is no separate I2C
 section in `vuesp.config.yaml`.
 
@@ -325,6 +332,51 @@ not supported by the Arduino core, and ESP32-S3 does not supply VBUS, so host
 experiments need external 5 V and a separate USB host stack. HID modes control
 a real PC — test on a VM or test machine.
 
+## Zigbee
+
+The optional `zigbee` module (`features.zigbee`) enables native Zigbee on
+ESP32-C6; on any other board `features.zigbee: true` is a generator error.
+It adds `src/zigbee`, the service page `/device/zigbee/` (status, light, ADC,
+rejoin and reset), the Zigbee settings card on `/device/settings/`, the
+`Zigbee` protocol (`KEY_ZIGBEE`) and the script API.
+
+- Endpoint 1 — `ZigbeeColorDimmableLight` on the onboard RGB LED (GPIO8 on
+  ESP32-C6-DevKitC-1): On/Off, Level (0–254), XY color and Hue/Saturation.
+  OnOff/Level changes are sent to the hub as Zigbee attribute reports, keeping
+  the hub in sync with button, UI and script changes.
+- Endpoint 2 — `ZigbeeAnalog` on ADC GPIO0 (0–3.3 V, 12-bit, 0–4095): value
+  0–100 % with reporting (5–60 s interval, on change ≥1 %).
+- The module implements Router and End Device roles only (it has no
+  coordinator role). Settings `role` (Router `1`, End Device `2`, default
+  Router) and `wifiEnabled` (Wi-Fi + Zigbee or Zigbee-only), exposed in the
+  `Zigbee` protocol as `roleSetting`/`wifiSetting`, are edited in the Zigbee
+  settings card on `/device/settings/` (`ServiceSettings`), stored in
+  `ConfigStore` under `zigbee_cfg` and applied after a reboot. Changing the role performs a
+  graceful leave of the current network, clears the saved pairing and restarts
+  the device; re-pairing is required. In Zigbee-only mode the web interface is
+  unavailable; Wi-Fi can be restored by holding BOOT or with the serial command
+  `VUESP:ZIGBEE:WIFI` (the device reboots).
+- Short BOOT press (GPIO9) toggles the light; holding it for ≥5 s enables
+  Wi-Fi and reboots the device.
+- `zigbeeRejoin`/`CMD.WRITE` starts network steering and `zigbeeConnected`
+  reports the network state; `zigbeeReset`/`CMD.RESTORE` performs a graceful
+  leave, clears pairing and restarts so the hub drops the device and its old TC
+  link key.
+- Script functions (ids 26–34): `zigbeeOn`, `zigbeeOff`, `zigbeeToggle`,
+  `zigbeeRejoin`, `zigbeeReset`, `zigbeeConnected`, `zigbeeLevel(level)`,
+  `zigbeeColor(r, g, b)`, `zigbeeAdc`; event `zigbee_state(source, value)`
+  (id 32, `source`: `0` button, `1` Zigbee, `2` API).
+- Canonical level format is raw ZCL 0–254 everywhere in the protocol, attributes
+  and scripts (`zigbeeLevel`); the local UI only shows and accepts percent
+  0–100 and converts at the UI boundary (`round(level * 100 / 254)` and back).
+  OnOff/Level attribute reports go directly to the coordinator, so the hub
+  stays in sync.
+
+See [CONFIGURATION.md](./CONFIGURATION.md) §5.6 for the protocol commands and
+status codes. When flashing manually, write `firmware.bin` at `0x10000` so the
+NVS partition and the saved Wi-Fi/Zigbee settings are preserved; do not flash
+the factory image at `0x0`.
+
 ## Supported boards
 
 | Board | PlatformIO env | Flash | Filesystem offset |
@@ -332,6 +384,7 @@ a real PC — test on a VM or test machine.
 | ESP32 | `esp32` | 4 MB | `0x290000` |
 | ESP32-S3 | `esp32-s3` | 16 MB | `0xC90000` |
 | ESP32-C3 | `esp32-c3-devkitm-1` | 4 MB | `0x290000` |
+| ESP32-C6 | `esp32-c6` | 16 MB | `0xBF0000` |
 | ESP8266 | `esp8266` | 4 MB | `0x300000` |
 
 `pico32` is the ESP32-PICO environment and uses the same ESP32 (espressif32)
@@ -340,6 +393,13 @@ settings.
 `esp32-s3` targets the ESP32-S3-DevKitC-1 with the N16R8 module (16 MB flash,
 8 MB OPI PSRAM); its filesystem partition `spiffs` starts at `0xC90000` and is
 `0x360000` bytes.
+
+`esp32-c6` targets the ESP32-C6-DevKitC-1 on the pioarduino platform with
+Arduino core 3.3.11 (ESP-IDF 5.5) and 16 MB flash; its partition table is
+`partitions/esp32-c6-16MB.csv`, where the `spiffs` filesystem partition starts
+at `0xBF0000` (`0x3FB000` bytes) and Zigbee keeps `zb_storage`/`zb_fct` near
+the end of flash. Flash `firmware.bin` at `0x10000` to keep NVS with Wi-Fi and
+Zigbee settings intact.
 
 ## Web interface
 
@@ -382,9 +442,11 @@ The device exposes:
   `/api/usb/hid/type`, `/api/usb/hid/mouse` and `/api/usb/hid/click`;
   dashboard and settings work over WebSocket;
 - a binary WebSocket for device state and commands (`KEY_PORT`, `KEY_I2C`,
-  `KEY_VARS`, ...);
+  `KEY_VARS`, `KEY_ZIGBEE`, ...);
 - a serial setup protocol (`VUESP:PING`, `VUESP:SCAN`, `VUESP:SET`) used by the
-  browser flasher to configure Wi-Fi over USB.
+  browser flasher to configure Wi-Fi over USB; with the `zigbee` feature,
+  `VUESP:ZIGBEE:WIFI` enables Wi-Fi again and reboots the device
+  (`@VUESP:ZIGBEE:WIFI:OK`; `@VUESP:ZIGBEE:ERROR` when the module is disabled).
 
 See the [API documentation](https://docs.vuesp.ru/api) for the message layout.
 

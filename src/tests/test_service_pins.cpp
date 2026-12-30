@@ -52,6 +52,7 @@ static void testFixedPins() {
   const BoardInfo* esp8266 = boardMapGet(BOARD_MAP_ESP8266);
   const BoardInfo* esp32 = boardMapGet(BOARD_MAP_ESP32);
   const BoardInfo* c3 = boardMapGet(BOARD_MAP_ESP32_C3);
+  const BoardInfo* c6 = boardMapGet(BOARD_MAP_ESP32_C6);
   const BoardInfo* s3 = boardMapGet(BOARD_MAP_ESP32_S3);
 
   expect(servicePinsPinIsFixed(esp8266, 1), "esp8266 gpio1 fixed");
@@ -62,10 +63,17 @@ static void testFixedPins() {
   expect(servicePinsPinIsFixed(c3, 18) && servicePinsPinIsFixed(c3, 19) &&
              servicePinsPinIsFixed(c3, 20) && servicePinsPinIsFixed(c3, 21),
          "c3 usb and uart0 pins fixed");
+  expect(servicePinsPinIsFixed(c6, 12) && servicePinsPinIsFixed(c6, 13) &&
+             servicePinsPinIsFixed(c6, 16) && servicePinsPinIsFixed(c6, 17),
+         "c6 usb and uart0 pins fixed");
+  expect(c6 != nullptr && c6->uartCount == 2 && c6->uarts[0].system &&
+             !c6->uarts[1].system,
+         "c6 has system uart0 and non-system uart1 only");
   expect(servicePinsPinIsFixed(s3, 19) && servicePinsPinIsFixed(s3, 20) &&
              servicePinsPinIsFixed(s3, 43) && servicePinsPinIsFixed(s3, 44),
          "s3 usb and uart0 pins fixed");
   expect(!servicePinsPinIsFixed(esp32, 16), "regular pin not fixed");
+  expect(!servicePinsPinIsFixed(c6, 18), "c6 gpio18 not fixed");
   expect(!servicePinsPinIsFixed(s3, 18), "s3 gpio18 not fixed");
 
   Port fixedEsp[] = {makeFixed(1), makeFixed(3), makeFixed(16)};
@@ -73,6 +81,8 @@ static void testFixedPins() {
   expect(!servicePinIsService(fixedEsp[0]), "fixed pin is not a service role");
   Port fixedC3[] = {makeFixed(18), makeFixed(19), makeFixed(20), makeFixed(21)};
   expect(servicePinsValidate(fixedC3, 4, c3), "c3 fixed ports valid");
+  Port fixedC6[] = {makeFixed(12), makeFixed(13), makeFixed(16), makeFixed(17)};
+  expect(servicePinsValidate(fixedC6, 4, c6), "c6 fixed ports valid");
   Port fixedS3[] = {makeFixed(19), makeFixed(20), makeFixed(43), makeFixed(44)};
   expect(servicePinsValidate(fixedS3, 4, s3), "s3 fixed ports valid");
   Port fixedMixed[] = {makePort(12), makeFixed(1), makeFixed(3)};
@@ -313,6 +323,32 @@ static void testBoardLimits() {
     Port ports[] = {makeService(0, PORT_ROLE_UART_RX, 2, PORT_OWNER_FREE),
                     makeService(1, PORT_ROLE_UART_TX, 2, PORT_OWNER_FREE)};
     expect(!servicePinsValidate(ports, 2, c3), "c3 uart2 rejected");
+  }
+
+  const BoardInfo* c6 = boardMapGet(BOARD_MAP_ESP32_C6);
+  {
+    Port ports[] = {makeService(23, PORT_ROLE_I2C_SDA, 0, PORT_OWNER_I2C),
+                    makeService(22, PORT_ROLE_I2C_SCL, 0, PORT_OWNER_I2C)};
+    uint8_t sda = 0;
+    uint8_t scl = 0;
+    expect(servicePinsValidate(ports, 2, c6), "c6 default i2c pair valid");
+    expect(servicePinsFindI2c(ports, 2, c6, sda, scl), "c6 default i2c pair found");
+    expect(sda == 23 && scl == 22, "c6 default i2c pins resolved");
+  }
+  {
+    Port ports[] = {makeService(0, PORT_ROLE_UART_RX, 1, PORT_OWNER_FREE),
+                    makeService(1, PORT_ROLE_UART_TX, 1, PORT_OWNER_FREE)};
+    expect(servicePinsValidate(ports, 2, c6), "c6 uart1 valid");
+  }
+  {
+    Port ports[] = {makeService(0, PORT_ROLE_UART_RX, 2, PORT_OWNER_FREE),
+                    makeService(1, PORT_ROLE_UART_TX, 2, PORT_OWNER_FREE)};
+    expect(!servicePinsValidate(ports, 2, c6), "c6 uart2 rejected");
+  }
+  {
+    Port ports[] = {makeService(24, PORT_ROLE_UART_RX, 1, PORT_OWNER_FREE),
+                    makeService(0, PORT_ROLE_UART_TX, 1, PORT_OWNER_FREE)};
+    expect(!servicePinsValidate(ports, 2, c6), "c6 flash pin rejected");
   }
 
   const BoardInfo* esp8266 = boardMapGet(BOARD_MAP_ESP8266);

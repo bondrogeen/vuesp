@@ -1,5 +1,5 @@
 import type { IDashboardItem, IDialog, IMenuItem, INotification, IPackage, ISuggestion } from 'vuesp-components/types';
-import type { IDallas, IDevice, IDiscovery, IEvent, IInfo, IBuffer, II2c, IMessage, IModbus, IModbusProfile, IModbusRaw, IPort, IProgress, ISerialPort, ISettings, IVars, TKey } from '@/generated/protocol';
+import type { IDallas, IDevice, IDiscovery, IEvent, IInfo, IBuffer, II2c, IMessage, IModbus, IModbusProfile, IModbusRaw, IPort, IProgress, ISerialPort, ISettings, IVars, IZigbee, TKey } from '@/generated/protocol';
 import type { IScriptConstants } from 'vuesp-components/script/core';
 
 export type { TMessage } from '@/generated/protocol';
@@ -70,6 +70,7 @@ export interface IStateMain {
   modbusRaw: IModbusRaw;
   vars: Record<string, IModbusVarView>;
   scriptVars: IVars;
+  zigbee: IZigbee;
   bank: Record<number, number>;
   slots: Record<number, IMessage>;
 }

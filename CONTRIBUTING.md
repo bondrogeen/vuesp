@@ -106,7 +106,7 @@ Add troubleshooting section and clarify VITE_IP configuration.
 
 3. **Test thoroughly**:
    - Test on target device
-   - Try different platforms (esp32, esp32-s3, esp32-c3-devkitm-1, esp8266, pico32)
+   - Try different platforms (esp32, esp32-s3, esp32-c3-devkitm-1, esp32-c6, esp8266, pico32)
    - Test both with and without authentication
 
 ### Pull Request Template

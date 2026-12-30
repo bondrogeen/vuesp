@@ -46,16 +46,22 @@ const { createPinia, setActivePinia } = await import('pinia');
 setActivePinia(createPinia());
 
 const { struct } = await import('../assets/js/index.ts');
-const { KEY } = await import('../generated/protocol.ts');
+const { CMD, KEY } = await import('../generated/protocol.ts');
 const { useWebSocketStore } = await import('./WebSocketStore.ts');
 const { useWebSocket, resetDeviceClient } = await import('./WebSocket.ts');
 const { reconnectDelay } = await import('../composables/useSocket.ts');
 const { registerDeviceTransport, resetDeviceTransport } = await import('../device/transport/registry.ts');
 
-const schema = JSON.parse(fs.readFileSync(path.join(projectRoot, 'public/default.json'), 'utf8')) as {
-  struct: Parameters<typeof struct.init>[0];
-};
-struct.init(schema.struct);
+interface IProtocolSchema {
+  struct: {
+    enums: Record<string, Record<string, number>>;
+    structs: Record<string, { size: number; fields: Array<{ name: string; offset: number }> }>;
+  };
+}
+const schema = JSON.parse(
+  fs.readFileSync(path.join(projectRoot, 'public/default.json'), 'utf8'),
+) as IProtocolSchema;
+struct.init(schema.struct as unknown as Parameters<typeof struct.init>[0]);
 
 test.afterEach(() => {
   resetDeviceClient();
@@ -296,6 +302,117 @@ test('WebSocketStore stores I2C frames in main.i2c', () => {
   assert.equal(store.main.i2c.status, 0);
   assert.equal(store.main.i2c.elapsed, 12);
   assert.deepEqual(store.main.i2c.data.slice(0, store.main.i2c.length), [0x18, 0x20]);
+});
+
+test('WebSocketStore stores Zigbee frames in main.zigbee', () => {
+  const store = useWebSocketStore();
+  store.$reset();
+
+  const ieee = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77];
+  store.onMessage(
+    message(KEY.ZIGBEE, {
+      command: 1,
+      status: 0,
+      role: 1,
+      connected: 1,
+      onOff: 1,
+      channel: 15,
+      flags: 7,
+      panId: 0x1a2b,
+      shortAddr: 0x1234,
+      ieee,
+      level: 200,
+      hue: 120,
+      saturation: 80,
+      colorR: 10,
+      colorG: 20,
+      colorB: 30,
+      adcRaw: 2048,
+      roleSetting: 2,
+      wifiSetting: 0,
+      reserved: 0,
+      updated: 12345,
+    }),
+  );
+
+  assert.equal(store.main.zigbee.command, 1);
+  assert.equal(store.main.zigbee.status, 0);
+  assert.equal(store.main.zigbee.role, 1);
+  assert.equal(store.main.zigbee.connected, 1);
+  assert.equal(store.main.zigbee.onOff, 1);
+  assert.equal(store.main.zigbee.channel, 15);
+  assert.equal(store.main.zigbee.flags, 7);
+  assert.equal(store.main.zigbee.panId, 0x1a2b);
+  assert.equal(store.main.zigbee.shortAddr, 0x1234);
+  assert.deepEqual(store.main.zigbee.ieee, ieee);
+  assert.equal(store.main.zigbee.level, 200);
+  assert.equal(store.main.zigbee.hue, 120);
+  assert.equal(store.main.zigbee.saturation, 80);
+  assert.equal(store.main.zigbee.colorR, 10);
+  assert.equal(store.main.zigbee.colorG, 20);
+  assert.equal(store.main.zigbee.colorB, 30);
+  assert.equal(store.main.zigbee.adcRaw, 2048);
+  assert.equal(store.main.zigbee.roleSetting, 2);
+  assert.equal(store.main.zigbee.wifiSetting, 0);
+  assert.equal(store.main.zigbee.updated, 12345);
+});
+
+test('protocol exposes KEY.ZIGBEE, Zigbee commands and encodes the Zigbee struct', () => {
+  assert.equal(KEY.ZIGBEE, 24);
+  assert.equal(CMD.LEVEL, 9);
+  assert.equal(CMD.COLOR, 10);
+  assert.equal(CMD.CONFIG, 11);
+
+  const zigbeeSchema = schema.struct.structs.Zigbee;
+  assert.ok(zigbeeSchema, 'default.json defines the Zigbee struct');
+  assert.equal(zigbeeSchema.size, 36);
+
+  const ieee = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77];
+  const buffer = struct.set(KEY.ZIGBEE, {
+    command: CMD.LEVEL,
+    status: 0,
+    role: 1,
+    connected: 1,
+    onOff: 1,
+    channel: 15,
+    flags: 7,
+    panId: 0x1a2b,
+    shortAddr: 0x1234,
+    ieee,
+    level: 200,
+    hue: 120,
+    saturation: 80,
+    colorR: 10,
+    colorG: 20,
+    colorB: 30,
+    adcRaw: 2048,
+    roleSetting: 2,
+    wifiSetting: 0,
+    reserved: 0,
+    updated: 12345,
+  });
+  const decoded = struct.get(buffer);
+  assert.equal(decoded?.key, KEY.ZIGBEE);
+  const data = decoded?.object as Record<string, unknown>;
+  assert.equal(data.command, CMD.LEVEL);
+  assert.equal(data.role, 1);
+  assert.equal(data.connected, 1);
+  assert.equal(data.onOff, 1);
+  assert.equal(data.channel, 15);
+  assert.equal(data.flags, 7);
+  assert.equal(data.panId, 0x1a2b);
+  assert.equal(data.shortAddr, 0x1234);
+  assert.deepEqual([...(data.ieee as number[])], ieee);
+  assert.equal(data.level, 200);
+  assert.equal(data.hue, 120);
+  assert.equal(data.saturation, 80);
+  assert.equal(data.colorR, 10);
+  assert.equal(data.colorG, 20);
+  assert.equal(data.colorB, 30);
+  assert.equal(data.adcRaw, 2048);
+  assert.equal(data.roleSetting, 2);
+  assert.equal(data.wifiSetting, 0);
+  assert.equal(data.updated, 12345);
 });
 
 test('WebSocketStore stores KEY.VARS separately from Modbus vars', () => {

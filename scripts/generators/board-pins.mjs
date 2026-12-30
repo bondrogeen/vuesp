@@ -56,7 +56,7 @@ const CAPABILITY_CPP = {
   i2c_sda: 'BOARD_CAP_I2C_SDA',
   i2c_scl: 'BOARD_CAP_I2C_SCL',
 };
-const BOARD_ORDER = ['esp8266', 'esp32', 'esp32-c3', 'esp32-s3'];
+const BOARD_ORDER = ['esp8266', 'esp32', 'esp32-c3', 'esp32-c6', 'esp32-s3'];
 
 const errors = [];
 const fail = (message) => errors.push(message);
@@ -418,6 +418,8 @@ const renderHeader = (items) => {
     '// (without ESP platform macros) keep all boards for tests.',
     '#if defined(ESP8266) && !defined(ESP32)',
     '#define VUESP_BOARD_MAP_ACTIVE_ESP8266 1',
+    '#elif defined(ARDUINO_ESP32C6_DEV)',
+    '#define VUESP_BOARD_MAP_ACTIVE_ESP32_C6 1',
     '#elif defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)',
     '#define VUESP_BOARD_MAP_ACTIVE_ESP32 1',
     '#elif defined(ARDUINO_ESP32C3_DEV)',
@@ -593,6 +595,7 @@ const renderHeader = (items) => {
   lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ESP8266');
   lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ESP32');
   lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ESP32_C3');
+  lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ESP32_C6');
   lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ESP32_S3');
   lines.push('#undef VUESP_BOARD_MAP_ACTIVE_ALL');
   lines.push('');

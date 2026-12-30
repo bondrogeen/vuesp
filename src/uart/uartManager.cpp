@@ -17,7 +17,7 @@ HardwareSerial* serialForChannel(uint8_t channel) {
 #elif defined(ARDUINO_ARCH_ESP32)
 HardwareSerial* serialForChannel(uint8_t channel) {
   if (channel == 1) return &Serial1;
-#if !defined(ARDUINO_ESP32C3_DEV)
+#if !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV)
   if (channel == 2) return &Serial2;
 #endif
   return nullptr;

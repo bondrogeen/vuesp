@@ -6,9 +6,9 @@
 
 #define VUESP_CONFIG_VERSION 1
 #define VUESP_PROJECT_NAME "vuesp."
-#define VUESP_BOARD 1
+#define VUESP_BOARD 2
 #define VUESP_FIRMWARE_MAJOR 7
-#define VUESP_FIRMWARE_MINOR 2
+#define VUESP_FIRMWARE_MINOR 3
 #define VUESP_FIRMWARE_PATCH 0
 
 // Features. Build flags may override these values.
@@ -38,6 +38,9 @@
 #endif
 #ifndef VUESP_USB
 #define VUESP_USB 0
+#endif
+#ifndef VUESP_ZIGBEE
+#define VUESP_ZIGBEE 1
 #endif
 
 // Storage sub-features (LittleFS browser and optional SD card).
@@ -150,10 +153,10 @@
 #define DEF_DEVICE_NAME "vuesp.device"
 #endif
 #ifndef DEF_DEVICE_FIRMWARE
-#define DEF_DEVICE_FIRMWARE {7, 2, 0}
+#define DEF_DEVICE_FIRMWARE {7, 3, 0}
 #endif
 #ifndef DEF_BOARD
-#define DEF_BOARD 1
+#define DEF_BOARD 2
 #endif
 
 // Script engine limits.
@@ -209,7 +212,7 @@
 #define MAX_PWM_VALUE 255
 #endif
 #ifndef MAX_EXTERNAL_FUNCTIONS
-#define MAX_EXTERNAL_FUNCTIONS 16
+#define MAX_EXTERNAL_FUNCTIONS 20
 #endif
 #ifndef MAX_FUNCTION_PARAMS
 #define MAX_FUNCTION_PARAMS 5

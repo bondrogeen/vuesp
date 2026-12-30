@@ -5,12 +5,16 @@ export const BOARDS = {
   esp32: { id: 2, label: 'ESP32' },
   pico32: { id: 2, label: 'ESP32 Pico32' },
   'esp32-c3-devkitm-1': { id: 2, label: 'ESP32-C3' },
+  'esp32-c6': { id: 2, label: 'ESP32-C6' },
   'esp32-s3': { id: 2, label: 'ESP32-S3' },
 };
 
 export const isReservedPin = (boardName, pin) =>
-  boardName === 'esp32-s3' &&
-  (pin === 19 || pin === 20 || (pin >= 22 && pin <= 37) || pin === 43 || pin === 44);
+  (boardName === 'esp32-s3' &&
+    (pin === 19 || pin === 20 || (pin >= 22 && pin <= 37) || pin === 43 || pin === 44)) ||
+  (boardName === 'esp32-c6' &&
+    (pin === 12 || pin === 13 || pin === 14 || pin === 16 || pin === 17 ||
+      (pin >= 24 && pin <= 30) || pin > 30));
 
 export const PROFILES = {
   basic: { maxCodeBytes: 256, cacheSlots: 12 },
@@ -30,6 +34,7 @@ export const SERVICE_PAGE_COMPONENTS = {
   modbus: { name: 'ServiceModbus', from: '@/components/service/ServiceModbus.vue', requires: 'modbus' },
   serial: { name: 'ServiceSerial', from: '@/components/service/ServiceSerial.vue', requires: 'serial' },
   usb: { name: 'ServiceUsb', from: '@/components/service/ServiceUsb.vue', requires: 'usb' },
+  zigbee: { name: 'ServiceZigbee', from: '@/components/service/ServiceZigbee.vue', requires: 'zigbee' },
 };
 
 export const DASHBOARD_COMPONENTS = {

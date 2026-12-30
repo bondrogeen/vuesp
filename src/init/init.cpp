@@ -2,12 +2,18 @@
 
 #include <string.h>
 
+#include "../const/features.h"
 #include "../utils/log.h"
+#if VUESP_ZIGBEE
+#include <Network.h>
+
+#include "../zigbee/zigbee_service.h"
+#endif
 
 #if defined(ARDUINO_ESP32C3_DEV)
 #include "esp_wifi.h"
 #endif
-#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV) && !defined(ARDUINO_ESP32S3_DEV)
 #include <ETH.h>
 #endif
 
@@ -41,7 +47,7 @@ Settings settings = {
     DEF_ETH_DNS};
 
 void initEthernet() {
-#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV) && !defined(ARDUINO_ESP32S3_DEV)
   if (!settings.ethEnabled) return;
   ETH.begin(ETH_ADDR, ETH_POWER_PIN, ETH_MDC_PIN, ETH_MDIO_PIN, ETH_TYPE, ETH_CLK_MODE);
   if (settings.ethDhcp) {
@@ -55,7 +61,7 @@ void initEthernet() {
 }
 
 void updateEthernetInfo(Info* info) {
-#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32C6_DEV) && !defined(ARDUINO_ESP32S3_DEV)
   const bool up = settings.ethEnabled && ETH.linkUp();
   info->ethernet = up ? 1 : 0;
   info->ethSpeed = up ? (uint8_t)ETH.linkSpeed() : 0;
@@ -83,7 +89,7 @@ void WiFiEvent(WiFiEvent_t event) {
 #endif
     isConnected = 1;
   }
-  if (event == 8 || event == 5 || event == 116) {
+  if (event == 8 || event == 5 || event == 113 || event == 116) {
 #if VUESP_LOG_LEVEL >= 1
     VUESP_LOGLN(1, "WiFi disconnected");
 #endif
@@ -92,6 +98,16 @@ void WiFiEvent(WiFiEvent_t event) {
 }
 
 void initWiFi() {
+#if VUESP_ZIGBEE
+  if (!zigbeeWifiEnabled()) {
+    // Zigbee-only: initialize lwIP/netif and the event loop without starting
+    // the Wi-Fi radio, so AsyncTCP/webserver have a working tcpip thread.
+    if (!Network.begin()) {
+      VUESP_LOG(1, "[wifi] network init failed\n");
+    }
+    return;
+  }
+#endif
   if (settings.wifiMode) {
 #if defined(ARDUINO_ESP32C3_DEV)
     esp_wifi_set_max_tx_power(WIFI_POWER_8_5dBm);
@@ -148,6 +164,9 @@ void updateIp() {
 }
 
 void loopWiFi(uint32_t now) {
+#if VUESP_ZIGBEE
+  if (!zigbeeWifiEnabled()) return;
+#endif
   if (now - lastTimeInit > 10000) {
     lastTimeInit = now;
   }

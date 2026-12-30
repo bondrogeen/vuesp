@@ -15,6 +15,8 @@
 #define CONFIG_SERIAL_VERSION 2
 #define CONFIG_I2C_VERSION 1
 #define CONFIG_USB_VERSION 1
+#define CONFIG_ZIGBEE_VERSION 1
+#define CONFIG_ZIGBEE_CFG_VERSION 1
 
 // The binary store layout (header offsets, record offsets, CRC-32) lives in
 // ConfigFormat.h; the file is a contract fixed by CONFIG_STORE_FORMAT_VERSION.

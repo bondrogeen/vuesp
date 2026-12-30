@@ -10,6 +10,8 @@
 // (without ESP platform macros) keep all boards for tests.
 #if defined(ESP8266) && !defined(ESP32)
 #define VUESP_BOARD_MAP_ACTIVE_ESP8266 1
+#elif defined(ARDUINO_ESP32C6_DEV)
+#define VUESP_BOARD_MAP_ACTIVE_ESP32_C6 1
 #elif defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV) && !defined(ARDUINO_ESP32S3_DEV)
 #define VUESP_BOARD_MAP_ACTIVE_ESP32 1
 #elif defined(ARDUINO_ESP32C3_DEV)
@@ -24,8 +26,9 @@ enum BoardMapId : uint8_t {
   BOARD_MAP_ESP8266 = 0,
   BOARD_MAP_ESP32 = 1,
   BOARD_MAP_ESP32_C3 = 2,
-  BOARD_MAP_ESP32_S3 = 3,
-  BOARD_MAP_COUNT = 4,
+  BOARD_MAP_ESP32_C6 = 3,
+  BOARD_MAP_ESP32_S3 = 4,
+  BOARD_MAP_COUNT = 5,
 };
 
 enum BoardCapability : uint16_t {
@@ -327,6 +330,91 @@ static const BoardInfo kEsp32C3Info = {
 };
 #endif
 
+#if defined(VUESP_BOARD_MAP_ACTIVE_ESP32_C6) || defined(VUESP_BOARD_MAP_ACTIVE_ALL)
+static const char* const kEsp32C6Boards[] = {
+    "esp32-c6",
+};
+
+static const uint32_t kEsp32C6I2cFrequencies[] = {
+    100000u,
+    400000u,
+};
+
+static const BoardUart kEsp32C6Uarts[] = {
+    {0, "UART0", true, true, true, false, "Boot/console UART; default TX GPIO16 / RX GPIO17; remappable via the GPIO matrix."},
+    {1, "UART1", false, true, true, false, "Remappable via the GPIO matrix; no dedicated default pins."},
+};
+
+static const BoardOccupied kEsp32C6Occupied[] = {
+    {12, "usb"},
+    {13, "usb"},
+    {14, "unavailable"},
+    {16, "system-uart"},
+    {17, "system-uart"},
+    {24, "flash"},
+    {25, "flash"},
+    {26, "flash"},
+    {27, "flash"},
+    {28, "flash"},
+    {29, "flash"},
+    {30, "flash"},
+};
+
+static const BoardPin kEsp32C6Pins[] = {
+    {0, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "ADC1."},
+    {1, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "ADC1."},
+    {2, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "ADC1."},
+    {3, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "ADC1."},
+    {4, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Strapping: sampled at reset. ADC1."},
+    {5, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Strapping: sampled at reset. ADC1."},
+    {6, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_ADC | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "ADC1."},
+    {7, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {8, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Strapping: sampled at reset. Onboard RGB LED on ESP32-C6-DevKitC-1."},
+    {9, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Strapping/boot button: LOW at reset enters download mode (BOOT button on ESP32-C6-DevKitC-1)."},
+    {10, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {11, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {12, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), true, "usb", "USB Serial/JTAG D- (GPIO12); reserved for USB CDC console/upload."},
+    {13, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), true, "usb", "USB Serial/JTAG D+ (GPIO13); reserved for USB CDC console/upload."},
+    {14, 0, true, "unavailable", "GPIO14 is not exposed on common ESP32-C6 modules."},
+    {15, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Strapping: sampled at reset."},
+    {16, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), true, "system-uart", "UART0 TX (system console); default TX GPIO16."},
+    {17, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), true, "system-uart", "UART0 RX (system console); default RX GPIO17."},
+    {18, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {19, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {20, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {21, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "General-purpose pin."},
+    {22, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Default I2C SCL."},
+    {23, (uint16_t)(BOARD_CAP_INPUT | BOARD_CAP_OUTPUT | BOARD_CAP_BIDIRECTIONAL | BOARD_CAP_PWM | BOARD_CAP_ONEWIRE | BOARD_CAP_INTERRUPT | BOARD_CAP_UART_RX | BOARD_CAP_UART_TX | BOARD_CAP_I2C_SDA | BOARD_CAP_I2C_SCL), false, nullptr, "Default I2C SDA."},
+    {24, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {25, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {26, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {27, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {28, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {29, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+    {30, 0, true, "flash", "SPI flash (GPIO24-30); not usable."},
+};
+
+static const BoardInfo kEsp32C6Info = {
+    BOARD_MAP_ESP32_C6,
+    "ESP32-C6",
+    kEsp32C6Boards,
+    1,
+    "ESP32-C6 (esp32-c6). GPIO12/13 are native USB Serial/JTAG; GPIO16/17 are UART0; GPIO14 is not exposed on common modules; GPIO24-30 are SPI flash. ADC1 on GPIO0-6; no DAC. GPIO4/5/8/9/15 are strapping pins; GPIO8 is the onboard RGB LED and GPIO9 is the BOOT button on ESP32-C6-DevKitC-1.",
+    true,
+    kEsp32C6I2cFrequencies,
+    2,
+    "One hardware I2C controller; default SDA GPIO23 / SCL GPIO22 from the Arduino board variant; pins are routable via the GPIO matrix.",
+    23,
+    22,
+    kEsp32C6Uarts,
+    2,
+    kEsp32C6Occupied,
+    12,
+    kEsp32C6Pins,
+    31,
+};
+#endif
+
 #if defined(VUESP_BOARD_MAP_ACTIVE_ESP32_S3) || defined(VUESP_BOARD_MAP_ACTIVE_ALL)
 static const char* const kEsp32S3Boards[] = {
     "esp32-s3",
@@ -445,12 +533,14 @@ static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
     nullptr,
     nullptr,
     nullptr,
+    nullptr,
 };
 
 #elif defined(VUESP_BOARD_MAP_ACTIVE_ESP32)
 static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
     nullptr,
     &kEsp32Info,
+    nullptr,
     nullptr,
     nullptr,
 };
@@ -461,10 +551,21 @@ static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
     nullptr,
     &kEsp32C3Info,
     nullptr,
+    nullptr,
+};
+
+#elif defined(VUESP_BOARD_MAP_ACTIVE_ESP32_C6)
+static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
+    nullptr,
+    nullptr,
+    nullptr,
+    &kEsp32C6Info,
+    nullptr,
 };
 
 #elif defined(VUESP_BOARD_MAP_ACTIVE_ESP32_S3)
 static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
+    nullptr,
     nullptr,
     nullptr,
     nullptr,
@@ -476,6 +577,7 @@ static const BoardInfo* const kBoardMaps[BOARD_MAP_COUNT] = {
     &kEsp8266Info,
     &kEsp32Info,
     &kEsp32C3Info,
+    &kEsp32C6Info,
     &kEsp32S3Info,
 };
 
@@ -500,6 +602,7 @@ static inline bool boardMapPinHasCapability(const BoardPin* pin, uint16_t capabi
 #undef VUESP_BOARD_MAP_ACTIVE_ESP8266
 #undef VUESP_BOARD_MAP_ACTIVE_ESP32
 #undef VUESP_BOARD_MAP_ACTIVE_ESP32_C3
+#undef VUESP_BOARD_MAP_ACTIVE_ESP32_C6
 #undef VUESP_BOARD_MAP_ACTIVE_ESP32_S3
 #undef VUESP_BOARD_MAP_ACTIVE_ALL
 

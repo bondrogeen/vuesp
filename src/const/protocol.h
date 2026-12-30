@@ -30,6 +30,7 @@ enum key : uint8_t {
   KEY_MODBUSBANK = 21,
   KEY_I2C = 22,
   KEY_VARS = 23,
+  KEY_ZIGBEE = 24,
   KEY_END
 };
 
@@ -43,6 +44,9 @@ enum cmd : uint8_t {
   CMD_READ = 6,
   CMD_WRITE = 7,
   CMD_SCAN = 8,
+  CMD_LEVEL = 9,
+  CMD_COLOR = 10,
+  CMD_CONFIG = 11,
   CMD_SAVE = 254,
   CMD_END
 };

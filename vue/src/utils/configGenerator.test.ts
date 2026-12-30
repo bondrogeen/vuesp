@@ -48,6 +48,7 @@ interface ITestConfig {
   features?: Record<string, boolean>;
   hardware?: Record<string, unknown>;
   logging?: Record<string, unknown>;
+  script?: Record<string, unknown>;
   web?: Record<string, unknown>;
 }
 
@@ -438,11 +439,12 @@ test('minimal ESP8266 config disables optional modules', () => {
       serial: false,
       storage: false,
       usb: false,
+      zigbee: false,
     });
     assert.deepEqual(resolved.firmware.files, []);
     assert.equal(
       resolved.firmware.srcFilter,
-      '+<*> -<tests/*> -<discovery/*> -<i2c/*> -<modbus/*> -<runner/*> -<serial/*> -<storage/*> -<usb/*>',
+      '+<*> -<tests/*> -<discovery/*> -<i2c/*> -<modbus/*> -<runner/*> -<serial/*> -<storage/*> -<usb/*> -<zigbee/*>',
     );
     assert.deepEqual(resolved.web.servicePages, ['settings', 'storage', 'gpio']);
     assert.deepEqual(
@@ -459,6 +461,7 @@ test('minimal ESP8266 config disables optional modules', () => {
       'serial',
       'sd',
       'usb',
+      'zigbee',
     ]);
     assert.deepEqual(resolved.warnings, []);
 
@@ -497,6 +500,7 @@ test('ESP32 config with script, modbus, discovery and serial generates module ar
     assert.equal(resolved.features.ethernet, false);
     assert.equal(resolved.features.i2c, false);
     assert.equal(resolved.features.usb, false);
+    assert.equal(resolved.features.zigbee, false);
     assert.deepEqual(resolved.firmware.files, [
       'src/discovery',
       'src/modbus',
@@ -504,10 +508,10 @@ test('ESP32 config with script, modbus, discovery and serial generates module ar
       'src/serial',
       'src/storage',
     ]);
-    assert.equal(resolved.firmware.srcFilter, '+<*> -<tests/*> -<i2c/*> -<usb/*>');
+    assert.equal(resolved.firmware.srcFilter, '+<*> -<tests/*> -<i2c/*> -<usb/*> -<zigbee/*>');
     assert.deepEqual(resolved.web.servicePages, ['settings', 'storage', 'gpio', 'modbus', 'serial']);
     assert.deepEqual(resolved.web.disabledPages, []);
-    assert.deepEqual(resolved.web.droppedLocaleSections, ['eth', 'i2c', 'usb']);
+    assert.deepEqual(resolved.web.droppedLocaleSections, ['eth', 'i2c', 'usb', 'zigbee']);
     assert.deepEqual(resolved.warnings, []);
 
     const menuPaths = resolved.web.menu.map((item) => item.path);
@@ -559,6 +563,203 @@ test('ESP32 config with script, modbus, discovery and serial generates module ar
       gpioConfig.includes('{2, PORT_PWM, GPIO_INTERRUPT_OFF, GPIO_DISABLED_OFF, GPIO_EVENT_ON, 1, 255}'),
     );
     assert.match(readGenerated(fixture.root, 'platformio.generated.ini'), /default_envs = esp32/);
+  });
+});
+
+test('ESP32-C6 config maps board 2, supports i2c and enforces C6 pin rules', () => {
+  withFixture({}, (fixture) => {
+    fixture.writeConfig(
+      minimalEsp8266Config({
+        project: { board: 'esp32-c6' },
+        features: { i2c: true },
+      }),
+    );
+    const result = runGenerator(fixture.root);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /\[config\] error:/);
+
+    const resolved = readResolved(fixture.root);
+    assert.equal(resolved.project.board, 'esp32-c6');
+    assert.equal(resolved.project.defaultEnv, 'esp32-c6');
+    assert.ok(resolved.enabledModules.includes('i2c'));
+    const header = readGenerated(fixture.root, 'src/generated/vuespConfig.h');
+    assert.ok(header.includes('#define VUESP_BOARD 2'));
+    assert.match(readGenerated(fixture.root, 'platformio.generated.ini'), /default_envs = esp32-c6/);
+
+    const cases: Array<{ name: string; pin: Record<string, unknown>; expected: RegExp }> = [
+      {
+        name: 'usb pin reserved',
+        pin: { id: 'usb', gpio: 12, mode: 'output' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 12 is reserved on esp32-c6/,
+      },
+      {
+        name: 'unavailable pin reserved',
+        pin: { id: 'missing', gpio: 14, mode: 'input' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 14 is reserved on esp32-c6/,
+      },
+      {
+        name: 'flash pin reserved',
+        pin: { id: 'flash', gpio: 24, mode: 'output' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 24 is reserved on esp32-c6/,
+      },
+      {
+        name: 'system uart tx reserved',
+        pin: { id: 'uart_tx', gpio: 16, mode: 'output' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 16 is reserved on esp32-c6/,
+      },
+      {
+        name: 'system uart rx reserved',
+        pin: { id: 'uart_rx', gpio: 17, mode: 'input' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 17 is reserved on esp32-c6/,
+      },
+      {
+        name: 'pin above C6 GPIO range',
+        pin: { id: 'out_of_range', gpio: 31, mode: 'output' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 31 is reserved on esp32-c6/,
+      },
+      {
+        name: 'ADC outside GPIO0-6',
+        pin: { id: 'adc', gpio: 7, mode: 'adc' },
+        expected: /hardware\.pins\[0\]\.gpio: GPIO 7 is not an ADC pin on esp32-c6/,
+      },
+      {
+        name: 'DAC unsupported',
+        pin: { id: 'dac', gpio: 0, mode: 'dac' },
+        expected: /hardware\.pins\[0\]\.mode: "dac" is not supported on board "esp32-c6"/,
+      },
+    ];
+
+    for (const testCase of cases) {
+      fixture.writeConfig({
+        ...minimalEsp8266Config({
+          project: { board: 'esp32-c6' },
+          features: { i2c: true },
+        }),
+        hardware: { pins: [testCase.pin] },
+      });
+      const before = snapshotTree(fixture.root);
+      const invalid = runGenerator(fixture.root);
+      assert.equal(invalid.status, 1, `${testCase.name} exits with status 1`);
+      assert.match(invalid.stderr, testCase.expected);
+      assert.equal(invalid.stdout, '');
+      assert.deepEqual(snapshotTree(fixture.root), before, `${testCase.name} writes no files`);
+    }
+
+    for (const gpio of [0, 6]) {
+      fixture.writeConfig({
+        ...minimalEsp8266Config({
+          project: { board: 'esp32-c6' },
+          features: { i2c: true },
+        }),
+        hardware: { pins: [{ id: `adc${gpio}`, gpio, mode: 'adc' }] },
+      });
+      const valid = runGenerator(fixture.root);
+      assert.equal(valid.status, 0, valid.stderr);
+    }
+
+    // usb=false skips usb.uartBridge reserved-pin checks, so the defaults
+    // (including tx GPIO17) do not fail on C6 when USB is not enabled.
+    fixture.writeConfig(
+      minimalEsp8266Config({
+        project: { board: 'esp32-c6' },
+        features: { i2c: true, usb: false },
+      }),
+    );
+    const usbDisabled = runGenerator(fixture.root);
+    assert.equal(usbDisabled.status, 0, usbDisabled.stderr);
+    assert.doesNotMatch(usbDisabled.stderr, /\[config\] error:/);
+  });
+});
+
+test('ESP32-C6 config enables Zigbee module and generates its artifacts', () => {
+  withFixture({}, (fixture) => {
+    fixture.writeConfig({
+      ...minimalEsp8266Config({
+        project: { board: 'esp32-c6' },
+        features: { zigbee: true },
+      }),
+      script: { maxExternalFunctions: 20 },
+    });
+    const result = runGenerator(fixture.root);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /\[config\] error:/);
+
+    const resolved = readResolved(fixture.root);
+    assert.equal(resolved.features.zigbee, true);
+    assert.ok(resolved.enabledModules.includes('zigbee'));
+    assert.ok(resolved.firmware.files.includes('src/zigbee'));
+    assert.ok(!resolved.firmware.srcFilter.includes('-<zigbee/*>'));
+    assert.ok(resolved.web.servicePages.includes('zigbee'));
+    assert.ok(!resolved.web.droppedLocaleSections.includes('zigbee'));
+
+    const zigbeeMenu = resolved.web.menu.find((item) => item.path === '/device/zigbee/');
+    assert.deepEqual(zigbeeMenu, { name: 'menu.zigbee', icon: 'wifi', path: '/device/zigbee/' });
+
+    const servicePages = readGenerated(fixture.root, 'vue/src/generated/servicePages.ts');
+    assert.match(servicePages, /import ServiceZigbee from '@\/components\/service\/ServiceZigbee\.vue';/);
+    assert.match(servicePages, /zigbee: ServiceZigbee/);
+
+    const manifest = readGenerated(fixture.root, 'src/generated/scriptManifest.h');
+    assert.ok(manifest.includes('{32, "zigbee_state", 2, "source,value"'));
+    for (const name of [
+      'zigbeeOn',
+      'zigbeeOff',
+      'zigbeeToggle',
+      'zigbeeRejoin',
+      'zigbeeReset',
+      'zigbeeConnected',
+      'zigbeeLevel',
+      'zigbeeColor',
+      'zigbeeAdc',
+    ]) {
+      assert.ok(manifest.includes(`"${name}"`), `scriptManifest.h contains ${name}`);
+    }
+    assert.ok(manifest.includes('{32, "zigbeeLevel", 1, 1'));
+    assert.ok(manifest.includes('{33, "zigbeeColor", 3, 3'));
+    assert.ok(manifest.includes('{34, "zigbeeAdc", 0, 0'));
+    const eventsText = readGenerated(fixture.root, 'src/generated/scriptEventsText.h');
+    assert.ok(eventsText.includes('zigbee_state:source,value'));
+
+    const header = readGenerated(fixture.root, 'src/generated/vuespConfig.h');
+    assert.ok(header.includes('#define VUESP_ZIGBEE 1'));
+    assert.ok(header.includes('#define VUESP_BOARD 2'));
+    assert.ok(header.includes('#define MAX_EXTERNAL_FUNCTIONS 20'));
+
+    const lifecycle = readGenerated(fixture.root, 'src/generated/moduleLifecycle.h');
+    assert.ok(lifecycle.includes('#if VUESP_ZIGBEE\n#include "../zigbee/zigbee_service.h"\n#endif'));
+    assert.ok(lifecycle.includes('setupFirstZigbee();'));
+    assert.deepEqual(functionCalls(functionBody(lifecycle, 'moduleFirstSetup')), ['setupFirstZigbee']);
+    assert.ok(lifecycle.includes('setupZigbeeScriptModule();'));
+    assert.ok(lifecycle.includes('setupZigbeeModule();'));
+    assert.ok(lifecycle.includes('loopZigbee(now);'));
+
+    const protocolModules = readGenerated(fixture.root, 'src/generated/protocol.modules.h');
+    assert.ok(protocolModules.includes('#include "../zigbee/protocol.h"'));
+
+    const modulesTs = readGenerated(fixture.root, 'vue/src/generated/modules.ts');
+    assert.ok(modulesTs.includes('"zigbee"'));
+    const vuespConfigTs = readGenerated(fixture.root, 'vue/src/generated/vuespConfig.ts');
+    assert.ok(vuespConfigTs.includes('"zigbee": true'));
+    assert.ok(vuespConfigTs.includes('"maxExternalFunctions": 20'));
+    assert.ok(readGenerated(fixture.root, 'vue/json/menu.json').includes('/device/zigbee/'));
+  });
+});
+
+test('config rejects Zigbee on unsupported boards without writing files', () => {
+  withFixture({}, (fixture) => {
+    fixture.writeConfig(
+      minimalEsp8266Config({
+        project: { board: 'esp32' },
+        features: { zigbee: true },
+      }),
+    );
+    const before = snapshotTree(fixture.root);
+    const result = runGenerator(fixture.root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\[config\] error:/);
+    assert.match(result.stderr, /features\.zigbee: not supported on board "esp32"/);
+    assert.equal(result.stdout, '');
+    assert.deepEqual(snapshotTree(fixture.root), before);
   });
 });
 

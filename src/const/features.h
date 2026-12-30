@@ -11,6 +11,13 @@
 // Sources of disabled features remain in the repository; the feature is either
 // excluded from the build or guarded by #if VUESP_*.
 
+// Native Zigbee is compiled only for ESP32-C6; other build matrix envs use
+// the same generated config but keep the module disabled.
+#if VUESP_ZIGBEE && !defined(ARDUINO_ESP32C6_DEV)
+#undef VUESP_ZIGBEE
+#define VUESP_ZIGBEE 0
+#endif
+
 // Explicit permission to enable Modbus on ESP8266 (for debug builds without
 // the web UI). Modbus needs about 21 KB of static RAM.
 #ifndef VUESP_MODBUS_ALLOW_ESP8266
@@ -21,8 +28,8 @@
 #error "VUESP_MODBUS needs about 21 KB of RAM and breaks the ESP8266 web UI (OOM). Use an ESP32 board or set -D VUESP_MODBUS_ALLOW_ESP8266=1 explicitly."
 #endif
 
-#if VUESP_ETHERNET && (!defined(ESP32) || defined(ARDUINO_ESP32C3_DEV) || defined(ARDUINO_ESP32S3_DEV))
-#error "VUESP_ETHERNET needs an ESP32 board with an RMII PHY (not ESP32-C3, ESP32-S3 or ESP8266)."
+#if VUESP_ETHERNET && (!defined(ESP32) || defined(ARDUINO_ESP32C3_DEV) || defined(ARDUINO_ESP32C6_DEV) || defined(ARDUINO_ESP32S3_DEV))
+#error "VUESP_ETHERNET needs an ESP32 board with an RMII PHY (not ESP32-C3, ESP32-C6, ESP32-S3 or ESP8266)."
 #endif
 
 #if VUESP_USB
